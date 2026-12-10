@@ -31,11 +31,13 @@
     const n = Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 864e5);
     return isNaN(n) || n < 0 ? null : n;
   }
-  // Each trip gets one of four intercity liveries: Italy, Japan, Spain and France by the brief's main country;
-  // any other trip one of the four, fixed by its id so it never changes between visits.
+  // Each trip gets one of four intercity liveries once its main country is chosen: Italy, Japan, Spain and
+  // France by that country; any other country one of the four, fixed by the trip's id so it never changes
+  // between visits. Before a main country is chosen, the trip wears the base livery in the line colours (D-572).
   const LIVERIES = ["lv-it", "lv-jp", "lv-es", "lv-fr"];
   const BY_COUNTRY = { IT: "lv-it", JP: "lv-jp", ES: "lv-es", FR: "lv-fr" };
   function livery(id, country) {
+    if (!country) return "lv-base";
     if (BY_COUNTRY[country]) return BY_COUNTRY[country];
     let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return LIVERIES[h % LIVERIES.length];
   }
@@ -1739,7 +1741,7 @@
     const v = el("div", { class: "option" });
     if (o.tagline) v.append(el("p", { class: "tagline" }, o.tagline));
     const bp = current ? (briefs[current.id] || {}).payload || {} : {};
-    const line = tripLine(o, current ? livery(current.id, bp.country) : "lv-it");
+    const line = tripLine(o, current ? livery(current.id, bp.country) : "lv-base");
     if (line) v.append(el("h4", {}, "The line"), line);
     const m = el("div", { class: "metrics" });
     if (num(o.nights) !== null) m.append(el("div", { class: "metric" }, el("span", { class: "big" }, num(o.nights)), el("span", { class: "small muted" }, o.nights === 1 ? "night" : "nights")));

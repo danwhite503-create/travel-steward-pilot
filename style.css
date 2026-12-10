@@ -1,4 +1,8 @@
 /* Travel Steward pilot.
+   The line system (D-572): a trip is a line with stations. Brand surfaces use four line colours for the
+   phases of the trip loop (yellow plan, red book, green travel, blue home), one ink and one cream. A trip
+   takes its country's intercity livery on its ticket and trip line once its main country is chosen; before
+   that it wears the base livery in the line colours.
    Two registers. Everyday parts read like a subway map and its station signs: a black sign band,
    white ground, colored line bullets, a neo-grotesque (Inter). Trips, which are intercity journeys,
    read like high-speed rail tickets and departure boards: a condensed face (Barlow Condensed), a
@@ -10,13 +14,17 @@
 @font-face{font-family:"Barlow Condensed";src:url(fonts/barlow-condensed-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
 @font-face{font-family:"Barlow Condensed";src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:"Barlow Condensed";src:url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Barlow Condensed";src:url(fonts/barlow-condensed-latin-800-normal.woff2) format("woff2");font-weight:800;font-display:swap}
 
 :root{
-  /* subway: ground, ink, sign band */
-  --bg:#f3f3f1;--surface:#fff;--ink:#000;--muted:#5c5c5c;--rule:#d9d9d6;--sign:#000;--sign-ink:#fff;
-  /* subway line colors */
-  --red:#ee352e;--orange:#ff6319;--yellow:#fccc0a;--green:#00933c;--blue:#0039a6;--purple:#b933ad;--gray:#808183;
-  --danger:#c4161c;--on-danger:#fff;--focus:#fccc0a;
+  /* the line system: cream ground, card, ink, sign band */
+  --bg:#f6f1e5;--surface:#fffaf0;--ink:#16181d;--muted:#5b5f69;--rule:#e5dccb;--sign:#16181d;--sign-ink:#fffaf0;--night:#232a3a;
+  /* the four line colours (phases), then the supporting ones. Red is #d9412b on the boards; #d33e29 here so
+     white text on it meets 4.5:1 */
+  --yellow:#f2c230;--red:#d33e29;--green:#1f7a4d;--blue:#2457c5;--orange:#e58a3a;--purple:#8f5bb8;--gray:#8a8e98;
+  --danger:#b8321f;--on-danger:#fff;--focus:#f2c230;
+  /* the base livery: a trip with no main country yet */
+  --base-a:var(--yellow);--base-b:var(--ink);--base-ground:var(--surface);
   /* intercity liveries */
   --it-a:#c8102e;--it-b:#5f6062;--it-ground:#fff;
   --jp-a:#1f4e96;--jp-b:#1f4e96;--jp-ground:#fff;
@@ -28,12 +36,12 @@
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#000;--surface:#141414;--ink:#fff;--muted:#a6a6a6;--rule:#2e2e2e;--sign:#000;--sign-ink:#fff;--danger:#ff6b6b;--on-danger:#000;
-  --it-ground:#1a1a1a;--jp-ground:#1a1a1a;--es-ground:#1a1a1a;--fr-ground:#1a1a1a;--jp-a:#6c9be0;--fr-a:#7f96c4;--es-a:#a77fd0;
+  --bg:#0f1218;--surface:#1a1f2b;--ink:#f6f1e5;--muted:#a6abb5;--rule:#2b3040;--sign:#0f1218;--sign-ink:#f6f1e5;--danger:#ff6b6b;--on-danger:#000;
+  --base-b:#f6f1e5;--it-ground:#1a1f2b;--jp-ground:#1a1f2b;--es-ground:#1a1f2b;--fr-ground:#1a1f2b;--jp-a:#6c9be0;--fr-a:#7f96c4;--es-a:#a77fd0;
   color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#000;--surface:#141414;--ink:#fff;--muted:#a6a6a6;--rule:#2e2e2e;--danger:#ff6b6b;--on-danger:#000;
-  --it-ground:#1a1a1a;--jp-ground:#1a1a1a;--es-ground:#1a1a1a;--fr-ground:#1a1a1a;--jp-a:#6c9be0;--fr-a:#7f96c4;--es-a:#a77fd0;color-scheme:dark}
+  --bg:#0f1218;--surface:#1a1f2b;--ink:#f6f1e5;--muted:#a6abb5;--rule:#2b3040;--sign:#0f1218;--sign-ink:#f6f1e5;--danger:#ff6b6b;--on-danger:#000;
+  --base-b:#f6f1e5;--it-ground:#1a1f2b;--jp-ground:#1a1f2b;--es-ground:#1a1f2b;--fr-ground:#1a1f2b;--jp-a:#6c9be0;--fr-a:#7f96c4;--es-a:#a77fd0;color-scheme:dark}
 
 [hidden]{display:none!important}
 *{box-sizing:border-box}
@@ -46,6 +54,7 @@ a{color:var(--blue);text-underline-offset:.18em}
 
 h1,h2,h3,h4{font-weight:700;line-height:1.15;letter-spacing:-.015em;margin:0}
 h2{font-size:var(--step-2);margin:28px 0 12px}
+main h3{font-family:var(--board);font-weight:800;font-size:1.5rem;letter-spacing:.01em}
 h3{font-size:var(--step-1);margin:24px 0 8px}
 h4{font-size:var(--step-0);margin:20px 0 6px}
 p{margin:0 0 12px;max-width:68ch}
@@ -53,16 +62,16 @@ p{margin:0 0 12px;max-width:68ch}
 
 /* ---------- the sign band: white type on black, line bullets ---------- */
 .sign{background:var(--sign);color:var(--sign-ink);border-bottom:6px solid var(--sign)}
-.sign::after{content:"";display:block;height:4px;background:linear-gradient(90deg,var(--red) 0 20%,var(--orange) 20% 40%,var(--yellow) 40% 60%,var(--green) 60% 80%,var(--blue) 80%)}
+.sign::after{content:"";display:block;height:4px;background:linear-gradient(90deg,var(--yellow) 0 25%,var(--red) 25% 50%,var(--green) 50% 75%,var(--blue) 75%)}
 .sign-inner{max-width:760px;margin:0 auto;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:8px;min-width:0}
-.brand h1{font-size:var(--step-1);font-weight:500;letter-spacing:-.01em;margin-left:6px}
+.brand h1{font:800 1.6rem/1 var(--board);letter-spacing:.02em;text-transform:uppercase;margin-left:6px}
 .bullet{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;font:700 15px/1 var(--sans);color:#fff;flex:none}
-.b-red{background:var(--red)}.b-blue{background:var(--blue)}.b-yellow{background:var(--yellow);color:#000}
-.pilot-tag{font-size:.75rem;font-weight:500;border:1px solid #fff;border-radius:3px;padding:1px 6px;opacity:.85}
+.b-red{background:var(--red)}.b-blue{background:var(--blue)}.b-yellow{background:var(--yellow);color:#16181d}.b-green{background:var(--green)}
+.pilot-tag{font-size:.75rem;font-weight:500;border:1px solid var(--sign-ink);border-radius:3px;padding:1px 6px;opacity:.85}
 #who{font-size:var(--step--1);opacity:.8;overflow-wrap:anywhere}
 .who-wrap{display:flex;align-items:center;gap:10px;min-width:0}
-.mini-badge{width:32px;height:32px;flex:none;border-radius:50%;box-shadow:0 0 0 2px #fff}
+.mini-badge{width:32px;height:32px;flex:none;border-radius:50%;box-shadow:0 0 0 2px var(--sign-ink)}
 .mini-badge svg,.badge svg{display:block;width:100%;height:100%}
 
 /* ---------- traveler badge on the You tab ---------- */
@@ -82,7 +91,7 @@ p{margin:0 0 12px;max-width:68ch}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 select{font:400 var(--step-0)/1.4 var(--sans);color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-bottom:2px solid var(--ink);border-radius:2px;padding:9px 10px;width:100%;max-width:280px}
 
-.banner{background:var(--yellow);color:#000;padding:10px 16px;text-align:center;font-size:var(--step--1);font-weight:500}
+.banner{background:var(--yellow);color:#16181d;padding:10px 16px;text-align:center;font-size:var(--step--1);font-weight:500}
 
 /* ---------- status line ---------- */
 .flash{margin:16px 0;padding:10px 14px;border-left:6px solid var(--green);background:var(--surface);max-width:none}
@@ -101,7 +110,7 @@ textarea{resize:vertical}
 .stack > button{align-self:flex-start}
 div[data-panel] > .row{margin:12px 0 16px}
 
-button{font:500 var(--step-0)/1.2 var(--sans);cursor:pointer;background:var(--ink);color:var(--bg);border:2px solid var(--ink);border-radius:3px;padding:10px 18px;min-height:44px}
+button{font:500 var(--step-0)/1.2 var(--sans);cursor:pointer;background:var(--ink);color:var(--bg);border:2px solid var(--ink);border-radius:999px;padding:10px 20px;min-height:44px}
 button:hover{background:var(--surface);color:var(--ink)}
 button:disabled{opacity:.4;cursor:not-allowed}
 button:disabled:hover{background:var(--ink);color:var(--bg)}
@@ -117,15 +126,15 @@ button.link:hover{background:none;color:var(--ink)}
 /* ---------- tabs: one colored line per section, like a map legend ---------- */
 .tabs{display:flex;gap:4px;margin:20px 0 4px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--rule)}
 .tabs::-webkit-scrollbar{display:none}
-.tabs button{display:flex;align-items:center;gap:8px;background:none;color:var(--muted);border:0;border-bottom:4px solid transparent;border-radius:0;padding:8px 12px 10px 4px;min-height:0;font-weight:500;white-space:nowrap;--c:var(--gray)}
+.tabs button{display:flex;align-items:center;gap:8px;background:none;color:var(--muted);border:0;border-bottom:4px solid transparent;border-radius:0;padding:8px 12px 10px 4px;min-height:0;font:600 1.05rem/1.2 var(--board);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;--c:var(--gray)}
 .tabs button::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--c);flex:none}
-.tabs [data-tab=trips]{--c:var(--red)}.tabs [data-tab=team]{--c:var(--purple)}.tabs [data-tab=profile]{--c:var(--orange)}
+.tabs [data-tab=trips]{--c:var(--yellow)}.tabs [data-tab=team]{--c:var(--purple)}.tabs [data-tab=profile]{--c:var(--orange)}
 .tabs [data-tab=travellers]{--c:var(--green)}.tabs [data-tab=prefs]{--c:var(--blue)}.tabs [data-tab=data]{--c:var(--gray)}
-.tabs button[aria-selected=true]{color:var(--ink);font-weight:700;border-bottom-color:var(--c)}
+.tabs button[aria-selected=true]{color:var(--ink);font-weight:800;border-bottom-color:var(--c)}
 .tabs button:hover{background:none;color:var(--ink)}
 
 /* ---------- panels and lists ---------- */
-.panel{background:var(--surface);border:1px solid var(--rule);padding:20px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:20px}
 .panel > h3:first-child,.panel > h2:first-child{margin-top:0}
 .list{list-style:none;padding:0;margin:8px 0}
 .list li{padding:12px 0;border-bottom:1px solid var(--rule);overflow-wrap:anywhere;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
@@ -149,6 +158,8 @@ section h2:first-child,div[data-panel] > h2:first-child{margin-top:20px}
 .ticket.lv-jp::after{left:0;right:0;top:auto;bottom:0;width:auto;height:2px}
 .ticket.lv-es{--a:var(--es-a);--b:var(--es-b);--ground:var(--es-ground)}
 .ticket.lv-fr{--a:var(--fr-a);--b:var(--fr-b);--ground:var(--fr-ground)}
+/* the base livery: no main country yet, so the trip wears the line colours */
+.ticket.lv-base{--a:var(--base-a);--b:var(--base-b);--ground:var(--base-ground)}
 .list.trips li .link,.ticket .link{display:block;margin:0;font:700 1.6rem/1.1 var(--board);letter-spacing:.005em;color:var(--ink);text-decoration:none;text-align:left}
 .list.trips li .link:hover{text-decoration:underline;text-decoration-color:var(--a)}
 .route{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;margin-top:10px;font:500 1.15rem/1.2 var(--board);color:var(--ink)}
@@ -462,7 +473,7 @@ section h2:first-child,div[data-panel] > h2:first-child{margin-top:20px}
 
 /* the trip line (D-557, S2): a vertical rail line in the trip's livery colours */
 .trip-line{list-style:none;margin:6px 0 14px;padding:0 0 0 4px;--line:var(--it-a);--line2:var(--it-b)}
-.trip-line.lv-jp{--line:var(--jp-a);--line2:var(--jp-a)}.trip-line.lv-es{--line:var(--es-a);--line2:var(--es-b)}.trip-line.lv-fr{--line:var(--fr-a);--line2:var(--fr-b)}
+.trip-line.lv-base{--line:var(--green);--line2:var(--yellow)}.trip-line.lv-jp{--line:var(--jp-a);--line2:var(--jp-a)}.trip-line.lv-es{--line:var(--es-a);--line2:var(--es-b)}.trip-line.lv-fr{--line:var(--fr-a);--line2:var(--fr-b)}
 .trip-line li{position:relative;padding-left:32px}
 .trip-line li::before{content:"";position:absolute;left:9px;top:0;bottom:0;width:5px;background:var(--line);border-right:2px solid var(--line2);box-sizing:content-box}
 .trip-line .stop{padding-top:2px;padding-bottom:8px}
@@ -550,7 +561,7 @@ section h2:first-child,div[data-panel] > h2:first-child{margin-top:20px}
 .linkish{background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;font:inherit;font-size:var(--step--1);cursor:pointer}
 
 .msg.proposal{border:2px dashed var(--ink)}
-.badge-prop{display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:999px;background:var(--yellow);color:#111}
+.badge-prop{display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:999px;background:var(--yellow);color:#16181d}
 .chip.yes{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 
 /* Tove's packing list (store v0.1.9) */
@@ -571,9 +582,12 @@ section h2:first-child,div[data-panel] > h2:first-child{margin-top:20px}
 .trip-main{min-width:0}
 .trip-tabs{display:flex;gap:2px;border-bottom:2px solid var(--ink);overflow-x:auto;scrollbar-width:none;position:sticky;top:0;background:var(--bg);z-index:2}
 .trip-tabs::-webkit-scrollbar{display:none}
-.trip-tabs button{flex:0 0 auto;min-height:44px;padding:10px 14px;border:0;border-radius:0;background:transparent;color:var(--muted);font:600 var(--step--1)/1 var(--sans);letter-spacing:.02em;position:relative;cursor:pointer}
-.trip-tabs button.on{background:var(--ink);color:var(--bg)}
-.trip-tabs .tab-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ee352e;margin-left:6px;vertical-align:middle}
+.trip-tabs button{flex:0 0 auto;min-height:44px;padding:10px 9px 8px;border:0;border-bottom:5px solid transparent;border-radius:0;background:transparent;color:var(--muted);font:700 1rem/1 var(--board);letter-spacing:.04em;text-transform:uppercase;position:relative;cursor:pointer;--c:var(--ink)}
+.trip-tabs button:hover{background:transparent;color:var(--ink)}
+/* each trip tab in its phase's line colour: chat plans (yellow), the trip travels (green), wallet and suitcase book and pack (red) */
+#tab-chat{--c:var(--yellow)}#tab-trip{--c:var(--green)}#tab-wallet,#tab-suitcase{--c:var(--red)}
+.trip-tabs button.on{background:transparent;color:var(--ink);font-weight:800;border-bottom-color:var(--c)}
+.trip-tabs .tab-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-left:6px;vertical-align:middle}
 .trip-tabs .tab-dot[hidden]{display:none}
 .tab-panel{padding-top:12px}
 .tab-panel > *:first-child{margin-top:0}
@@ -626,10 +640,14 @@ section h2:first-child,div[data-panel] > h2:first-child{margin-top:20px}
 .summary .glance{display:grid;grid-template-columns:max-content 1fr;gap:.25rem 1rem;margin:.5rem 0 1rem}
 .summary .glance dt{font-weight:600}
 .summary .glance dd{margin:0}
-.trip-map{height:280px;border-radius:8px;overflow:hidden;background:#e8e8e3}
+.trip-map{height:280px;border-radius:14px;overflow:hidden;background:#e3ecdf}
 .map-pop .small{font-size:.85em;margin-top:.15rem}
 details.fold>summary{cursor:pointer;font-weight:600;padding:.25rem 0}
 details.fold[open]>summary{margin-bottom:.5rem}
 /* Live research picks (his ruling 17 Nov 09:21 ET): a pick card's lines (area, price basis, nearby, guides) on their own lines. */
 .proposal .msg-body{white-space:pre-line}
 .proposal .srcs a{word-break:break-all}
+
+/* line system, dark: text that sits on the ground in a line colour gets a lighter tint */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .plan-status.checked{color:#3fa36f}}
+:root[data-theme="dark"] .plan-status.checked{color:#3fa36f}
