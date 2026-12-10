@@ -1101,33 +1101,56 @@
     if (/(\bapt\b\.?|\bunit\b|\bsuite\b|\bflat\b|#)\s*\d/i.test(t)) return "a unit number in an address";
     return null;
   }
-  let researching = null;
+  let researching = null, researchPoll = null;
+  // His test 10 Dec: no bar showed, and the picks appeared only after a refresh. The bar now sits above the input, where it
+  // can't scroll away, and the page also watches for the teammate's reply in the store, so the picks arrive even if the
+  // phone drops the long request (Safari on a phone can, when the screen locks or the network changes).
+  async function researchArrived(tripId, agent, since) {
+    const { data } = await sb.from("messages").select("id").eq("trip_id", tripId).eq("agent", agent).is("author", null).gt("created_at", since).limit(1);
+    return !!(data && data.length);
+  }
+  function endResearch() {
+    researching = null; if (researchPoll) { clearInterval(researchPoll); researchPoll = null; } paintResearch();
+  }
   async function runResearch(r) {
     if (researching || !current) return;
     researching = r; const tripId = current.id;
-    paintResearch();
+    // Server time of the newest message on screen (the hand-off note included), so the check never mistakes it for the picks.
+    const since = r.since = (lastThread || []).reduce((m, x) => (x.created_at > m ? x.created_at : m), new Date(Date.now() - 60000).toISOString());
+    r.t0 = Date.now(); paintResearch();
+    let done = false;
+    const finish = async () => { if (done) return; done = true; endResearch(); if (current && current.id === tripId) { await loadThread(); dotTab("chat"); } };
+    const check = async () => { if (done || !current || current.id !== tripId) return; try { if (await researchArrived(tripId, r.agent, since)) { await new Promise((ok) => setTimeout(ok, 3000)); await finish(); } } catch (e) { /* the next check tries again */ } };
+    researchPoll = setInterval(check, 10000);
     const { error } = await sb.functions.invoke("steward-chat", { body: { trip_id: tripId, research: { agent: r.agent, question: r.question } } });
-    researching = null; paintResearch();
-    if (!current || current.id !== tripId) return;
-    if (error) { const st = error.context && error.context.status; $("#talk-note").textContent = st === 429 ? "That's today's live searches for this trip. The team can look again tomorrow." : (r.name || "The team") + " couldn't finish the search just now. Ask again in a minute."; return; }
-    await loadThread(); dotTab("chat");
+    if (done) return;
+    const st = error && error.context && error.context.status;
+    if (!error) { await finish(); return; }
+    if (st === 429) { done = true; endResearch(); $("#talk-note").textContent = "That's today's live searches for this trip. The team can look again tomorrow."; return; }
+    // The request failed on the phone's side, but the search may still finish on the server: keep watching for 3 minutes.
+    while (!done && Date.now() - r.t0 < 180000) { await new Promise((ok) => setTimeout(ok, 5000)); await check(); }
+    if (done) return;
+    done = true; endResearch();
+    if (current && current.id === tripId) { $("#talk-note").textContent = (r.name || "The team") + " couldn't finish the search just now. Ask again in a minute."; await loadThread(); }
   }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && researching && current) { const r = researching; researchArrived(current.id, r.agent, r.since).then((ok) => { if (ok && researching === r) { endResearch(); loadThread(); } }).catch(() => {}); } });
   // A progress bar while a teammate searches (his ask 17 Nov 22:50 ET). The function answers once, at the end, so the bar
   // and its steps follow the clock (a run takes about a minute), not the search itself; it says so, and it fills on done.
   const RESEARCH_STEPS = [[0, "Searching the guides"], [18, "Reading the pages"], [40, "Choosing picks"], [58, "Getting live rates"], [80, "Nearly there"]];
   let researchTick = null;
   function paintResearch() {
-    const ol = $("#thread"); if (!ol) return;
-    const old = ol.querySelector(".researching"); if (old) old.remove();
-    if (!researching) { if (researchTick) { clearInterval(researchTick); researchTick = null; } return; }
+    const box = $("#talk-progress"); if (!box) return;
+    box.replaceChildren();
+    if (!researching) { box.hidden = true; if (researchTick) { clearInterval(researchTick); researchTick = null; } return; }
+    box.hidden = false;
     researching.t0 = researching.t0 || Date.now();
     const T = window.TravelTeam, tm = T ? T.TEAM.find((x) => x.key === researching.agent) : null;
     const steps = RESEARCH_STEPS.filter(([, l]) => researching.agent === "stay" || l !== "Getting live rates");
     const bar = el("div", { class: "rbar-fill" }), step = el("span", { class: "rbar-step" }), secs = el("span", { class: "muted" });
     const track = el("div", { class: "rbar", role: "progressbar", "aria-label": "Search progress (estimated)", "aria-valuemin": "0", "aria-valuemax": "100" }, bar);
-    const li = el("li", { class: "researching small", "aria-live": "polite" },
+    const li = el("div", { class: "researching small", "aria-live": "polite" },
       el("div", { class: "rbar-head" }, el("strong", {}, (tm ? tm.name : researching.name || "The team") + " is searching"), " · ", step, el("span", { class: "rbar-time" }, secs)),
-      track, el("div", { class: "muted rbar-note" }, "Usually about a minute. The bar is an estimate; picks appear here when the search is done."));
+      track, el("div", { class: "muted rbar-note" }, "Usually one to two minutes. The bar is an estimate; the picks appear in the chat when the search is done."));
     const tick = () => {
       const t = (Date.now() - researching.t0) / 1000, pct = Math.min(95, Math.round(100 * (1 - Math.exp(-t / 35))));
       bar.style.width = pct + "%"; track.setAttribute("aria-valuenow", String(pct));
@@ -1135,7 +1158,7 @@
       secs.textContent = Math.floor(t) + "s";
     };
     tick(); if (researchTick) clearInterval(researchTick); researchTick = setInterval(() => { if (!researching || !li.isConnected) return; tick(); }, 500);
-    ol.append(li); ol.scrollTop = ol.scrollHeight;
+    box.append(li);
   }
   // Message and card text laid out for reading (his ask 17 Nov 22:50 ET): a pick's name as a heading, its facts as labelled
   // rows, rates and lists as bullets, the caveat small at the foot. Text only (textContent), never HTML from the model.
