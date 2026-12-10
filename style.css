@@ -522,6 +522,10 @@ section h2:first-child,div[data-panel] > h2:first-child{margin-top:20px}
 @media (prefers-reduced-motion:reduce){.mic.on{animation:none}}
 .start-tools{display:flex;align-items:center;gap:10px;margin-top:10px}
 .talk-form .mic{margin-right:6px}
+.talk-form .photo-btn{margin-right:6px}
+.photo-chip{display:flex;gap:8px;align-items:center;margin:6px 0 0}
+.photo-chip img{width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--rule);flex:none}
+.photo-chip span{flex:1;min-width:0}
 
 .tiles .tiles-head{margin:12px 0 6px;font:600 .75rem/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .tiles .chips.ideas,.tiles .chips.budget{margin:0}

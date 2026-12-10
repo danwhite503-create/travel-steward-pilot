@@ -1172,15 +1172,36 @@
     return box;
   }
   let talking = false;
+  // A photo of a departure board or sign (P-19 pilot, his yes 8 Dec): shrunk on the phone to at most 1568 px, sent with
+  // one message and never stored; the thread keeps the words, marked with a camera.
+  let talkPhoto = null;
+  function clearPhoto() { talkPhoto = null; const c = $("#talk-photo-chip"); if (c) c.hidden = true; const f = $("#talk-photo-file"); if (f) f.value = ""; }
+  async function readPhoto(file) {
+    const note = $("#talk-note");
+    if (!file || !/^image\//.test(file.type)) { note.textContent = "That isn't a photo."; return; }
+    try {
+      const bmp = await createImageBitmap(file);
+      const k = Math.min(1, 1568 / Math.max(bmp.width, bmp.height));
+      const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+      cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+      const url = cv.toDataURL("image/jpeg", 0.82), data = url.slice(url.indexOf(",") + 1);
+      if (data.length > 1990000) { note.textContent = "That photo is too large to send. Try again closer to the board."; return; }
+      talkPhoto = { media_type: "image/jpeg", data };
+      $("#talk-photo-thumb").src = url; $("#talk-photo-chip").hidden = false; note.textContent = "";
+    } catch (_) { note.textContent = "That photo couldn't be opened here. Try another, or take it again."; }
+  }
   async function sendTalk(text) {
     text = (text || "").trim();
     const note = $("#talk-note");
+    if (talkPhoto && !talking && current) text = "📷 " + (text || "Where and when is my train?");
     if (!text || talking || !current) return;
     const nk = neverKept(text);
     if (nk) { note.textContent = "Not sent: this looks like " + nk + ", which the pilot never keeps. Reword it and try again."; return; }
     talking = true; $("#talk-form button").disabled = true; note.textContent = tabsOn ? "The team is thinking…" : "Arlo is thinking…"; paintRail(lastThread, true);
     const open_cards = [...openCards].filter((id) => !cardDone.has(id));
-    const { data, error } = await sb.functions.invoke("steward-chat", { body: { trip_id: current.id, text, open_cards } });
+    const image = talkPhoto;
+    if (image) note.textContent = (tabsOn ? "The team is" : "Arlo is") + " reading your photo…";
+    const { data, error } = await sb.functions.invoke("steward-chat", { body: { trip_id: current.id, text, open_cards, ...(image ? { image } : {}) } });
     talking = false; $("#talk-form button").disabled = false; paintRail(lastThread, false);
     if (error) {
       const st = error.context && error.context.status;
@@ -1194,7 +1215,7 @@
       note.textContent = why;
       return;
     }
-    note.textContent = ""; $("#talk-text").value = "";
+    note.textContent = ""; $("#talk-text").value = ""; clearPhoto();
     if (data && Array.isArray(data.answered) && data.answered.length) await applyAnswers(data.answered);
     await loadThread();
     const said = [];
@@ -1237,6 +1258,9 @@
     }
   }
   $("#talk-form").addEventListener("submit", (e) => { e.preventDefault(); stopMic(); sendTalk($("#talk-text").value); });
+  $("#talk-photo").addEventListener("click", () => $("#talk-photo-file").click());
+  $("#talk-photo-file").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; if (f) readPhoto(f); });
+  $("#talk-photo-clear").addEventListener("click", clearPhoto);
 
   // A concrete pick (his direction 15 Nov 14:24 ET): one of the plan's options goes on the itinerary as Planned. Saved as a
   // decision (topic "Which way"), with a copy of its legs so the itinerary holds even if the plan is rewritten; a later
