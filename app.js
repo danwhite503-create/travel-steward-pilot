@@ -874,7 +874,7 @@
       if (m.kind === "proposal") { ol.append(proposalCard(m, wasOpen.has(m.id) || rows.slice(i + 1).every((r) => r.kind !== "user"))); return; }
       const tm = T && T.TEAM.find((x) => x.key === m.agent);
       const who = mine ? (m.author === user.id ? "You" : "Someone on this trip") : tm ? tm.name + " · " + (m.agent === "steward" ? "Steward" : tm.role) : "The team";
-      const li = el("li", { class: "msg " + (mine ? "me" : "agent") + (tm && !mine ? " by-" + m.agent : "") }, el("div", { class: "msg-who" }, who), mine ? el("div", { class: "msg-body" }, m.body) : richBody(m.body));
+      const li = el("li", { class: "msg " + (mine ? "me" : "agent") + (tm && !mine ? " by-" + m.agent : ""), "data-id": m.id }, el("div", { class: "msg-who" }, who), mine ? el("div", { class: "msg-body" }, m.body) : richBody(m.body));
       if (tabsOn && tm && !mine) { const f = el("span", { class: "msg-face", "aria-hidden": "true" }); f.innerHTML = T.svg(m.agent); li.prepend(f); }
       if (m.kind === "suggestion") li.querySelector(".msg-who").append(" ", el("span", { class: "badge-sugg" }, "suggestion"));
       // Arlo's choices stay tappable when only a proposal card follows them (D-558).
@@ -1101,7 +1101,9 @@
     if (/(\bapt\b\.?|\bunit\b|\bsuite\b|\bflat\b|#)\s*\d/i.test(t)) return "a unit number in an address";
     return null;
   }
-  let researching = null, researchPoll = null;
+  let researching = null, researchPoll = null, researchDone = null;
+  // His test 10 Dec (10:26): the bar went when the picks landed, with nothing to say the search was done. It now ends in a
+  // finished state (full bar, how many picks, a link down to them) that stays until his next message or he closes it.
   // His test 10 Dec: no bar showed, and the picks appeared only after a refresh. The bar now sits above the input, where it
   // can't scroll away, and the page also watches for the teammate's reply in the store, so the picks arrive even if the
   // phone drops the long request (Safari on a phone can, when the screen locks or the network changes).
@@ -1119,7 +1121,16 @@
     const since = r.since = (lastThread || []).reduce((m, x) => (x.created_at > m ? x.created_at : m), new Date(Date.now() - 60000).toISOString());
     r.t0 = Date.now(); paintResearch();
     let done = false;
-    const finish = async () => { if (done) return; done = true; endResearch(); if (current && current.id === tripId) { await loadThread(); dotTab("chat"); } };
+    const finish = async () => {
+      if (done) return; done = true;
+      if (current && current.id === tripId) await loadThread();
+      const fresh = (lastThread || []).filter((m) => m.created_at > since && !m.author);
+      const reply = fresh.find((m) => m.agent === r.agent);
+      const picks = fresh.filter((m) => m.kind === "proposal" && m.payload && m.payload.by === r.agent).length;
+      researchDone = { name: r.name || "The team", agent: r.agent, picks, firstId: reply ? reply.id : null, ok: !!reply };
+      endResearch(); dotTab("chat");
+      if (reply) { const li = document.querySelector('#thread li[data-id="' + reply.id + '"]'); if (li) li.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    };
     const check = async () => { if (done || !current || current.id !== tripId) return; try { if (await researchArrived(tripId, r.agent, since)) { await new Promise((ok) => setTimeout(ok, 3000)); await finish(); } } catch (e) { /* the next check tries again */ } };
     researchPoll = setInterval(check, 10000);
     const { error } = await sb.functions.invoke("steward-chat", { body: { trip_id: tripId, research: { agent: r.agent, question: r.question } } });
@@ -1130,10 +1141,10 @@
     // The request failed on the phone's side, but the search may still finish on the server: keep watching for 3 minutes.
     while (!done && Date.now() - r.t0 < 180000) { await new Promise((ok) => setTimeout(ok, 5000)); await check(); }
     if (done) return;
-    done = true; endResearch();
+    done = true; researchDone = { name: r.name || "The team", agent: r.agent, picks: 0, firstId: null, ok: false, failed: true }; endResearch();
     if (current && current.id === tripId) { $("#talk-note").textContent = (r.name || "The team") + " couldn't finish the search just now. Ask again in a minute."; await loadThread(); }
   }
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && researching && current) { const r = researching; researchArrived(current.id, r.agent, r.since).then((ok) => { if (ok && researching === r) { endResearch(); loadThread(); } }).catch(() => {}); } });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && researching && current) { const r = researching; researchArrived(current.id, r.agent, r.since).then((ok) => { if (ok && researching === r) { researchDone = { name: r.name || "The team", agent: r.agent, picks: 0, firstId: null, ok: true }; endResearch(); loadThread(); } }).catch(() => {}); } });
   // A progress bar while a teammate searches (his ask 17 Nov 22:50 ET). The function answers once, at the end, so the bar
   // and its steps follow the clock (a run takes about a minute), not the search itself; it says so, and it fills on done.
   const RESEARCH_STEPS = [[0, "Searching the guides"], [18, "Reading the pages"], [40, "Choosing picks"], [58, "Getting live rates"], [80, "Nearly there"]];
@@ -1141,7 +1152,18 @@
   function paintResearch() {
     const box = $("#talk-progress"); if (!box) return;
     box.replaceChildren();
-    if (!researching) { box.hidden = true; if (researchTick) { clearInterval(researchTick); researchTick = null; } return; }
+    if (!researching) {
+      if (researchTick) { clearInterval(researchTick); researchTick = null; }
+      if (!researchDone) { box.hidden = true; return; }
+      const d = researchDone, T0 = window.TravelTeam, tm0 = T0 ? T0.TEAM.find((x) => x.key === d.agent) : null, who = tm0 ? tm0.name : d.name;
+      const what = d.failed ? who + " couldn't finish this search" : d.picks ? who + " is done: " + d.picks + (d.picks === 1 ? " pick" : " picks") + " in the chat" : who + " is done: the reply is in the chat";
+      const go = d.firstId ? el("button", { type: "button", class: "linkish", onclick: () => { const li = document.querySelector('#thread li[data-id="' + d.firstId + '"]'); if (li) li.scrollIntoView({ behavior: "smooth", block: "start" }); } }, "Show me") : null;
+      const close = el("button", { type: "button", class: "linkish rbar-close", "aria-label": "Close", onclick: () => { researchDone = null; paintResearch(); } }, "×");
+      box.append(el("div", { class: "researching small rdone" + (d.failed ? " rfail" : ""), role: "status" },
+        el("div", { class: "rbar-head" }, el("strong", {}, (d.failed ? "! " : "✓ ") + what), go ? " · " : "", go || "", close),
+        el("div", { class: "rbar" }, el("div", { class: "rbar-fill", style: "width:100%" }))));
+      box.hidden = false; return;
+    }
     box.hidden = false;
     researching.t0 = researching.t0 || Date.now();
     const T = window.TravelTeam, tm = T ? T.TEAM.find((x) => x.key === researching.agent) : null;
@@ -1218,6 +1240,7 @@
     const note = $("#talk-note");
     if (talkPhoto && !talking && current) text = "📷 " + (text || "Where and when is my train?");
     if (!text || talking || !current) return;
+    if (researchDone) { researchDone = null; paintResearch(); }
     const nk = neverKept(text);
     if (nk) { note.textContent = "Not sent: this looks like " + nk + ", which the pilot never keeps. Reword it and try again."; return; }
     talking = true; $("#talk-form button").disabled = true; note.textContent = tabsOn ? "The team is thinking…" : "Arlo is thinking…"; paintRail(lastThread, true);
