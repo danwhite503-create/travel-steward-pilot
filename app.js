@@ -811,6 +811,38 @@
   });
   $("#trip-back").addEventListener("click", () => { current = null; $("#trip-detail").hidden = true; $("#trip-list-wrap").hidden = false; loadTrips(); });
 
+  // The nine stations of the trip loop (D-573): each has its own colour, a shade of its line (plan yellow, book red,
+  // travel green, home blue). Where a trip stands is read from what the page already has: its dates against today,
+  // then a pick or booking, then a plan or brief. Display only; nothing is stored.
+  const STAGES = [["Discover", "plan"], ["Consult", "plan"], ["Book & assemble", "book"], ["Depart", "travel"], ["Outbound", "travel"],
+    ["Stay", "travel"], ["Return", "travel"], ["Home", "home"], ["Review", "home"]];
+  function stageOf(t, f, today) {
+    const d0 = t && t.date_from, d1 = (t && t.date_to) || d0;
+    if (d0 && today) {
+      if (today > d1) { const n = nights(d1, today); return n !== null && n <= 2 ? 8 : 9; }
+      if (today === d0) return 4;
+      if (today === d1) return 7;
+      if (today > d0) return 6;
+    }
+    if (f.picked) return 3;
+    if (f.plan || f.brief) return 2;
+    return 1;
+  }
+  window.__stageOf = stageOf;   // for the page tests
+  let stageFlags = { brief: false, plan: false, picked: false };
+  function paintStage() {
+    const box = $("#trip-stage"); if (!box || !current) return;
+    stageFlags.brief = !!briefs[current.id];
+    const d = new Date(), today = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    const n = stageOf(current, stageFlags, today), [name] = STAGES[n - 1];
+    const ol = el("ol", { class: "loop-strip", "aria-hidden": "true" },
+      ...STAGES.map(([nm, line], i) => el("li", { class: "st st-" + (i + 1) + " line-" + line + (i + 1 < n ? " done" : i + 1 === n ? " here" : "") },
+        el("span", { class: "dot" }, String(i + 1)))));
+    box.replaceChildren(ol, el("p", { class: "loop-cap" }, el("span", { class: "st-name" }, "Station " + n + " · " + name), " ",
+      el("span", { class: "muted" }, "of the trip loop")));
+    box.className = "loop-stage stage-" + n; box.hidden = false;
+    $("#trip-detail").dataset.stage = String(n);
+  }
   function paintTicket() {
     const bp = (briefs[current.id] || {}).payload || {};
     $("#trip-title").textContent = current.title;
@@ -818,6 +850,7 @@
     $("#trip-stations").replaceWith(Object.assign(stations(bp), { id: "trip-stations" }));
     // One way: the trip's end date is the last day there, not a return (review L6).
     $("#trip-dates").replaceWith(Object.assign(route(current.date_from, current.date_to, ({ oneway: "one way, no return", multi: "multi-city", open: "open-ended" })[bp.shape || (bp.one_way ? "oneway" : "")] || ""), { id: "trip-dates" }));
+    paintStage();
   }
   $("#trip-edit-btn").addEventListener("click", () => {
     const f = $("#trip-edit"); f.title.value = current.title; f.date_from.value = current.date_from || ""; f.date_to.value = current.date_to || "";
@@ -841,7 +874,7 @@
   async function openTrip(id) {
     current = trips.find((t) => t.id === id);
     if (!current) return;
-    currentPlan = null; currentPlanAt = null; shareLive = false;
+    currentPlan = null; currentPlanAt = null; shareLive = false; stageFlags = { brief: false, plan: false, picked: false };
     $("#trip-edit").hidden = true; $("#trip-edit-btn").hidden = current.owner !== user.id;
     $("#trip-list-wrap").hidden = true; $("#trip-detail").hidden = false;
     const bp = (briefs[current.id] || {}).payload || {};
@@ -1458,6 +1491,7 @@
     startedLegs = new Set(notes.filter((i) => i.kind === "note" && i.payload && i.payload.type === "started").flatMap((i) => String(i.payload.leg || "").split(" + ").map((t) => t.trim().toLowerCase())));
     const itemRows = notes.filter((i) => i.kind === "decision" && i.payload && i.payload.type === "item" && i.payload.leg);
     paintItinerary(pickRow ? pickRow.payload : null, itemRows.map((i) => i.payload.leg));
+    stageFlags = { brief: !!briefs[current.id], plan: !!currentPlan, picked: !!pickRow || itemRows.length > 0 }; paintStage();
     if (currentPlan || pickRow || itemRows.length) paintBookings();
     // With a plan on the trip, the brief folds under its heading; without one, it stays open.
     $("#brief-wrap").open = !planItem;

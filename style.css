@@ -23,6 +23,8 @@
      white text on it meets 4.5:1 */
   --yellow:#f2c230;--red:#d33e29;--green:#1f7a4d;--blue:#2457c5;--orange:#e58a3a;--purple:#8f5bb8;--gray:#8a8e98;
   --danger:#b8321f;--on-danger:#fff;--focus:#f2c230;
+  /* the nine stations of the trip loop, each a shade of its line (D-573) */
+  --st1:#f2c230;--st2:#e0a414;--st3:#d33e29;--st4:#6bbf8e;--st5:#1f7a4d;--st6:#2a9d8f;--st7:#155c3a;--st8:#5b8def;--st9:#2457c5;
   /* the base livery: a trip with no main country yet */
   --base-a:var(--yellow);--base-b:var(--ink);--base-ground:var(--surface);
   /* intercity liveries */
@@ -160,6 +162,26 @@ section h2:first-child,div[data-panel] > h2:first-child{margin-top:20px}
 .ticket.lv-fr{--a:var(--fr-a);--b:var(--fr-b);--ground:var(--fr-ground)}
 /* the base livery: no main country yet, so the trip wears the line colours */
 .ticket.lv-base{--a:var(--base-a);--b:var(--base-b);--ground:var(--base-ground)}
+
+/* ---------- the trip loop: where this trip stands (D-573) ----------
+   Nine stations on one line; the line takes its phase colour, each station's ring its own shade. The current
+   station is filled ink and larger; the line ahead is dashed. A soft tint of the station's colour frames it. */
+.loop-stage{--sc:var(--st1);background:var(--surface);margin:10px 0 4px;padding:10px 14px 8px;border-radius:14px;border:1px solid var(--rule);border-left:6px solid var(--sc);background:linear-gradient(90deg,color-mix(in srgb,var(--sc) 12%,var(--surface)),var(--surface) 70%)}
+.loop-stage.stage-1{--sc:var(--st1)}.loop-stage.stage-2{--sc:var(--st2)}.loop-stage.stage-3{--sc:var(--st3)}.loop-stage.stage-4{--sc:var(--st4)}.loop-stage.stage-5{--sc:var(--st5)}
+.loop-stage.stage-6{--sc:var(--st6)}.loop-stage.stage-7{--sc:var(--st7)}.loop-stage.stage-8{--sc:var(--st8)}.loop-stage.stage-9{--sc:var(--st9)}
+.loop-strip{list-style:none;margin:0;padding:4px 0;display:grid;grid-template-columns:repeat(9,1fr);align-items:center}
+.loop-strip .st{position:relative;display:flex;justify-content:center;--c:var(--st1);--lc:var(--yellow)}
+.loop-strip .st::before{content:"";position:absolute;left:-50%;right:50%;top:50%;height:4px;transform:translateY(-50%);background:var(--lc)}
+.loop-strip .st:first-child::before{display:none}
+.loop-strip .st.here ~ .st::before{background:repeating-linear-gradient(90deg,var(--lc) 0 5px,transparent 5px 9px)}
+.loop-strip .line-plan{--lc:var(--yellow)}.loop-strip .line-book{--lc:var(--red)}.loop-strip .line-travel{--lc:var(--green)}.loop-strip .line-home{--lc:var(--blue)}
+.loop-strip .st-1{--c:var(--st1)}.loop-strip .st-2{--c:var(--st2)}.loop-strip .st-3{--c:var(--st3)}.loop-strip .st-4{--c:var(--st4)}.loop-strip .st-5{--c:var(--st5)}
+.loop-strip .st-6{--c:var(--st6)}.loop-strip .st-7{--c:var(--st7)}.loop-strip .st-8{--c:var(--st8)}.loop-strip .st-9{--c:var(--st9)}
+.loop-strip .dot{position:relative;z-index:1;width:20px;height:20px;border-radius:50%;background:var(--surface);border:4px solid var(--c);box-sizing:border-box;font:800 0/1 var(--board);color:transparent}
+.loop-strip .done .dot{background:var(--c)}
+.loop-strip .here .dot{width:30px;height:30px;border-width:5px;background:var(--ink);color:var(--bg);font-size:.9rem;display:grid;place-items:center}
+.loop-cap{margin:4px 0 0;font-size:var(--step--1)}
+.loop-cap .st-name{font:800 1.1rem/1.2 var(--board);letter-spacing:.04em;text-transform:uppercase;color:var(--ink)}
 .list.trips li .link,.ticket .link{display:block;margin:0;font:700 1.6rem/1.1 var(--board);letter-spacing:.005em;color:var(--ink);text-decoration:none;text-align:left}
 .list.trips li .link:hover{text-decoration:underline;text-decoration-color:var(--a)}
 .route{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;margin-top:10px;font:500 1.15rem/1.2 var(--board);color:var(--ink)}
