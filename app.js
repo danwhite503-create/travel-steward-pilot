@@ -993,7 +993,7 @@
     const T = window.TravelTeam, tm = T && T.TEAM.find((x) => x.key === (((p.type === "choice" || p.type === "book") && p.by) || m.agent || "steward"));   // a choice or book card is Arlo's in the store, from p.by
     const who = tm ? tm.name + " · " + (tm.key === "steward" ? "Steward" : tm.role) : "Arlo · Steward";
     const badge = p.type === "choice" || p.type === "pick" ? "to decide" : p.type === "share" ? "to send" : p.type === "book" ? "to book" : p.type === "traveler" && p.on_trip !== false ? "who's going" : "to save";
-    const li = el("li", { class: "msg agent proposal" + (p.type === "choice" ? " choice" : "") }, el("div", { class: "msg-who" }, who + " ", el("span", { class: "badge-prop" }, badge)), richBody(m.body, p.type === "book" && p.from === "team"));
+    const li = el("li", { class: "msg agent proposal" + (p.type === "choice" ? " choice" : "") }, el("div", { class: "msg-who" }, who + " ", el("span", { class: "badge-prop" }, badge), p.outside ? el("span", { class: "badge-outside", title: String(p.outside) }, "outside your search") : ""), richBody(m.body, p.type === "book" && p.from === "team"));
     if (p.type === "choice") li.append(el("ol", { class: "choice-opts" }, ...(p.options || []).map((o) => el("li", {}, el("strong", {}, o.label), " ", el("span", { class: "muted" }, o.tradeoff)))),
       el("p", { class: "muted small" }, "General, not yet checked. Choosing sets the direction; nothing is booked."));
     if (p.type === "traveler") li.append(el("p", { class: "muted small" }, "Only add people who've agreed to be on the pilot, as the notice asks."));
