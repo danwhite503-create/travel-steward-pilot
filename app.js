@@ -497,6 +497,7 @@
       const q = u.searchParams.get("q"); if (q && !/adult/i.test(q)) u.searchParams.set("q", q + " for " + adults); return u.href;
     }
     if (host === "google.com" && (u.pathname.startsWith("/travel/hotels") || u.pathname.startsWith("/travel/search"))) {
+      const q0 = u.searchParams.get("q") || ""; if (/\bfrom [A-Z][a-z]+ \d{1,2} \d{4}\b/.test(q0) && /\badults?\b/.test(q0)) return u.href;   // already dated and for the party (his test 11 Dec 14:54)
       const title = String((g && g.title) || ""), m = title.match(/^(.+?),\s*(\d+)\s+nights?$/i);
       const fromPath = decodeURIComponent((u.pathname.match(/^\/travel\/hotels\/([^/]+)/) || [])[1] || "");
       const base = u.searchParams.get("q") || (m ? "hotels in " + m[1] : fromPath ? "hotels in " + fromPath : "");
@@ -514,6 +515,14 @@
   const fitted = (url, g) => fitLink(url, g, partyNow(), current && current.date_from);
   // What a link can't carry, said beside it on the itinerary (his test 11 Dec 14:07: SJ opened on its home page with no word
   // on what to set; Google Travel kept 2 guests for a party of 3). The same words the chat's cards use.
+  // A train's route and day as a Google search, beside a seller link that can't carry them (his ruling 11 Dec 15:06).
+  // Opening it doesn't mark the part started: it's a comparison, not a booking.
+  function trainSearchLink(g) {
+    const m = String((g && g.title) || "").replace(/^(train|rail|eurostar)\s*·\s*/i, "").match(/^(.+?)\s*(?:→|->|\bto\b)\s*(.+)$/i), d = legDate(g);
+    if (!m || !d) return null;
+    const words = new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    return "https://www.google.com/search?q=" + encodeURIComponent("train from " + m[1].trim() + " to " + m[2].trim() + " on " + words);
+  }
   function handNote(url, g) {
     let x; try { x = new URL(url); } catch (_) { return ""; }
     const h = x.hostname.replace(/^www\./, ""), n = partyNow(), q = x.searchParams.get("q") || "";
@@ -1068,8 +1077,13 @@
     // option is picked; an item the team suggested goes on it when added, marked not yet checked.
     if (p.type === "book") {
       const url = safeLink(p.url), fromPlan = p.from !== "team";
-      const leg = { title: p.leg, by: p.by, day: Number.isInteger(p.day) ? p.day : null, book: url ? { url, label: p.label || "" } : null };
-      const add = el("button", { type: "button", class: "chip" }, fromPlan ? "Book later" : "Add to trip");
+      const part = typeof p.part === "string" && p.part ? p.part.slice(0, 120) : "";
+      const leg = { title: p.leg, by: p.by, day: Number.isInteger(p.day) ? p.day : null, book: url ? { url, label: p.label || "" } : null, ...(part ? { part } : {}) };
+      // A hotel for one of the plan's stays (his test 11 Dec 14:54): once a hotel is on the trip for that stay, the other
+      // picks for it say so and offer a swap; picks for the other stays stay open.
+      const onPart = part ? partChosen.get(part.toLowerCase()) : null;
+      const add = el("button", { type: "button", class: "chip" }, fromPlan ? "Book later" : onPart && onPart.toLowerCase() !== String(p.leg).toLowerCase() ? "Swap in for " + part.replace(/,\s*\d+\s+nights?$/i, "") : "Add to trip");
+      if (onPart) li.append(el("p", { class: "small part-note" }, onPart.toLowerCase() === String(p.leg).toLowerCase() ? "On the trip for " + part + "." : part + " already has " + onPart.replace(/, [^,]+$/, "") + ". Swap in replaces it."));
       // A live-rate pick names the seller and total on the button (his ask 17 Nov 13:28 ET: the cheaper of seller or hotel).
       const go = url ? extLink(url, /^Book: /.test(p.label || "") ? "Book now · " + p.label.slice(6) : /^Check price on /.test(p.label || "") ? p.label : "Book now", "chip yes book-link") : "";
       if (go && go.dataset) go.dataset.leg = p.leg;
@@ -1392,14 +1406,16 @@
   // Tentative beside the picked option's parts.
   async function addItem(leg) {
     const title = String(leg.title || "").slice(0, 120); if (!title) return { error: { message: "nothing to add" } };
-    if (itineraryTitles.has(title.toLowerCase())) return { error: null };
-    const payload = { v: 1, type: "item", topic: "Item: " + title.slice(0, 74), chosen: title, leg: { title, by: String(leg.by || ""), day: leg.day || null, book: leg.book && safeLink(leg.book.url) ? { url: safeLink(leg.book.url), label: String(leg.book.label || "").slice(0, 80) } : null },
+    const part = typeof leg.part === "string" && leg.part ? leg.part.slice(0, 120) : "";
+    if (itineraryTitles.has(title.toLowerCase()) && !part) return { error: null };
+    if (part && (partChosen.get(part.toLowerCase()) || "").toLowerCase() === title.toLowerCase()) return { error: null };
+    const payload = { v: 1, type: "item", topic: part ? ("Stay: " + part).slice(0, 80) : "Item: " + title.slice(0, 74), chosen: title, leg: { title, by: String(leg.by || ""), day: leg.day || null, ...(part ? { part } : {}), book: leg.book && safeLink(leg.book.url) ? { url: safeLink(leg.book.url), label: String(leg.book.label || "").slice(0, 80) } : null },
       checked: false, by: leg.by || "steward", decided_at: new Date().toISOString() };
     const { error } = await sb.from("trip_items").insert({ trip_id: current.id, kind: "decision", payload });
-    if (!error) { itineraryTitles.add(title.toLowerCase()); await loadItems(); dotTab("trip"); }
+    if (!error) { itineraryTitles.add(title.toLowerCase()); await loadItems(); dotTab("trip"); if (part) loadThread(); }
     return { error };
   }
-  let itineraryTitles = new Set();
+  let itineraryTitles = new Set(), partChosen = new Map();
   // The map (his ask 16 Nov 23:30 ET): OpenStreetMap through the vendored Leaflet, no key and no tracking script; each pin
   // opens the place in Apple Maps (his preference: Apple Maps; an Apple map on the page needs a MapKit JS token from his
   // Apple developer account, so it waits for that). Places come from the plan's parts (places: [{name, lat, lng}], the
@@ -1463,8 +1479,12 @@
   const LEG_TAG = { rail: "Train", air: "Flight", stay: "Stay", dining: "Table", events: "Event", around: "Around" };
   function paintItinerary(pick, items) {
     const box = $("#itinerary"); if (!box) return; box.replaceChildren();
-    const base = pick && Array.isArray(pick.legs) ? pick.legs : [];
-    const extra = (items || []).filter((g) => !base.some((b) => String(b.title).toLowerCase() === String(g.title).toLowerCase()));
+    // A hotel added for one of the plan's stays fills that stay (the latest one wins); it isn't listed again on its own.
+    const latest = new Map(); for (const g of items || []) if (g.part) latest.set(String(g.part).toLowerCase(), g);
+    partChosen = new Map([...latest].map(([k, g]) => [k, String(g.title)]));
+    const base = (pick && Array.isArray(pick.legs) ? pick.legs : []).map((b) => { const h = latest.get(String(b.title).toLowerCase()); return h ? { ...b, hotel: String(h.title).replace(/, [^,]+$/, ""), book: h.book || b.book } : b; });
+    const extra = (items || []).filter((g) => !(g.part && base.some((b) => String(b.title).toLowerCase() === String(g.part).toLowerCase())) && !base.some((b) => String(b.title).toLowerCase() === String(g.title).toLowerCase()))
+      .filter((g, i, all) => !g.part || latest.get(String(g.part).toLowerCase()) === g);
     const legs = [...base, ...extra.map((g) => ({ ...g, unchecked: true }))].map((g, i) => [g, i])
       .sort((a, b) => ((a[0].day == null ? 0 : a[0].day) - (b[0].day == null ? 0 : b[0].day)) || (a[1] - b[1])).map((x) => x[0]);
     itineraryTitles = new Set(legs.map((g) => String(g.title).toLowerCase()));
@@ -1482,10 +1502,11 @@
     for (const g of legs) {
       const d = legDate(g);
       ul.append(el("li", { "data-leg-title": g.title }, face(SPECIALIST[g.by] || "steward", "leg-face"), el("div", { class: "leg-body" },   // the plan's grid: face, then the part (phone check 16 Nov)
-        el("div", { class: "leg-top" }, el("span", { class: "tag" }, LEG_TAG[g.by] || "Other"), g.day ? el("span", { class: "day" }, "Day " + g.day + (d ? " · " + fmtDate(d) : "")) : "", el("span", { class: "leg-title" }, g.title), g.unchecked ? el("span", { class: "muted small" }, " · not yet checked") : ""),
+        el("div", { class: "leg-top" }, el("span", { class: "tag" }, LEG_TAG[g.by] || "Other"), g.day ? el("span", { class: "day" }, "Day " + g.day + (d ? " · " + fmtDate(d) : "")) : "", el("span", { class: "leg-title" }, g.title), g.hotel ? el("span", { class: "leg-hotel" }, g.hotel) : "", g.unchecked ? el("span", { class: "muted small" }, " · not yet checked") : ""),
         el("div", { class: "leg-foot" }, el("span", { class: "planned-mark" }, "Tentative"), el("span", { class: "started-mark", hidden: "" }, "Booking started"), el("span", { class: "booked-mark", hidden: "" }, "Booked"),
           g.book && g.book.url ? extLink(fitted(g.book.url, g), g.book.label || "Book on the seller's site", "book") : "",
           g.book && g.book.url && tripCanWrite ? el("button", { type: "button", class: "link booked-btn", onclick: () => prefillBooking(g) }, "I've booked this") : ""),
+        g.by === "rail" && g.book && g.book.url && handNote(fitted(g.book.url, g), g) && trainSearchLink(g) ? el("p", { class: "small" }, extLink(trainSearchLink(g), "Compare on Google", "")) : "",
         g.book && g.book.url && handNote(fitted(g.book.url, g), g) ? el("p", { class: "muted small hand-note" }, handNote(fitted(g.book.url, g), g)) : "")));
     }
     box.append(ul);

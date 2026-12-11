@@ -259,6 +259,8 @@ section h2:first-child,div[data-panel] > h2:first-child{margin-top:20px}
 .leg-top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .leg-top .day{font:600 .95rem/1 var(--board);color:var(--muted)}
 .leg-title{font:700 1.2rem/1.2 var(--board)}
+.leg-hotel{flex-basis:100%;font-weight:600}   /* the hotel picked for a stay (his test 11 Dec 14:54) */
+.part-note{margin:4px 0;font-weight:600}
 .leg-top .price{margin-left:auto;font:600 1.05rem/1 var(--board)}
 .leg-detail{margin:4px 0}
 /* v1.2 plan cards (D-555): short points on the card, the rest behind a tap */
