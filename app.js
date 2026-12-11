@@ -900,6 +900,9 @@
     ol.replaceChildren();
     const rows = data || [];
     if (!rows.length) ol.append(el("li", { class: "empty" }, "Say hello, or tell Arlo where you'd like to go."));
+    // Once the chat has started, the intro steps aside so the conversation gets the screen (his test 11 Dec 10:49).
+    const intro = $("#talk-intro"); if (intro) intro.hidden = rows.length > 0;
+    const talkBox = $("#talk"); if (talkBox) talkBox.classList.toggle("has-msgs", rows.length > 0);
     const T = window.TravelTeam;
     const wasOpen = new Set(openCards); openCards.clear();
     rows.forEach((m, i) => {
@@ -1033,7 +1036,7 @@
       el("p", { class: "muted small" }, "General, not yet checked. Choosing sets the direction; nothing is booked."));
     if (p.type === "traveler") li.append(el("p", { class: "muted small" }, "Only add people who've agreed to be on the pilot, as the notice asks."));
     if (p.type === "pick") li.append(el("p", { class: "muted small" }, "Nothing is booked. Each part shows Tentative on the itinerary until its booking is on the trip."));
-    if (p.type === "book") li.append(el("p", { class: "muted small" }, "Nothing is booked for you: you book and pay on the seller's page. It shows Tentative on the itinerary until the booking is on the trip."));
+    if (p.type === "book") li.append(el("p", { class: "muted small book-note" }, "Nothing is booked for you: you book and pay on the seller's page. It shows Tentative on the itinerary until the booking is on the trip."));
     if (p.type === "share") li.append(el("p", { class: "muted small" }, "The planner reads the trip in the store and every read is logged on the Trip tab. You can stop sharing there any time."));
     if (cardDone.has(m.id)) { li.classList.add("done"); li.append(el("p", { class: "small card-done" }, cardDone.get(m.id))); return li; }
     if (!open || !mine || $("#talk-text").disabled) return li;
@@ -1164,7 +1167,7 @@
       const picks = fresh.filter((m) => m.kind === "proposal" && m.payload && m.payload.by === r.agent).length;
       researchDone = { name: r.name || "The team", agent: r.agent, picks, firstId: reply ? reply.id : null, ok: !!reply };
       endResearch(); dotTab("chat");
-      if (reply) { const li = document.querySelector('#thread li[data-id="' + reply.id + '"]'); if (li) li.scrollIntoView({ behavior: "smooth", block: "start" }); }
+      if (reply) { const li = document.querySelector('#thread li[data-id="' + reply.id + '"]'); if (li) li.scrollIntoView({ inline: "nearest", behavior: "smooth", block: "start", inline: "nearest" }); }
     };
     const check = async () => { if (done || !current || current.id !== tripId) return; try { if (await researchArrived(tripId, r.agent, since)) { await new Promise((ok) => setTimeout(ok, 3000)); await finish(); } } catch (e) { /* the next check tries again */ } };
     researchPoll = setInterval(check, 10000);
@@ -1192,7 +1195,7 @@
       if (!researchDone) { box.hidden = true; return; }
       const d = researchDone, T0 = window.TravelTeam, tm0 = T0 ? T0.TEAM.find((x) => x.key === d.agent) : null, who = tm0 ? tm0.name : d.name;
       const what = d.failed ? who + " couldn't finish this search" : d.picks ? who + " is done: " + d.picks + (d.picks === 1 ? " pick" : " picks") + " in the chat" : who + " is done: the reply is in the chat";
-      const go = d.firstId ? el("button", { type: "button", class: "linkish", onclick: () => { const li = document.querySelector('#thread li[data-id="' + d.firstId + '"]'); if (li) li.scrollIntoView({ behavior: "smooth", block: "start" }); } }, "Show me") : null;
+      const go = d.firstId ? el("button", { type: "button", class: "linkish", onclick: () => { const li = document.querySelector('#thread li[data-id="' + d.firstId + '"]'); if (li) li.scrollIntoView({ inline: "nearest", behavior: "smooth", block: "start", inline: "nearest" }); } }, "Show me") : null;
       const close = el("button", { type: "button", class: "linkish rbar-close", "aria-label": "Close", onclick: () => { researchDone = null; paintResearch(); } }, "×");
       box.append(el("div", { class: "researching small rdone" + (d.failed ? " rfail" : ""), role: "status" },
         el("div", { class: "rbar-head" }, el("strong", {}, (d.failed ? "! " : "✓ ") + what), go ? " · " : "", go || "", close),
@@ -1244,7 +1247,10 @@
         const links = val.split(/\s+/).map(safeLink).filter(Boolean);
         row.append(el("div", { class: "v small" }, ...links.flatMap((u, j) => [j ? " · " : "", extLink(u, hostName(u), "")])));
       } else if (lab === "Live rates" || lab === "Nearby" || lab === "Named by" || lab === "Still open") {
-        const parts = val.split(lab === "Live rates" ? / · / : lab === "Still open" ? /;\s+/ : /,\s+/).map((x) => x.trim()).filter(Boolean);
+        let parts = val.split(lab === "Live rates" ? / · / : lab === "Still open" || /;\s/.test(val) ? /;\s+/ : /,\s+/).map((x) => x.trim()).filter(Boolean);
+        // A place and its distance stay on one line (his test 11 Dec: "Odéon metro station" and "about 5 min on foot" were
+        // two bullets). Older cards join places with commas, so a part that is only a distance joins the place before it.
+        if (lab === "Nearby") parts = parts.reduce((a, x) => { if (a.length && /^(about|around|under|over|less than|a few|on site|next door|steps|\d)/i.test(x)) a[a.length - 1] += " · " + x; else a.push(x); return a; }, []);
         row.append(parts.length > 1 ? el("ul", { class: "v rich-list" }, ...parts.map((x) => el("li", {}, x.replace(/\.$/, "")))) : el("div", { class: "v" }, val));
       } else row.append(el("div", { class: "v" }, val));
       box.append(row);
