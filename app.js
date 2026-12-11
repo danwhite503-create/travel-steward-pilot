@@ -1884,7 +1884,18 @@
   // Abroad means the brief's main country differs from a ticked traveler's nationality. A traveler with no
   // nationality, or no passport expiry date when abroad, gets a line saying what to add.
   const andList = (xs) => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1];
-  function countriesOf(p) { return [...new Set([p && p.country, ...((p && Array.isArray(p.also)) ? p.also : [])].filter(Boolean))]; }
+  // The brief's countries, plus the country of each place on the built-in city list (his test 11 Dec 12:15: London, Paris
+  // and Amsterdam, but only the United Kingdom was checked, because the brief named no other countries). A name on the
+  // list under two countries is left out rather than guessed.
+  function countriesOf(p) {
+    const fromPlaces = [];
+    for (const pl of (p && Array.isArray(p.places)) ? p.places : []) {
+      const name = String(pl || "").split(",")[0].trim().toLowerCase(); if (!name) continue;
+      const ccs = [...new Set((window.PILOT_CITIES || []).filter((c) => c.city.toLowerCase() === name).map((c) => c.cc))];
+      if (ccs.length === 1) fromPlaces.push(ccs[0]);
+    }
+    return [...new Set([p && p.country, ...((p && Array.isArray(p.also)) ? p.also : []), ...fromPlaces].filter(Boolean))];
+  }
   function paintDocs(p) {
     const box = $("#trip-docs"); if (!box) return; box.replaceChildren();
     const cs = countriesOf(p), going = new Set(Array.isArray(p && p.who) ? p.who : []);

@@ -47,7 +47,7 @@
 
 [hidden]{display:none!important}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;touch-action:manipulation}   /* a double tap no longer zooms the page (his test 11 Dec 12:15); pinch still does */
 body{margin:0;background:var(--bg);color:var(--ink);font:400 var(--step-0)/1.55 var(--sans);font-feature-settings:"tnum" 1,"cv11" 1}
 main{max-width:760px;margin:0 auto;padding:0 16px 72px}
 a{color:var(--blue);text-underline-offset:.18em}
