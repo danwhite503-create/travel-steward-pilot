@@ -493,6 +493,17 @@
     const dayDate = (d) => { if (!dateFrom || !Number.isInteger(d) || d < 1) return null; const t = new Date(dateFrom + "T00:00:00Z"); if (isNaN(t)) return null; t.setUTCDate(t.getUTCDate() + d - 1); return t; };
     const words = (t) => t.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).replace(",", "");
     if (host === "eurostar.com" && u.pathname.startsWith("/search")) { u.searchParams.set("adult", String(n)); return u.href; }
+    // SJ's own journey search (his check 11 Dec 15:59: www.sj.se/en/search-journey/choose-journey/Stockholm%20Central/
+    // Köpenhamn%20H/2027-07-10 opened on that route and day). Stations in SJ's own names; only names seen on SJ's site, or
+    // SJ's "<city> Central" form for Swedish cities, are mapped, and anything else keeps the link as it was.
+    if (host === "sj.se" && g && g.title) {
+      const SJ_ST = { "stockholm": "Stockholm Central", "stockholm central": "Stockholm Central", "copenhagen": "Köpenhamn H", "københavn": "Köpenhamn H", "kobenhavn": "Köpenhamn H", "köpenhamn": "Köpenhamn H", "copenhagen central": "Köpenhamn H",
+        "gothenburg": "Göteborg Central", "göteborg": "Göteborg Central", "malmö": "Malmö Central", "malmo": "Malmö Central", "uppsala": "Uppsala Central", "lund": "Lund Central" };
+      const m = String(g.title).replace(/^(train|rail)\s*·\s*/i, "").match(/^(.+?)\s*(?:→|->|\bto\b)\s*(.+)$/i), d = dayDate(g.day);
+      const a = m && SJ_ST[m[1].trim().toLowerCase()], b = m && SJ_ST[m[2].trim().toLowerCase()];
+      if (a && b && d) return "https://www.sj.se/en/search-journey/choose-journey/" + encodeURIComponent(a) + "/" + encodeURIComponent(b) + "/" + d.toISOString().slice(0, 10);
+      return u.href;
+    }
     if (host === "google.com" && u.pathname.startsWith("/travel/flights")) {
       const q = u.searchParams.get("q"); if (q && !/adult/i.test(q)) u.searchParams.set("q", q + " for " + adults); return u.href;
     }
@@ -526,6 +537,9 @@
   function handNote(url, g) {
     let x; try { x = new URL(url); } catch (_) { return ""; }
     const h = x.hostname.replace(/^www\./, ""), n = partyNow(), q = x.searchParams.get("q") || "";
+    const sj = String(url).match(/^https:\/\/www\.sj\.se\/en\/search-journey\/choose-journey\/[^/]+\/[^/]+\/(\d{4}-\d{2}-\d{2})$/);
+    if (sj) { const lim = new Date(); lim.setMonth(lim.getMonth() + 6);   // SJ sells up to about six months ahead (Deutsche Bahn's SJ guide, read 11 Dec 2026)
+      return "This opens SJ on that route and day: check it shows " + n + (n === 1 ? " traveller" : " travellers") + "." + (new Date(sj[1] + "T12:00:00Z") > lim ? " SJ sells up to about six months ahead, so this day may not be on sale yet." : ""); }
     if (h === "google.com" && /^\/travel\/(search|hotels)/.test(x.pathname)) return n !== 2 ? "Google Travel opens with 2 guests: set " + n + (n === 1 ? " guest" : " guests") + " there." : "";
     if (h === "google.com" && (/tfs=/.test(url) || /adults?/i.test(q))) return "";
     if (h === "eurostar.com" && x.searchParams.get("outbound")) return "";
