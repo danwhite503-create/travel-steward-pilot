@@ -512,6 +512,17 @@
   }
   const partyNow = () => { const bp = (current && briefs[current.id] || {}).payload || {}; return 1 + (Array.isArray(bp.who) ? bp.who.length : 0); };
   const fitted = (url, g) => fitLink(url, g, partyNow(), current && current.date_from);
+  // What a link can't carry, said beside it on the itinerary (his test 11 Dec 14:07: SJ opened on its home page with no word
+  // on what to set; Google Travel kept 2 guests for a party of 3). The same words the chat's cards use.
+  function handNote(url, g) {
+    let x; try { x = new URL(url); } catch (_) { return ""; }
+    const h = x.hostname.replace(/^www\./, ""), n = partyNow(), q = x.searchParams.get("q") || "";
+    if (h === "google.com" && /^\/travel\/(search|hotels)/.test(x.pathname)) return n !== 2 ? "Google Travel opens with 2 guests: set " + n + (n === 1 ? " guest" : " guests") + " there." : "";
+    if (h === "google.com" && (/tfs=/.test(url) || /adults?/i.test(q))) return "";
+    if (h === "eurostar.com" && x.searchParams.get("outbound")) return "";
+    const d = legDate(g);
+    return "This opens " + h + ": set " + (d ? fmtDate(d) : "the day") + " and " + n + (n === 1 ? " traveller" : " travellers") + " there.";
+  }
 // Multi-city flights on one ticket (his ask 16 Nov 22:56 ET): a Google Flights link with every flight of the option as
   // one multi-city search, for the party, so the price is for the whole trip and the airlines' partner networks can be
   // compared against separate one-ways. Built from each flight part's air field ({from, to, date}: airport or city codes
@@ -1446,7 +1457,7 @@
         el("dt", {}, "Who"), el("dd", {}, party === 1 ? "You" : "You and " + (party - 1) + " more"),
         el("dt", {}, "Where"), el("dd", {}, Array.isArray(bp.places) && bp.places.length ? bp.places.join(" → ") : "Not set yet"),
         el("dt", {}, "Bookings"), el("dd", {}, titles.length ? [nBooked + " booked", nStarted ? nStarted + " started" : "", nTent + " tentative"].filter(Boolean).join(" · ") : "Nothing picked yet"),
-        el("dt", {}, "Planning team"), el("dd", {}, shareLive ? "Has the trip" : "Not sent yet")),
+        el("dt", {}, "Planning team"), el("dd", {}, shareLive ? "Has the trip" : currentPlan && Array.isArray(currentPlan.options) && currentPlan.options.length ? "Plan written" : "Not sent yet")),   // his test 11 Dec 14:11: a plan on the trip read "Not sent yet"
       ask);
   }
   const LEG_TAG = { rail: "Train", air: "Flight", stay: "Stay", dining: "Table", events: "Event", around: "Around" };
@@ -1474,7 +1485,8 @@
         el("div", { class: "leg-top" }, el("span", { class: "tag" }, LEG_TAG[g.by] || "Other"), g.day ? el("span", { class: "day" }, "Day " + g.day + (d ? " · " + fmtDate(d) : "")) : "", el("span", { class: "leg-title" }, g.title), g.unchecked ? el("span", { class: "muted small" }, " · not yet checked") : ""),
         el("div", { class: "leg-foot" }, el("span", { class: "planned-mark" }, "Tentative"), el("span", { class: "started-mark", hidden: "" }, "Booking started"), el("span", { class: "booked-mark", hidden: "" }, "Booked"),
           g.book && g.book.url ? extLink(fitted(g.book.url, g), g.book.label || "Book on the seller's site", "book") : "",
-          g.book && g.book.url && tripCanWrite ? el("button", { type: "button", class: "link booked-btn", onclick: () => prefillBooking(g) }, "I've booked this") : ""))));
+          g.book && g.book.url && tripCanWrite ? el("button", { type: "button", class: "link booked-btn", onclick: () => prefillBooking(g) }, "I've booked this") : ""),
+        g.book && g.book.url && handNote(fitted(g.book.url, g), g) ? el("p", { class: "muted small hand-note" }, handNote(fitted(g.book.url, g), g)) : "")));
     }
     box.append(ul);
   }
@@ -1645,6 +1657,7 @@
       const faces = el("span", { class: "crew-faces" });
       for (const m of T.TEAM) { const f = el("span", { class: "face", title: m.name + ", " + m.role }); f.innerHTML = T.svg(m.key); faces.append(f); }
       const line = finished ? (currentPlan.status === "refused" ? "The team has answered: it can't be done as asked. See what could work instead." : "The team has finished this plan.") :
+        currentPlan && Array.isArray(currentPlan.options) && currentPlan.options.length ? "The team's plan is on this trip; Margit hasn't checked it yet." :
         shareLive ? "Sent to Arlo. The team starts when the planner picks it up, and you'll see who's working here." :
         "Send this trip to the planner (below) to start. You'll see who's working on it here.";
       box.append(el("div", { class: "idle" }, el("div", { class: "crew" }, el("span", { class: "crew-label" }, "Your team"), faces), el("p", { class: "muted small" }, line)));
