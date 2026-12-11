@@ -1060,7 +1060,7 @@
       const leg = { title: p.leg, by: p.by, day: Number.isInteger(p.day) ? p.day : null, book: url ? { url, label: p.label || "" } : null };
       const add = el("button", { type: "button", class: "chip" }, fromPlan ? "Book later" : "Add to trip");
       // A live-rate pick names the seller and total on the button (his ask 17 Nov 13:28 ET: the cheaper of seller or hotel).
-      const go = url ? extLink(url, /^Book: /.test(p.label || "") ? "Book now · " + p.label.slice(6) : "Book now", "chip yes book-link") : "";
+      const go = url ? extLink(url, /^Book: /.test(p.label || "") ? "Book now · " + p.label.slice(6) : /^Check price on /.test(p.label || "") ? p.label : "Book now", "chip yes book-link") : "";
       if (go && go.dataset) go.dataset.leg = p.leg;
       const done = el("button", { type: "button", class: "chip yes" }, "I've booked this");
       const later = el("button", { type: "button", class: "chip" }, "Confirm later");
