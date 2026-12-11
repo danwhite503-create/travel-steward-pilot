@@ -690,3 +690,5 @@ details.fold[open]>summary{margin-bottom:.5rem}
 .leg-alts-h{margin:8px 0 2px}   /* other picks for a stay, on the Trip tab (his choice 11 Dec 23:39) */
 div.leg-alts{margin:0 0 0 2px}
 .leg-alt{margin:2px 0}
+.leg-more{margin:4px 0 0}   /* the card's price and other links, on the itinerary (his test 12 Dec 00:47) */
+.leg-price{font-weight:600}

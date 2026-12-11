@@ -1025,9 +1025,13 @@
   }
   // What a yes does, the same for a tap and for a typed answer: written with the owner's own sign-in.
   // A book card's part of the trip, as the itinerary keeps it.
-  function bookLeg(p) {
+  // The card's other links and its price go with it, so the itinerary shows what the card did (his test 12 Dec 00:47:
+  // "only Booking link and no price and avails check summarized, no secondary links").
+  function bookLeg(p, body) {
     const url = safeLink(p.url), part = typeof p.part === "string" && p.part ? p.part.slice(0, 120) : "";
-    return { title: p.leg, by: p.by, day: Number.isInteger(p.day) ? p.day : null, book: url ? { url, label: p.label || "" } : null, ...(part ? { part } : {}) };
+    const alts = [p.alt, p.alt2].filter((a) => a && safeLink(a.url)).map((a) => ({ url: safeLink(a.url), label: String(a.label || "Compare").slice(0, 80) }));
+    const price = p.from === "team" ? pickPrice({ payload: p, body: body || "" }) : "";
+    return { title: p.leg, by: p.by, day: Number.isInteger(p.day) ? p.day : null, book: url ? { url, label: p.label || "" } : null, ...(part ? { part } : {}), ...(alts.length ? { alts } : {}), ...(price ? { price } : {}) };
   }
   async function doCard(p, opt) {
     if (p.type === "traveler") return addTraveler(p);
@@ -1043,7 +1047,8 @@
     // after the add was retyped): the same as its Add to trip tap.
     if (p.type === "book") {
       if (p.from !== "team") return { error: null, said: "I'll book " + p.leg + " later." };
-      const r = await addItem(bookLeg(p));
+      const m0 = [...cardRows.values()].find((x) => x.payload === p);
+      const r = await addItem(bookLeg(p, m0 && m0.body));
       return { error: r.error, said: "Add " + p.leg + " to the trip; I'll book it later." };
     }
     if (p.type === "choice") {   // a direction for the trip, saved as a decision item; it books nothing
@@ -1115,7 +1120,7 @@
     if (p.type === "book") {
       const url = safeLink(p.url), fromPlan = p.from !== "team";
       const part = typeof p.part === "string" && p.part ? p.part.slice(0, 120) : "";
-      const leg = bookLeg(p);
+      const leg = bookLeg(p, m.body);
       // A hotel for one of the plan's stays (his test 11 Dec 14:54): once a hotel is on the trip for that stay, the other
       // picks for it say so and offer a swap; picks for the other stays stay open.
       const onPart = part ? partChosen.get(part.toLowerCase()) : null;
@@ -1452,14 +1457,19 @@
     const title = String(leg.title || "").slice(0, 120); if (!title) return { error: { message: "nothing to add" } };
     const part = typeof leg.part === "string" && leg.part ? leg.part.slice(0, 120) : "";
     if (itineraryTitles.has(title.toLowerCase()) && !part) return { error: null };
-    if (part && (partChosen.get(part.toLowerCase()) || "").toLowerCase() === title.toLowerCase()) return { error: null };
-    const payload = { v: 1, type: "item", topic: part ? ("Stay: " + part).slice(0, 80) : "Item: " + title.slice(0, 74), chosen: title, leg: { title, by: String(leg.by || ""), day: leg.day || null, ...(part ? { part } : {}), book: leg.book && safeLink(leg.book.url) ? { url: safeLink(leg.book.url), label: String(leg.book.label || "").slice(0, 80) } : null },
+    // The same hotel again: kept as it is, unless this card carries a different link (his test 12 Dec 00:45: picking Villa
+    // Copenhagen again from a newer card left the stay on the older card's link and price).
+    const newUrl = leg.book && safeLink(leg.book.url) ? safeLink(leg.book.url) : "";
+    if (part && (partChosen.get(part.toLowerCase()) || "").toLowerCase() === title.toLowerCase() && (!newUrl || partBook.get(part.toLowerCase()) === newUrl + "|" + (leg.price || ""))) return { error: null };
+    const payload = { v: 1, type: "item", topic: part ? ("Stay: " + part).slice(0, 80) : "Item: " + title.slice(0, 74), chosen: title, leg: { title, by: String(leg.by || ""), day: leg.day || null, ...(part ? { part } : {}), book: leg.book && safeLink(leg.book.url) ? { url: safeLink(leg.book.url), label: String(leg.book.label || "").slice(0, 80) } : null,
+      ...(Array.isArray(leg.alts) && leg.alts.length ? { alts: leg.alts.slice(0, 2).filter((a) => safeLink(a.url)).map((a) => ({ url: safeLink(a.url), label: String(a.label || "").slice(0, 80) })) } : {}),
+      ...(typeof leg.price === "string" && leg.price ? { price: leg.price.slice(0, 80) } : {}) },
       checked: false, by: leg.by || "steward", decided_at: new Date().toISOString() };
     const { error } = await sb.from("trip_items").insert({ trip_id: current.id, kind: "decision", payload });
     if (!error) { itineraryTitles.add(title.toLowerCase()); await loadItems(); dotTab("trip"); if (part) loadThread(); }
     return { error };
   }
-  let itineraryTitles = new Set(), partChosen = new Map(), pickStays = [];
+  let itineraryTitles = new Set(), partChosen = new Map(), pickStays = [], partBook = new Map();
   // A hotel card for a stay that already has its hotel (another one) is settled: it folds and doesn't hold up the reply.
   function settledByPart(id) {
     const m = cardRows.get(id), p = (m && m.payload) || {};
@@ -1500,7 +1510,7 @@
       for (const m of alts.slice(0, 5)) {
         const p = m.payload, name = String(p.leg).replace(/, [^,]+$/, "");
         const swap = tripCanWrite ? el("button", { type: "button", class: "link" }, chosen ? "Swap in" : "Choose") : "";
-        if (swap) swap.addEventListener("click", async () => { swap.disabled = true; const r = await addItem(bookLeg(p)); if (r.error) { swap.disabled = false; return; } await loadThread(); });
+        if (swap) swap.addEventListener("click", async () => { swap.disabled = true; const r = await addItem(bookLeg(p, m.body)); if (r.error) { swap.disabled = false; return; } await loadThread(); });
         ul.append(el("p", { class: "leg-alt" }, el("span", {}, name + " · " + pickPrice(m)), " ", swap));
       }
       li.querySelector(".leg-body").append(el("p", { class: "muted small leg-alts leg-alts-h" }, "Other picks for this stay:"), ul);
@@ -1589,12 +1599,15 @@
     // A hotel added for one of the plan's stays fills that stay (the latest one wins); it isn't listed again on its own.
     const latest = new Map(), partIds = new Map();
     for (const g of items || []) if (g.part) { const k = String(g.part).toLowerCase(); latest.set(k, g); partIds.set(k, [...(partIds.get(k) || []), g._id].filter(Boolean)); }
+    partBook = new Map([...latest].map(([k, g]) => [k, (g.book && g.book.url ? g.book.url : "") + "|" + (g.price || "")]));
     partChosen = new Map([...latest].map(([k, g]) => [k, String(g.title)]));
     pickStays = (pick && Array.isArray(pick.legs) ? pick.legs : []).filter((b) => b.by === "stay").slice().sort((a, b) => (a.day || 0) - (b.day || 0));
     foldParts();
-    const base = (pick && Array.isArray(pick.legs) ? pick.legs : []).map((b) => { const h = latest.get(String(b.title).toLowerCase()); return h ? { ...b, hotel: String(h.title).replace(/, [^,]+$/, ""), book: h.book || b.book, hotelIds: partIds.get(String(b.title).toLowerCase()) || [] } : b; });
+    const base = (pick && Array.isArray(pick.legs) ? pick.legs : []).map((b) => { const h = latest.get(String(b.title).toLowerCase()); return h ? { ...b, hotel: String(h.title).replace(/, [^,]+$/, ""), book: h.book || b.book, alts: h.alts || null, price: h.price || "", hotelIds: partIds.get(String(b.title).toLowerCase()) || [] } : b; });
     const extra = (items || []).filter((g) => !(g.part && base.some((b) => String(b.title).toLowerCase() === String(g.part).toLowerCase())) && !base.some((b) => String(b.title).toLowerCase() === String(g.title).toLowerCase()))
-      .filter((g, i, all) => !g.part || latest.get(String(g.part).toLowerCase()) === g);
+      .filter((g, i, all) => !g.part || latest.get(String(g.part).toLowerCase()) === g)
+      // The hotel already on a stay, added again from a card with no stay (his test 12 Dec 00:47: Villa Copenhagen twice).
+      .filter((g) => !base.some((b) => b.hotel && String(b.hotel).toLowerCase() === String(g.title).replace(/, [^,]+$/, "").toLowerCase()));
     const legs = [...base, ...extra.map((g) => ({ ...g, unchecked: true }))].map((g, i) => [g, i])
       .sort((a, b) => ((a[0].day == null ? 0 : a[0].day) - (b[0].day == null ? 0 : b[0].day)) || (a[1] - b[1])).map((x) => x[0]);
     itineraryTitles = new Set(legs.map((g) => String(g.title).toLowerCase()));
@@ -1618,6 +1631,8 @@
           g.book && g.book.url && tripCanWrite ? el("button", { type: "button", class: "link booked-btn", onclick: () => prefillBooking(g) }, "I've booked this") : "",
           // Take a hotel back off (his test 11 Dec 16:42: he asked Arlo to wipe the hotel choices and nothing changed).
           tripCanWrite && ((g.hotelIds && g.hotelIds.length) || (g.unchecked && g._id)) ? el("button", { type: "button", class: "link remove-btn", onclick: (e) => removeItems(g.hotelIds && g.hotelIds.length ? g.hotelIds : [g._id], e.target) }, g.hotel ? "Remove " + g.hotel : "Remove") : ""),
+        g.price || (g.alts && g.alts.length) ? el("p", { class: "small leg-more" }, g.price ? el("span", { class: "leg-price" }, "Price: " + g.price + ".") : "", " ",
+          ...(g.alts || []).flatMap((a, i) => [i ? " · " : "", extLink(fitted(a.url, g), a.label, "")])) : "",
         g.book && g.book.url && handNote(fitted(g.book.url, g), g) ? el("p", { class: "muted small hand-note" }, handNote(fitted(g.book.url, g), g)) : "")));
     }
     box.append(ul); paintAlts();
