@@ -683,3 +683,7 @@ details.fold[open]>summary{margin-bottom:.5rem}
 
 /* A phone gets a wider message box: the buttons tighten so the box keeps most of the row (his test 11 Dec) */
 @media (max-width:440px){.talk-form{gap:6px}.talk-form .mic,.talk-form .photo-btn{margin-right:0;width:40px;height:40px;min-width:40px;padding:0}.talk-form button[type=submit]{padding:8px 14px}.talk-form input{flex:1 1 140px}}
+
+/* Picks for a stay that has its hotel fold to one line (his test 11 Dec 16:40) */
+.thread .proposal.folded > :not(.msg-who):not(.fold-sum){display:none}
+.fold-sum{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 2px}

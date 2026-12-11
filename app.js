@@ -543,6 +543,7 @@
     if (h === "google.com" && /^\/travel\/(search|hotels)/.test(x.pathname)) return n !== 2 ? "Google Travel opens with 2 guests: set " + n + (n === 1 ? " guest" : " guests") + " there." : "";
     if (h === "google.com" && (/tfs=/.test(url) || /adults?/i.test(q))) return "";
     if (h === "eurostar.com" && x.searchParams.get("outbound")) return "";
+    if (h === "booking.com" && x.searchParams.get("checkin") && x.searchParams.get("group_adults")) return "";   // dates, guests and rooms are in the link
     const d = legDate(g);
     return "This opens " + h + ": set " + (d ? fmtDate(d) : "the day") + " and " + n + (n === 1 ? " traveller" : " travellers") + " there.";
   }
@@ -904,8 +905,11 @@
     if (Array.isArray(data) && !data.length) return flash("Not saved: only the trip's owner can change it.", "bad");   // review L3
     if (Array.isArray(data) && data[0] && data[0].updated_at) row.updated_at = data[0].updated_at;   // the store's time (v0.1.4)
     Object.assign(current, row); f.hidden = true; paintTicket(); paintStale(); flash("Trip updated.", "ok"); $("#trip-edit-btn").focus();
+    // New dates move every day on the itinerary and its links (his test 11 Dec 16:26: the trip read June, its parts July).
+    if (datesMoved) await loadItems();
   });
   async function openTrip(id) {
+    if (!current || current.id !== id) tapped.clear();   // a tap on another trip's card is never sent with this trip's (found in testing 11 Dec)
     current = trips.find((t) => t.id === id);
     if (!current) return;
     currentPlan = null; currentPlanAt = null; shareLive = false; stageFlags = { brief: false, plan: false, picked: false };
@@ -955,6 +959,7 @@
         li.append(el("div", { class: "chips" }, ...m.chips.map((c) => el("button", { type: "button", class: "chip", onclick: () => sendTalk(c) }, c))));
       ol.append(li);
     });
+    foldParts();
     // Questions with the planning team show at the foot of the chat until answered (his test 15 Nov 13:36 ET: an answer that
     // isn't there yet looked like nothing happened).
     const ck = await sb.from("trip_items").select("kind, payload, created_at").eq("trip_id", current.id).in("kind", ["note", "decision"]).order("created_at");
@@ -1065,7 +1070,7 @@
     const T = window.TravelTeam, tm = T && T.TEAM.find((x) => x.key === (((p.type === "choice" || p.type === "book") && p.by) || m.agent || "steward"));   // a choice or book card is Arlo's in the store, from p.by
     const who = tm ? tm.name + " · " + (tm.key === "steward" ? "Steward" : tm.role) : "Arlo · Steward";
     const badge = p.type === "choice" || p.type === "pick" ? "to decide" : p.type === "share" ? "to send" : p.type === "book" ? "to book" : p.type === "traveler" && p.on_trip !== false ? "who's going" : "to save";
-    const li = el("li", { class: "msg agent proposal" + (p.type === "choice" ? " choice" : "") }, el("div", { class: "msg-who" }, who + " ", el("span", { class: "badge-prop" }, badge), p.outside ? el("span", { class: "badge-outside", title: String(p.outside) }, "outside your search") : ""), richBody(m.body, p.type === "book" && p.from === "team"));
+    const li = el("li", { class: "msg agent proposal" + (p.type === "choice" ? " choice" : ""), ...(p.type === "book" && typeof p.part === "string" && p.part ? { "data-part": p.part.slice(0, 120).toLowerCase(), "data-leg": String(p.leg || "").toLowerCase(), "data-name": String(p.leg || "").slice(0, 120) } : {}) }, el("div", { class: "msg-who" }, who + " ", el("span", { class: "badge-prop" }, badge), p.outside ? el("span", { class: "badge-outside", title: String(p.outside) }, "outside your search") : ""), richBody(m.body, p.type === "book" && p.from === "team"));
     if (p.type === "choice") li.append(el("ol", { class: "choice-opts" }, ...(p.options || []).map((o) => el("li", {}, el("strong", {}, o.label), " ", el("span", { class: "muted" }, o.tradeoff)))),
       el("p", { class: "muted small" }, "General, not yet checked. Choosing sets the direction; nothing is booked."));
     if (p.type === "traveler") li.append(el("p", { class: "muted small" }, "Only add people who've agreed to be on the pilot, as the notice asks."));
@@ -1079,9 +1084,11 @@
     // Arlo hears back once every open card is answered, in one message, so "me, Ally and Sam" is three taps and one reply.
     const finish = (said) => {
       cardDone.set(m.id, said); tapped.set(m.id, said);
-      if ([...openCards].some((id) => !cardDone.has(id))) { loadThread(); return; }
+      if ([...openCards].some((id) => !cardDone.has(id) && !settledByPart(id))) { loadThread(); return; }
       const group = [...cardRows.keys()].filter((id) => tapped.has(id)).map((id) => tapped.get(id)); tapped.clear();   // in card order
-      sendTalk(group.join(" "));
+      // His test 11 Dec 16:40: a hotel chosen for one stay should move the team on to the next stay that has none.
+      const next = nextOpenStay();
+      sendTalk(group.join(" ") + (next && /to the trip/.test(group.join(" ")) ? " Next, find hotels for " + next + "." : ""));
     };
     const no = el("button", { type: "button", class: "chip" }, "Not now");
     // Booking from the chat (his test 16 Nov 22:01 ET): the seller's link from the plan, then I've booked this, which fills
@@ -1106,7 +1113,8 @@
       // A teammate's pick (live research) carries a second link and its sources (his ruling 17 Nov 09:21 ET).
       const alt = p.alt && safeLink(p.alt.url) ? extLink(safeLink(p.alt.url), p.alt.label || "Compare", "chip") : "";
       if (alt && alt.dataset) alt.dataset.leg = p.leg;
-      const row = el("div", { class: "chips" }, add, go, alt, no), after = el("div", { class: "chips" }, done, later);
+      const alt2 = p.alt2 && safeLink(p.alt2.url) ? extLink(safeLink(p.alt2.url), p.alt2.label || "Hotel's own site", "chip") : "";   // the hotel's own site, beside Booking.com and Google (his choice 11 Dec 17:28)
+      const row = el("div", { class: "chips" }, add, go, alt, alt2, no), after = el("div", { class: "chips" }, done, later);
       const srcs = (Array.isArray(p.src) ? p.src : []).map(safeLink).filter(Boolean);
       if (srcs.length) li.append(el("p", { class: "muted small srcs" }, "From: ", ...srcs.flatMap((u, i) => [i ? " · " : "", extLink(u, (() => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (_) { return "source"; } })(), "")])));
       const lockAll = () => [add, no, done, later].forEach((b) => { b.disabled = true; });
@@ -1418,6 +1426,12 @@
   }
   // An item added from the chat (his ask 16 Nov 22:28 ET): a decision of type item, one per title, on the itinerary as
   // Tentative beside the picked option's parts.
+  async function removeItems(ids, btn) {
+    if (btn) btn.disabled = true;
+    const r = await sb.from("trip_items").delete().in("id", ids.filter(Boolean));
+    if (r.error) { if (btn) btn.disabled = false; flash(explain(r.error), "bad"); return; }
+    flash("Taken off the trip. Nothing was booked.", "ok"); await loadItems(); loadThread();
+  }
   async function addItem(leg) {
     const title = String(leg.title || "").slice(0, 120); if (!title) return { error: { message: "nothing to add" } };
     const part = typeof leg.part === "string" && leg.part ? leg.part.slice(0, 120) : "";
@@ -1429,7 +1443,36 @@
     if (!error) { itineraryTitles.add(title.toLowerCase()); await loadItems(); dotTab("trip"); if (part) loadThread(); }
     return { error };
   }
-  let itineraryTitles = new Set(), partChosen = new Map();
+  let itineraryTitles = new Set(), partChosen = new Map(), pickStays = [];
+  // A hotel card for a stay that already has its hotel (another one) is settled: it folds and doesn't hold up the reply.
+  function settledByPart(id) {
+    const m = cardRows.get(id), p = (m && m.payload) || {};
+    const ch = p.type === "book" && p.part ? partChosen.get(String(p.part).toLowerCase()) : null;
+    return !!ch && ch.toLowerCase() !== String(p.leg || "").toLowerCase();
+  }
+  // The next stay on the picked option with no hotel chosen, not started or booked, and no picks for it in the chat yet.
+  function nextOpenStay() {
+    const asked = new Set([...document.querySelectorAll("#thread li[data-part]")].map((x) => x.dataset.part));
+    const g = pickStays.find((x) => !partChosen.has(String(x.title).toLowerCase()) && !startedLegs.has(String(x.title).toLowerCase()) && !asked.has(String(x.title).toLowerCase()));
+    return g ? g.title : null;
+  }
+  // Fold the picks for a stay once it has its hotel (his test 11 Dec 16:40: "A hotel choice should collapse the list it's a
+  // part of"): the chosen one reads "On the trip"; the others shrink to a line with Swap in and Show.
+  function foldParts() {
+    for (const li of document.querySelectorAll("#thread li.proposal[data-part]")) {
+      const ch = partChosen.get(li.dataset.part), mine = ch && ch.toLowerCase() === li.dataset.leg;
+      li.querySelectorAll(".fold-sum").forEach((x) => x.remove()); li.classList.remove("folded");
+      if (!ch) continue;
+      const name = String(mine ? ch : li.dataset.name || "").replace(/, [^,]+$/, "");
+      const show = el("button", { type: "button", class: "linkish" }, "Show");
+      show.addEventListener("click", () => { li.classList.toggle("folded"); show.textContent = li.classList.contains("folded") ? "Show" : "Hide"; });
+      const swapBtn = [...li.querySelectorAll("button.chip")].find((b) => /^Swap in/.test(b.textContent));
+      const swap = !mine && swapBtn ? el("button", { type: "button", class: "chip" }, swapBtn.textContent) : null;
+      if (swap) swap.addEventListener("click", () => swapBtn.click());
+      li.classList.add("folded");
+      li.insertBefore(el("div", { class: "fold-sum small" }, el("span", {}, mine ? "On the trip for " + li.dataset.part.replace(/^./, (c) => c.toUpperCase()) + ": " + name + "." : "Also suggested: " + name + "."), " ", swap || "", " ", show), li.children[1] || null);
+    }
+  }
   // The map (his ask 16 Nov 23:30 ET): OpenStreetMap through the vendored Leaflet, no key and no tracking script; each pin
   // opens the place in Apple Maps (his preference: Apple Maps; an Apple map on the page needs a MapKit JS token from his
   // Apple developer account, so it waits for that). Places come from the plan's parts (places: [{name, lat, lng}], the
@@ -1494,9 +1537,12 @@
   function paintItinerary(pick, items) {
     const box = $("#itinerary"); if (!box) return; box.replaceChildren();
     // A hotel added for one of the plan's stays fills that stay (the latest one wins); it isn't listed again on its own.
-    const latest = new Map(); for (const g of items || []) if (g.part) latest.set(String(g.part).toLowerCase(), g);
+    const latest = new Map(), partIds = new Map();
+    for (const g of items || []) if (g.part) { const k = String(g.part).toLowerCase(); latest.set(k, g); partIds.set(k, [...(partIds.get(k) || []), g._id].filter(Boolean)); }
     partChosen = new Map([...latest].map(([k, g]) => [k, String(g.title)]));
-    const base = (pick && Array.isArray(pick.legs) ? pick.legs : []).map((b) => { const h = latest.get(String(b.title).toLowerCase()); return h ? { ...b, hotel: String(h.title).replace(/, [^,]+$/, ""), book: h.book || b.book } : b; });
+    pickStays = (pick && Array.isArray(pick.legs) ? pick.legs : []).filter((b) => b.by === "stay").slice().sort((a, b) => (a.day || 0) - (b.day || 0));
+    foldParts();
+    const base = (pick && Array.isArray(pick.legs) ? pick.legs : []).map((b) => { const h = latest.get(String(b.title).toLowerCase()); return h ? { ...b, hotel: String(h.title).replace(/, [^,]+$/, ""), book: h.book || b.book, hotelIds: partIds.get(String(b.title).toLowerCase()) || [] } : b; });
     const extra = (items || []).filter((g) => !(g.part && base.some((b) => String(b.title).toLowerCase() === String(g.part).toLowerCase())) && !base.some((b) => String(b.title).toLowerCase() === String(g.title).toLowerCase()))
       .filter((g, i, all) => !g.part || latest.get(String(g.part).toLowerCase()) === g);
     const legs = [...base, ...extra.map((g) => ({ ...g, unchecked: true }))].map((g, i) => [g, i])
@@ -1519,8 +1565,9 @@
         el("div", { class: "leg-top" }, el("span", { class: "tag" }, LEG_TAG[g.by] || "Other"), g.day ? el("span", { class: "day" }, "Day " + g.day + (d ? " · " + fmtDate(d) : "")) : "", el("span", { class: "leg-title" }, g.title), g.hotel ? el("span", { class: "leg-hotel" }, g.hotel) : "", g.unchecked ? el("span", { class: "muted small" }, " · not yet checked") : ""),
         el("div", { class: "leg-foot" }, el("span", { class: "planned-mark" }, "Tentative"), el("span", { class: "started-mark", hidden: "" }, "Booking started"), el("span", { class: "booked-mark", hidden: "" }, "Booked"),
           g.book && g.book.url ? extLink(fitted(g.book.url, g), g.book.label || "Book on the seller's site", "book") : "",
-          g.book && g.book.url && tripCanWrite ? el("button", { type: "button", class: "link booked-btn", onclick: () => prefillBooking(g) }, "I've booked this") : ""),
-        g.by === "rail" && g.book && g.book.url && handNote(fitted(g.book.url, g), g) && trainSearchLink(g) ? el("p", { class: "small" }, extLink(trainSearchLink(g), "Compare on Google", "")) : "",
+          g.book && g.book.url && tripCanWrite ? el("button", { type: "button", class: "link booked-btn", onclick: () => prefillBooking(g) }, "I've booked this") : "",
+          // Take a hotel back off (his test 11 Dec 16:42: he asked Arlo to wipe the hotel choices and nothing changed).
+          tripCanWrite && ((g.hotelIds && g.hotelIds.length) || (g.unchecked && g._id)) ? el("button", { type: "button", class: "link remove-btn", onclick: (e) => removeItems(g.hotelIds && g.hotelIds.length ? g.hotelIds : [g._id], e.target) }, g.hotel ? "Remove " + g.hotel : "Remove") : ""),
         g.book && g.book.url && handNote(fitted(g.book.url, g), g) ? el("p", { class: "muted small hand-note" }, handNote(fitted(g.book.url, g), g)) : "")));
     }
     box.append(ul);
@@ -1554,7 +1601,7 @@
     const pickRow = notes.filter((i) => i.kind === "decision" && i.payload && i.payload.type === "pick").pop();
     startedLegs = new Set(notes.filter((i) => i.kind === "note" && i.payload && i.payload.type === "started").flatMap((i) => String(i.payload.leg || "").split(" + ").map((t) => t.trim().toLowerCase())));
     const itemRows = notes.filter((i) => i.kind === "decision" && i.payload && i.payload.type === "item" && i.payload.leg);
-    paintItinerary(pickRow ? pickRow.payload : null, itemRows.map((i) => i.payload.leg));
+    paintItinerary(pickRow ? pickRow.payload : null, itemRows.map((i) => ({ ...i.payload.leg, _id: i.id })));
     stageFlags = { brief: !!briefs[current.id], plan: !!currentPlan, picked: !!pickRow || itemRows.length > 0 }; paintStage();
     if (currentPlan || pickRow || itemRows.length) paintBookings();
     // With a plan on the trip, the brief folds under its heading; without one, it stays open.
