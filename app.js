@@ -1161,7 +1161,7 @@
     let done = false;
     const finish = async () => {
       if (done) return; done = true;
-      if (current && current.id === tripId) await loadThread();
+      if (current && current.id === tripId) { try { await loadThread(); } catch (e) { /* the thread reloads on the next visit */ } }
       const fresh = (lastThread || []).filter((m) => m.created_at > since && !m.author);
       const reply = fresh.find((m) => m.agent === r.agent);
       const picks = fresh.filter((m) => m.kind === "proposal" && m.payload && m.payload.by === r.agent).length;
@@ -1169,6 +1169,7 @@
       endResearch(); dotTab("chat");
       if (reply) { const li = document.querySelector('#thread li[data-id="' + reply.id + '"]'); if (li) li.scrollIntoView({ inline: "nearest", behavior: "smooth", block: "start", inline: "nearest" }); }
     };
+    r.finish = finish;
     const check = async () => { if (done || !current || current.id !== tripId) return; try { if (await researchArrived(tripId, r.agent, since)) { await new Promise((ok) => setTimeout(ok, 3000)); await finish(); } } catch (e) { /* the next check tries again */ } };
     researchPoll = setInterval(check, 10000);
     const { error } = await sb.functions.invoke("steward-chat", { body: { trip_id: tripId, research: { agent: r.agent, question: r.question } } });
@@ -1178,11 +1179,21 @@
     if (st === 429) { done = true; endResearch(); $("#talk-note").textContent = "That's today's live searches for this trip. The team can look again tomorrow."; return; }
     // The request failed on the phone's side, but the search may still finish on the server: keep watching for 3 minutes.
     while (!done && Date.now() - r.t0 < 180000) { await new Promise((ok) => setTimeout(ok, 5000)); await check(); }
+    // His test 11 Dec 11:42: the picks landed, yet the bar said she couldn't finish. A phone back from sleep runs this
+    // loop's last check before its network is up, and a failed check was read as no reply. Before saying it failed, look
+    // again a few times, and read the thread itself: a reply from her since the ask means it finished.
+    for (let i = 0; !done && i < 4; i++) {
+      try { if (await researchArrived(tripId, r.agent, since)) { await finish(); break; } } catch (e) { /* network still waking */ }
+      if (i < 3) await new Promise((ok) => setTimeout(ok, 4000));
+    }
+    if (done) return;
+    if (current && current.id === tripId) { try { await loadThread(); } catch (e) { /* below */ } }
+    if (!done && (lastThread || []).some((m) => m.created_at > since && !m.author && m.agent === r.agent)) { await finish(); return; }
     if (done) return;
     done = true; researchDone = { name: r.name || "The team", agent: r.agent, picks: 0, firstId: null, ok: false, failed: true }; endResearch();
     if (current && current.id === tripId) { $("#talk-note").textContent = (r.name || "The team") + " couldn't finish the search just now. Ask again in a minute."; await loadThread(); }
   }
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && researching && current) { const r = researching; researchArrived(current.id, r.agent, r.since).then((ok) => { if (ok && researching === r) { researchDone = { name: r.name || "The team", agent: r.agent, picks: 0, firstId: null, ok: true }; endResearch(); loadThread(); } }).catch(() => {}); } });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && researching && current) { const r = researching; researchArrived(current.id, r.agent, r.since).then((ok) => { if (ok && researching === r && r.finish) r.finish(); }).catch(() => {}); } });
   // A progress bar while a teammate searches (his ask 17 Nov 22:50 ET). The function answers once, at the end, so the bar
   // and its steps follow the clock (a run takes about a minute), not the search itself; it says so, and it fills on done.
   const RESEARCH_STEPS = [[0, "Searching the guides"], [18, "Reading the pages"], [40, "Choosing picks"], [58, "Getting live rates"], [80, "Nearly there"]];
