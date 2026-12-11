@@ -687,3 +687,6 @@ details.fold[open]>summary{margin-bottom:.5rem}
 /* Picks for a stay that has its hotel fold to one line (his test 11 Dec 16:40) */
 .thread .proposal.folded > :not(.msg-who):not(.fold-sum){display:none}
 .fold-sum{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 2px}
+.leg-alts-h{margin:8px 0 2px}   /* other picks for a stay, on the Trip tab (his choice 11 Dec 23:39) */
+div.leg-alts{margin:0 0 0 2px}
+.leg-alt{margin:2px 0}

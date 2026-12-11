@@ -544,6 +544,9 @@
     if (h === "google.com" && (/tfs=/.test(url) || /adults?/i.test(q))) return "";
     if (h === "eurostar.com" && x.searchParams.get("outbound")) return "";
     if (h === "booking.com" && x.searchParams.get("checkin") && x.searchParams.get("group_adults")) return "";   // dates, guests and rooms are in the link
+    // A trivago deal link comes from trivago's own search for the stay's dates, guests and rooms (his test 11 Dec 23:23: it
+    // opened on 12-14 Jun, 3 guests, 2 rooms), so there is nothing to set.
+    if (/(^|\.)trivago\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/.test(h)) return "";
     const d = legDate(g);
     return "This opens " + h + ": set " + (d ? fmtDate(d) : "the day") + " and " + n + (n === 1 ? " traveller" : " travellers") + " there.";
   }
@@ -985,7 +988,7 @@
       ol.append(el("li", { class: "pending small share-prompt" }, "Your choices are saved on the trip. The planning team sees them, and everything decided after, once the trip is sent. ", btn));
     }
     ol.scrollTop = ol.scrollHeight;
-    lastThread = rows; paintRail(rows, false); paintResearch();
+    lastThread = rows; paintRail(rows, false); paintResearch(); paintAlts();
     // The explore path: while the trip has no places yet and Arlo's last word offers no choices of its own.
     const ex = $("#explore-tiles");
     if (ex) {
@@ -1021,6 +1024,11 @@
     return { said: "Added " + p.first_name + " to the trip" + (match ? "." : " as a new traveler.") };
   }
   // What a yes does, the same for a tap and for a typed answer: written with the owner's own sign-in.
+  // A book card's part of the trip, as the itinerary keeps it.
+  function bookLeg(p) {
+    const url = safeLink(p.url), part = typeof p.part === "string" && p.part ? p.part.slice(0, 120) : "";
+    return { title: p.leg, by: p.by, day: Number.isInteger(p.day) ? p.day : null, book: url ? { url, label: p.label || "" } : null, ...(part ? { part } : {}) };
+  }
   async function doCard(p, opt) {
     if (p.type === "traveler") return addTraveler(p);
     // Sending the trip to the planning team from the chat (his direction, 15 Nov 13:41 and 13:54 ET): the same share the
@@ -1031,6 +1039,13 @@
       return { error: null, said: "Yes, send it to the planning team." };
     }
     if (p.type === "pick") return pickOption(p.option);
+    // A hotel or ticket card Arlo says a typed message answered (his test 11 Dec 23:26: "This card needs the latest version"
+    // after the add was retyped): the same as its Add to trip tap.
+    if (p.type === "book") {
+      if (p.from !== "team") return { error: null, said: "I'll book " + p.leg + " later." };
+      const r = await addItem(bookLeg(p));
+      return { error: r.error, said: "Add " + p.leg + " to the trip; I'll book it later." };
+    }
     if (p.type === "choice") {   // a direction for the trip, saved as a decision item; it books nothing
       const o = (p.options || [])[opt - 1]; if (!o) return { error: { message: "pick one of the options" }, said: "" };
       const payload = { v: 1, topic: p.topic, chosen: o.label, tradeoff: o.tradeoff, options: p.options.map((x) => x.label), by: p.by, decided_at: new Date().toISOString() };
@@ -1071,6 +1086,7 @@
     const who = tm ? tm.name + " · " + (tm.key === "steward" ? "Steward" : tm.role) : "Arlo · Steward";
     const badge = p.type === "choice" || p.type === "pick" ? "to decide" : p.type === "share" ? "to send" : p.type === "book" ? "to book" : p.type === "traveler" && p.on_trip !== false ? "who's going" : "to save";
     const li = el("li", { class: "msg agent proposal" + (p.type === "choice" ? " choice" : ""), ...(p.type === "book" && typeof p.part === "string" && p.part ? { "data-part": p.part.slice(0, 120).toLowerCase(), "data-leg": String(p.leg || "").toLowerCase(), "data-name": String(p.leg || "").slice(0, 120) } : {}) }, el("div", { class: "msg-who" }, who + " ", el("span", { class: "badge-prop" }, badge), p.outside ? el("span", { class: "badge-outside", title: String(p.outside) }, "outside your search") : ""), richBody(m.body, p.type === "book" && p.from === "team"));
+    li._msg = m;
     if (p.type === "choice") li.append(el("ol", { class: "choice-opts" }, ...(p.options || []).map((o) => el("li", {}, el("strong", {}, o.label), " ", el("span", { class: "muted" }, o.tradeoff)))),
       el("p", { class: "muted small" }, "General, not yet checked. Choosing sets the direction; nothing is booked."));
     if (p.type === "traveler") li.append(el("p", { class: "muted small" }, "Only add people who've agreed to be on the pilot, as the notice asks."));
@@ -1099,7 +1115,7 @@
     if (p.type === "book") {
       const url = safeLink(p.url), fromPlan = p.from !== "team";
       const part = typeof p.part === "string" && p.part ? p.part.slice(0, 120) : "";
-      const leg = { title: p.leg, by: p.by, day: Number.isInteger(p.day) ? p.day : null, book: url ? { url, label: p.label || "" } : null, ...(part ? { part } : {}) };
+      const leg = bookLeg(p);
       // A hotel for one of the plan's stays (his test 11 Dec 14:54): once a hotel is on the trip for that stay, the other
       // picks for it say so and offer a swap; picks for the other stays stay open.
       const onPart = part ? partChosen.get(part.toLowerCase()) : null;
@@ -1456,6 +1472,40 @@
     const g = pickStays.find((x) => !partChosen.has(String(x.title).toLowerCase()) && !startedLegs.has(String(x.title).toLowerCase()) && !asked.has(String(x.title).toLowerCase()));
     return g ? g.title : null;
   }
+  // A pick's price in a few words, for the folded line and the Trip tab (his choice 11 Dec 23:39: options 1 and 3).
+  const roundMoney = (n, cur) => (cur === "USD" ? "$" : cur === "EUR" ? "€" : cur === "GBP" ? "£" : (cur ? cur + " " : "")) + Math.round(n).toLocaleString("en-US");
+  function pickPrice(m) {
+    const p = (m && m.payload) || {}, r = p.rate;
+    if (r && Number.isFinite(r.stay)) return roundMoney(r.stay, r.cur) + " for the stay" + (r.rooms > 1 ? ", " + r.rooms + " rooms" : "");
+    if (p.sale === "sold_out") return "likely sold out for your nights";
+    if (p.sale === "none") return "no seller rates on trivago";
+    return p.sale === "not_yet" || /Not on sale yet/i.test((m && m.body) || "") ? "not on sale yet" : "no live price";
+  }
+  // The other picks for each stay, under it on the Trip tab, with a swap: they stay with the plan instead of scrolling away
+  // in the chat (his choice 11 Dec 23:39). From the team's hotel cards in the chat; the latest card per hotel.
+  function paintAlts() {
+    for (const li of document.querySelectorAll("#itinerary li[data-leg-title]")) {
+      const part = li.dataset.legTitle.toLowerCase(), chosen = (partChosen.get(part) || "").toLowerCase();
+      li.querySelectorAll(".leg-alts").forEach((x) => x.remove());
+      const seen = new Set(), alts = [];
+      for (const m of [...(lastThread || [])].reverse()) {
+        const p = m.payload || {};
+        if (m.kind !== "proposal" || p.type !== "book" || p.from !== "team" || String(p.part || "").toLowerCase() !== part) continue;
+        const k = String(p.leg || "").toLowerCase(); if (!k || k === chosen || seen.has(k)) continue;
+        seen.add(k); alts.push(m);
+      }
+      if (!alts.length) continue;
+      alts.reverse();   // in the order the team gave them
+      const ul = el("div", { class: "leg-alts small" });
+      for (const m of alts.slice(0, 5)) {
+        const p = m.payload, name = String(p.leg).replace(/, [^,]+$/, "");
+        const swap = tripCanWrite ? el("button", { type: "button", class: "link" }, chosen ? "Swap in" : "Choose") : "";
+        if (swap) swap.addEventListener("click", async () => { swap.disabled = true; const r = await addItem(bookLeg(p)); if (r.error) { swap.disabled = false; return; } await loadThread(); });
+        ul.append(el("p", { class: "leg-alt" }, el("span", {}, name + " · " + pickPrice(m)), " ", swap));
+      }
+      li.querySelector(".leg-body").append(el("p", { class: "muted small leg-alts leg-alts-h" }, "Other picks for this stay:"), ul);
+    }
+  }
   // Fold the picks for a stay once it has its hotel (his test 11 Dec 16:40: "A hotel choice should collapse the list it's a
   // part of"): the chosen one reads "On the trip"; the others shrink to a line with Swap in and Show.
   function foldParts() {
@@ -1470,7 +1520,7 @@
       const swap = !mine && swapBtn ? el("button", { type: "button", class: "chip" }, swapBtn.textContent) : null;
       if (swap) swap.addEventListener("click", () => swapBtn.click());
       li.classList.add("folded");
-      li.insertBefore(el("div", { class: "fold-sum small" }, el("span", {}, mine ? "On the trip for " + li.dataset.part.replace(/^./, (c) => c.toUpperCase()) + ": " + name + "." : "Also suggested: " + name + "."), " ", swap || "", " ", show), li.children[1] || null);
+      li.insertBefore(el("div", { class: "fold-sum small" }, el("span", {}, mine ? "On the trip for " + li.dataset.part.replace(/^./, (c) => c.toUpperCase()) + ": " + name + "." : "Also suggested: " + name + " · " + pickPrice(li._msg) + "."), " ", swap || "", " ", show), li.children[1] || null);
     }
   }
   // The map (his ask 16 Nov 23:30 ET): OpenStreetMap through the vendored Leaflet, no key and no tracking script; each pin
@@ -1570,7 +1620,7 @@
           tripCanWrite && ((g.hotelIds && g.hotelIds.length) || (g.unchecked && g._id)) ? el("button", { type: "button", class: "link remove-btn", onclick: (e) => removeItems(g.hotelIds && g.hotelIds.length ? g.hotelIds : [g._id], e.target) }, g.hotel ? "Remove " + g.hotel : "Remove") : ""),
         g.book && g.book.url && handNote(fitted(g.book.url, g), g) ? el("p", { class: "muted small hand-note" }, handNote(fitted(g.book.url, g), g)) : "")));
     }
-    box.append(ul);
+    box.append(ul); paintAlts();
   }
   // Click-through (his ask 16 Nov 22:21 ET): tapping a Book link records "Booking started" on that part, once, as a trip
   // note; the itinerary shows it and Arlo asks whether the booking went through. Nothing about the purchase is recorded.
