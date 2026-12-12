@@ -1099,8 +1099,16 @@
     if (p.type === "pick") li.append(el("p", { class: "muted small" }, "Nothing is booked. Each part shows Tentative on the itinerary until its booking is on the trip."));
     if (p.type === "book") li.append(el("p", { class: "muted small book-note" }, "Nothing is booked for you: you book and pay on the seller's page. It shows Tentative on the itinerary until the booking is on the trip."));
     if (p.type === "share") li.append(el("p", { class: "muted small" }, "The planner reads the trip in the store and every read is logged on the Trip tab. You can stop sharing there any time."));
-    if (cardDone.has(m.id)) { li.classList.add("done"); li.append(el("p", { class: "small card-done" }, cardDone.get(m.id))); return li; }
-    if (!open || !mine || $("#talk-text").disabled) return li;
+    // A hotel or ticket card keeps its links once answered or closed (his test 12 Dec 13:15: "removes the booking options in
+    // the chat once selected. Should maintain there as well"); only the add and not-now buttons go.
+    const keepLinks = () => {
+      if (p.type !== "book") return;
+      const u0 = safeLink(p.url), links = [u0 ? extLink(u0, /^Book: /.test(p.label || "") ? "Book now · " + p.label.slice(6) : /^Check price on /.test(p.label || "") ? p.label : "Book now", "chip yes book-link") : "",
+        ...[p.alt, p.alt2].filter((a) => a && safeLink(a.url)).map((a) => extLink(safeLink(a.url), String(a.label || "Compare").slice(0, 80), "chip"))].filter(Boolean);
+      if (links.length) li.append(el("div", { class: "chips kept-links" }, ...links));
+    };
+    if (cardDone.has(m.id)) { li.classList.add("done"); li.append(el("p", { class: "small card-done" }, cardDone.get(m.id))); keepLinks(); return li; }
+    if (!open || !mine || $("#talk-text").disabled) { keepLinks(); return li; }
     openCards.add(m.id); cardRows.set(m.id, m);
     const note = $("#talk-note");
     // Arlo hears back once every open card is answered, in one message, so "me, Ally and Sam" is three taps and one reply.
@@ -1495,16 +1503,29 @@
   }
   // The other picks for each stay, under it on the Trip tab, with a swap: they stay with the plan instead of scrolling away
   // in the chat (his choice 11 Dec 23:39). From the team's hotel cards in the chat; the latest card per hotel.
+  const STR_NAME = /\b(apartments?|aparthotels?|flats?|residences?|airbnb|holiday (?:rentals?|homes?)|vacation rentals?|serviced)\b/i;
   function paintAlts() {
     for (const li of document.querySelectorAll("#itinerary li[data-leg-title]")) {
       const part = li.dataset.legTitle.toLowerCase(), chosen = (partChosen.get(part) || "").toLowerCase();
       li.querySelectorAll(".leg-alts").forEach((x) => x.remove());
-      const seen = new Set(), alts = [];
+      const seen = new Set(), alts = []; let mine = null;
       for (const m of [...(lastThread || [])].reverse()) {
         const p = m.payload || {};
         if (m.kind !== "proposal" || p.type !== "book" || p.from !== "team" || String(p.part || "").toLowerCase() !== part) continue;
-        const k = String(p.leg || "").toLowerCase(); if (!k || k === chosen || seen.has(k)) continue;
+        const k = String(p.leg || "").toLowerCase(); if (!k) continue;
+        if (k === chosen) { mine = mine || m; continue; }
+        // A rental card from before the licence rule (deployed 11 Dec 23:58 UTC) is not shown: the rule now keeps such picks
+        // off the cards (his test 12 Dec 13:14: "Central Canal Apartments 1-8" still listed under Christianshavn).
+        if (STR_NAME.test(k) && String(m.created_at || "") < "2026-12-11T23:58:00Z") continue;
+        if (seen.has(k)) continue;
         seen.add(k); alts.push(m);
+      }
+      // A hotel added before the itinerary carried prices (his test 12 Dec 13:14: "Didn't update on the plan"): its price and
+      // other links come from its card in the chat.
+      if (mine && !li.querySelector(".leg-more")) {
+        const p = mine.payload, more = [p.alt, p.alt2].filter((a) => a && safeLink(a.url));
+        li.querySelector(".leg-body").append(el("p", { class: "small leg-more leg-alts" }, el("span", { class: "leg-price" }, "Price: " + pickPrice(mine) + "."), " ",
+          ...more.flatMap((a, i) => [i ? " · " : "", extLink(safeLink(a.url), String(a.label || "Compare").slice(0, 80), "")])));
       }
       if (!alts.length) continue;
       alts.reverse();   // in the order the team gave them
@@ -1532,7 +1553,10 @@
       const swap = !mine && swapBtn ? el("button", { type: "button", class: "chip" }, swapBtn.textContent) : null;
       if (swap) swap.addEventListener("click", () => swapBtn.click());
       li.classList.add("folded");
-      li.insertBefore(el("div", { class: "fold-sum small" }, el("span", {}, mine ? "On the trip for " + li.dataset.part.replace(/^./, (c) => c.toUpperCase()) + ": " + name + "." : "Also suggested: " + name + " · " + pickPrice(li._msg) + "."), " ", swap || "", " ", show), li.children[1] || null);
+      // The chosen hotel's folded line keeps its booking links (his test 12 Dec 13:15).
+      const pp = (li._msg && li._msg.payload) || {}, mineLinks = mine ? [pp.url ? { url: pp.url, label: /^Book: /.test(pp.label || "") ? "Book now · " + pp.label.slice(6) : pp.label || "Book now" } : null, pp.alt, pp.alt2]
+        .filter((a) => a && safeLink(a.url)).flatMap((a, i) => [i ? " · " : " ", extLink(safeLink(a.url), String(a.label || "Compare").slice(0, 80), "")]) : [];
+      li.insertBefore(el("div", { class: "fold-sum small" }, el("span", {}, mine ? "On the trip for " + li.dataset.part.replace(/^./, (c) => c.toUpperCase()) + ": " + name + " · " + pickPrice(li._msg) + "." : "Also suggested: " + name + " · " + pickPrice(li._msg) + "."), ...mineLinks, " ", swap || "", " ", show), li.children[1] || null);
     }
   }
   // The map (his ask 16 Nov 23:30 ET): OpenStreetMap through the vendored Leaflet, no key and no tracking script; each pin
