@@ -538,7 +538,10 @@
     if (sj) { const lim = new Date(); lim.setMonth(lim.getMonth() + 6);   // SJ sells up to about six months ahead (Deutsche Bahn's SJ guide, read 11 Dec 2026)
       return "This opens SJ on that route and day: check it shows " + n + (n === 1 ? " traveller" : " travellers") + "." + (new Date(sj[1] + "T12:00:00Z") > lim ? " SJ sells up to about six months ahead, so this day may not be on sale yet." : ""); }
     if (h === "google.com" && /^\/travel\/(search|hotels)/.test(x.pathname)) { const d = legDate(g), m = String((g && g.title) || "").match(/,\s*(\d+)\s+nights?$/i);
-      return "Google Travel can't take dates or guests from a link: set " + (d ? fmtDate(d) + (m ? ", " + m[1] + " nights," : "") : "your dates") + " and " + n + (n === 1 ? " guest" : " guests") + " there."; }
+      // Step by step (his ask 12 Dec 12:46), as Google Travel takes no dates, guests or rooms from a link.
+      const out = d && m ? new Date(Date.parse(d + "T12:00:00Z") + Number(m[1]) * 864e5).toISOString().slice(0, 10) : "", r = g && Number.isInteger(g.rooms) && g.rooms > 1 ? g.rooms : null;
+      const name = (g && g.hotel) || (!/^hotels in /i.test(q) ? q : "");
+      return "On Google Travel, which can't take these from a link: 1. Set the dates" + (d ? " to " + fmtDate(d) + (out ? " – " + fmtDate(out) : "") : "") + ". 2. Set " + n + (n === 1 ? " adult" : " adults") + (r ? " in " + r + " rooms" : "") + ". 3. " + (name ? "Open " + name + " in the results" : "Pick a hotel") + " and compare the prices."; }
     if (h === "google.com" && (/tfs=/.test(url) || /adults?/i.test(q))) return "";
     if (h === "eurostar.com" && x.searchParams.get("outbound")) return "";
     if (h === "booking.com" && x.searchParams.get("checkin") && x.searchParams.get("group_adults")) return "";   // dates, guests and rooms are in the link
@@ -1029,7 +1032,7 @@
     const url = safeLink(p.url), part = typeof p.part === "string" && p.part ? p.part.slice(0, 120) : "";
     const alts = [p.alt, p.alt2].filter((a) => a && safeLink(a.url)).map((a) => ({ url: safeLink(a.url), label: String(a.label || "Compare").slice(0, 80) }));
     const price = p.from === "team" ? pickPrice({ payload: p, body: body || "" }) : "";
-    return { title: p.leg, by: p.by, day: Number.isInteger(p.day) ? p.day : null, book: url ? { url, label: p.label || "" } : null, ...(part ? { part } : {}), ...(alts.length ? { alts } : {}), ...(price ? { price } : {}) };
+    return { title: p.leg, by: p.by, day: Number.isInteger(p.day) ? p.day : null, book: url ? { url, label: p.label || "" } : null, ...(part ? { part } : {}), ...(alts.length ? { alts } : {}), ...(price ? { price } : {}), ...(Number.isInteger(p.rooms) && p.rooms > 1 ? { rooms: p.rooms } : {}) };
   }
   async function doCard(p, opt) {
     if (p.type === "traveler") return addTraveler(p);
@@ -1461,7 +1464,8 @@
     if (part && (partChosen.get(part.toLowerCase()) || "").toLowerCase() === title.toLowerCase() && (!newUrl || partBook.get(part.toLowerCase()) === newUrl + "|" + (leg.price || ""))) return { error: null };
     const payload = { v: 1, type: "item", topic: part ? ("Stay: " + part).slice(0, 80) : "Item: " + title.slice(0, 74), chosen: title, leg: { title, by: String(leg.by || ""), day: leg.day || null, ...(part ? { part } : {}), book: leg.book && safeLink(leg.book.url) ? { url: safeLink(leg.book.url), label: String(leg.book.label || "").slice(0, 80) } : null,
       ...(Array.isArray(leg.alts) && leg.alts.length ? { alts: leg.alts.slice(0, 2).filter((a) => safeLink(a.url)).map((a) => ({ url: safeLink(a.url), label: String(a.label || "").slice(0, 80) })) } : {}),
-      ...(typeof leg.price === "string" && leg.price ? { price: leg.price.slice(0, 80) } : {}) },
+      ...(typeof leg.price === "string" && leg.price ? { price: leg.price.slice(0, 80) } : {}),
+      ...(Number.isInteger(leg.rooms) && leg.rooms > 1 && leg.rooms <= 6 ? { rooms: leg.rooms } : {}) },
       checked: false, by: leg.by || "steward", decided_at: new Date().toISOString() };
     const { error } = await sb.from("trip_items").insert({ trip_id: current.id, kind: "decision", payload });
     if (!error) { itineraryTitles.add(title.toLowerCase()); await loadItems(); dotTab("trip"); if (part) loadThread(); }
@@ -1601,7 +1605,7 @@
     partChosen = new Map([...latest].map(([k, g]) => [k, String(g.title)]));
     pickStays = (pick && Array.isArray(pick.legs) ? pick.legs : []).filter((b) => b.by === "stay").slice().sort((a, b) => (a.day || 0) - (b.day || 0));
     foldParts();
-    const base = (pick && Array.isArray(pick.legs) ? pick.legs : []).map((b) => { const h = latest.get(String(b.title).toLowerCase()); return h ? { ...b, hotel: String(h.title).replace(/, [^,]+$/, ""), book: h.book || b.book, alts: h.alts || null, price: h.price || "", hotelIds: partIds.get(String(b.title).toLowerCase()) || [] } : b; });
+    const base = (pick && Array.isArray(pick.legs) ? pick.legs : []).map((b) => { const h = latest.get(String(b.title).toLowerCase()); return h ? { ...b, hotel: String(h.title).replace(/, [^,]+$/, ""), book: h.book || b.book, alts: h.alts || null, price: h.price || "", rooms: h.rooms || null, hotelIds: partIds.get(String(b.title).toLowerCase()) || [] } : b; });
     const extra = (items || []).filter((g) => !(g.part && base.some((b) => String(b.title).toLowerCase() === String(g.part).toLowerCase())) && !base.some((b) => String(b.title).toLowerCase() === String(g.title).toLowerCase()))
       .filter((g, i, all) => !g.part || latest.get(String(g.part).toLowerCase()) === g)
       // The hotel already on a stay, added again from a card with no stay (his test 12 Dec 00:47: Villa Copenhagen twice).
