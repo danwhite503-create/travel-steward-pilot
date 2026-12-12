@@ -508,17 +508,14 @@
       const q = u.searchParams.get("q"); if (q && !/adult/i.test(q)) u.searchParams.set("q", q + " for " + adults); return u.href;
     }
     if (host === "google.com" && (u.pathname.startsWith("/travel/hotels") || u.pathname.startsWith("/travel/search"))) {
-      const q0 = u.searchParams.get("q") || ""; if (/\bfrom [A-Z][a-z]+ \d{1,2} \d{4}\b/.test(q0) && /\badults?\b/.test(q0)) return u.href;   // already dated and for the party (his test 11 Dec 14:54)
+      // Google Travel doesn't take dates or guests from a link (his test 12 Dec 00:45 and 01:33: dates written into the search
+      // opened on its default dates, and every shorter form found nothing). The link names the hotel or area only, and the
+      // card and itinerary say to set the dates and guests there. Dates and party from older links are taken off.
       const title = String((g && g.title) || ""), m = title.match(/^(.+?),\s*(\d+)\s+nights?$/i);
       const fromPath = decodeURIComponent((u.pathname.match(/^\/travel\/hotels\/([^/]+)/) || [])[1] || "");
-      const base = u.searchParams.get("q") || (m ? "hotels in " + m[1] : fromPath ? "hotels in " + fromPath : "");
-      if (!base) return u.href;
-      const ci = dayDate(g && g.day), nights = m ? Number(m[2]) : null;
-      let q = base;
-      if (ci && nights) { const co = new Date(ci); co.setUTCDate(co.getUTCDate() + nights); q += " from " + words(ci) + " to " + words(co); }
-      else if (ci) q += " from " + words(ci);
-      q += " for " + adults;
-      return "https://www.google.com/travel/search?q=" + encodeURIComponent(q);
+      const q0 = (u.searchParams.get("q") || "").replace(/ from [A-Z][a-z]+ \d{1,2} \d{4}.*$/, "").replace(/ for \d+ (?:adults?|guests?).*$/, "").trim();
+      const q = q0 || (m ? "hotels in " + m[1] : fromPath ? "hotels in " + fromPath : "");
+      return q ? "https://www.google.com/travel/search?q=" + encodeURIComponent(q) : u.href;
     }
     return u.href;
   }
@@ -540,7 +537,8 @@
     const sj = String(url).match(/^https:\/\/www\.sj\.se\/en\/search-journey\/choose-journey\/[^/]+\/[^/]+\/(\d{4}-\d{2}-\d{2})$/);
     if (sj) { const lim = new Date(); lim.setMonth(lim.getMonth() + 6);   // SJ sells up to about six months ahead (Deutsche Bahn's SJ guide, read 11 Dec 2026)
       return "This opens SJ on that route and day: check it shows " + n + (n === 1 ? " traveller" : " travellers") + "." + (new Date(sj[1] + "T12:00:00Z") > lim ? " SJ sells up to about six months ahead, so this day may not be on sale yet." : ""); }
-    if (h === "google.com" && /^\/travel\/(search|hotels)/.test(x.pathname)) return n !== 2 ? "Google Travel opens with 2 guests: set " + n + (n === 1 ? " guest" : " guests") + " there." : "";
+    if (h === "google.com" && /^\/travel\/(search|hotels)/.test(x.pathname)) { const d = legDate(g), m = String((g && g.title) || "").match(/,\s*(\d+)\s+nights?$/i);
+      return "Google Travel can't take dates or guests from a link: set " + (d ? fmtDate(d) + (m ? ", " + m[1] + " nights," : "") : "your dates") + " and " + n + (n === 1 ? " guest" : " guests") + " there."; }
     if (h === "google.com" && (/tfs=/.test(url) || /adults?/i.test(q))) return "";
     if (h === "eurostar.com" && x.searchParams.get("outbound")) return "";
     if (h === "booking.com" && x.searchParams.get("checkin") && x.searchParams.get("group_adults")) return "";   // dates, guests and rooms are in the link
