@@ -1031,8 +1031,8 @@
   function bookLeg(p, body) {
     const url = safeLink(p.url), part = typeof p.part === "string" && p.part ? p.part.slice(0, 120) : "";
     const alts = [p.alt, p.alt2].filter((a) => a && safeLink(a.url)).map((a) => ({ url: safeLink(a.url), label: String(a.label || "Compare").slice(0, 80) }));
-    const price = p.from === "team" ? pickPrice({ payload: p, body: body || "" }) : "";
-    return { title: p.leg, by: p.by, day: Number.isInteger(p.day) ? p.day : null, book: url ? { url, label: p.label || "" } : null, ...(part ? { part } : {}), ...(alts.length ? { alts } : {}), ...(price ? { price } : {}), ...(Number.isInteger(p.rooms) && p.rooms > 1 ? { rooms: p.rooms } : {}) };
+    const price = p.from === "team" ? pickPrice({ payload: p, body: body || "" }) : "", status = p.from === "team" ? priceState(p, body || "") : null;
+    return { title: p.leg, by: p.by, day: Number.isInteger(p.day) ? p.day : null, book: url ? { url, label: p.label || "" } : null, ...(part ? { part } : {}), ...(alts.length ? { alts } : {}), ...(price ? { price } : {}), ...(status ? { status } : {}), ...(Number.isInteger(p.rooms) && p.rooms > 1 ? { rooms: p.rooms } : {}) };
   }
   async function doCard(p, opt) {
     if (p.type === "traveler") return addTraveler(p);
@@ -1473,7 +1473,8 @@
     const payload = { v: 1, type: "item", topic: part ? ("Stay: " + part).slice(0, 80) : "Item: " + title.slice(0, 74), chosen: title, leg: { title, by: String(leg.by || ""), day: leg.day || null, ...(part ? { part } : {}), book: leg.book && safeLink(leg.book.url) ? { url: safeLink(leg.book.url), label: String(leg.book.label || "").slice(0, 80) } : null,
       ...(Array.isArray(leg.alts) && leg.alts.length ? { alts: leg.alts.slice(0, 2).filter((a) => safeLink(a.url)).map((a) => ({ url: safeLink(a.url), label: String(a.label || "").slice(0, 80) })) } : {}),
       ...(typeof leg.price === "string" && leg.price ? { price: leg.price.slice(0, 80) } : {}),
-      ...(Number.isInteger(leg.rooms) && leg.rooms > 1 && leg.rooms <= 6 ? { rooms: leg.rooms } : {}) },
+      ...(Number.isInteger(leg.rooms) && leg.rooms > 1 && leg.rooms <= 6 ? { rooms: leg.rooms } : {}),
+      ...(leg.status && ["ok", "wait", "out", "none"].includes(leg.status.kind) ? { status: { kind: leg.status.kind, text: String(leg.status.text || "").slice(0, 80), ...(/^\d{4}-\d{2}-\d{2}$/.test(leg.status.on || "") ? { on: leg.status.on } : {}) } } : {}) },
       checked: false, by: leg.by || "steward", decided_at: new Date().toISOString() };
     const { error } = await sb.from("trip_items").insert({ trip_id: current.id, kind: "decision", payload });
     if (!error) { itineraryTitles.add(title.toLowerCase()); await loadItems(); dotTab("trip"); if (part) loadThread(); }
@@ -1494,16 +1495,63 @@
   }
   // A pick's price in a few words, for the folded line and the Trip tab (his choice 11 Dec 23:39: options 1 and 3).
   const roundMoney = (n, cur) => (cur === "USD" ? "$" : cur === "EUR" ? "€" : cur === "GBP" ? "£" : (cur ? cur + " " : "")) + Math.round(n).toLocaleString("en-US");
-  function pickPrice(m) {
-    const p = (m && m.payload) || {}, r = p.rate;
-    if (r && Number.isFinite(r.stay)) return roundMoney(r.stay, r.cur) + " for the stay" + (r.rooms > 1 ? ", " + r.rooms + " rooms" : "");
-    if (p.sale === "sold_out") return "likely sold out for your nights";
-    if (p.sale === "none") return "no seller rates on trivago";
-    return p.sale === "not_yet" || /Not on sale yet/i.test((m && m.body) || "") ? "not on sale yet" : "no live price";
+  // One family of words for a hotel's price everywhere (his ask 12 Dec 13:31: "harmonize the labels"): a live price, or
+  // Not on sale yet (with an estimate when there is one), Likely sold out, or No price found.
+  function priceState(p, body) {
+    const r = p && p.rate;
+    if (r && Number.isFinite(r.stay)) return { kind: "ok", text: roundMoney(r.stay, r.cur) + " for the stay" + (r.rooms > 1 ? ", " + r.rooms + " rooms" : "") };
+    if (p && p.sale === "sold_out") return { kind: "out", text: "Likely sold out", checked: p.sale_checked || "" };
+    if (p && (p.sale === "not_yet" || /Not on sale yet/i.test(body || ""))) return { kind: "wait", text: "Not on sale yet", on: /^\d{4}-\d{2}-\d{2}$/.test(p.sale_on || "") ? p.sale_on : "", checked: p.sale_checked || "" };
+    return { kind: "none", text: "No price found" };
+  }
+  // An item saved before the status existed carries only its price words.
+  function stateOfLeg(g) {
+    if (g && g.status && g.status.kind) return g.status;
+    const t = String((g && g.price) || "");
+    return !t ? null : /for the stay/.test(t) ? { kind: "ok", text: t } : /sold out/i.test(t) ? { kind: "out", text: "Likely sold out" } : /not on sale/i.test(t) ? { kind: "wait", text: "Not on sale yet" } : { kind: "none", text: "No price found" };
+  }
+  function pickPrice(m) { const st = priceState((m && m.payload) || {}, m && m.body); return st.kind === "ok" ? st.text : st.text.toLowerCase(); }
+  // A reminder in his own calendar (his ask 12 Dec 13:31: "a way to set up an alarm to book or check back"): an .ics file
+  // the phone offers to add; nothing is sent anywhere. On the estimated sale date, else in two weeks; 09:00 that day.
+  function remindButton(st, what, link) {
+    if (!st || st.kind === "ok") return "";
+    const when = st.on && st.on > new Date().toISOString().slice(0, 10) ? st.on : new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
+    const label = st.kind === "wait" ? "Remind me to book" : "Remind me to check back";
+    const b = el("button", { type: "button", class: "chip remind-btn" }, label);
+    b.addEventListener("click", () => {
+      const d = when.replace(/-/g, ""), stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+      const esc = (t) => String(t).replace(/([,;\\])/g, "\\$1").replace(/\n/g, "\\n");
+      const title = (st.kind === "wait" ? "Book " : "Check prices: ") + what;
+      const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Travel Steward pilot//EN", "BEGIN:VEVENT", "UID:" + stamp + "-" + Math.random().toString(36).slice(2) + "@travel-steward-pilot",
+        "DTSTAMP:" + stamp, "DTSTART:" + d + "T090000", "DURATION:PT15M", "SUMMARY:" + esc(title), "DESCRIPTION:" + esc((st.on ? "Estimated on sale around now (an estimate from trivago checks). " : "") + (link || "")),
+        ...(link ? ["URL:" + link] : []), "BEGIN:VALARM", "TRIGGER:PT0M", "ACTION:DISPLAY", "DESCRIPTION:" + esc(title), "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" })); a.download = "reminder.ics"; document.body.append(a); a.click(); a.remove();
+      b.textContent = "Reminder file ready: add it to your calendar";
+    });
+    return b;
+  }
+  const monthYear = (iso) => { const t = new Date(String(iso) + "T12:00:00Z"); return isNaN(t) ? "" : t.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }); };
+  // The status line: a coloured badge, the estimate when there is one, the reminder, then the other links and, for a Google
+  // compare link, the steps to set the dates and guests there (his ask 12 Dec 13:31: "Still no instructions on Google compare").
+  function statusLine(st, g, alts, what, link) {
+    const google = (alts || []).find((a) => /^https:\/\/www\.google\.com\/travel\/(search|hotels)/.test(fitted(a.url, g)));
+    return [st || (alts && alts.length) ? el("div", { class: "small leg-more price-status" + (st ? " s-" + st.kind : "") },
+        st ? el("span", { class: "status-badge" }, st.text) : "", st && st.on ? el("span", { class: "est" }, "Est. on sale: " + monthYear(st.on)) : "",
+        st ? remindButton(st, what, link) : "", ...(alts || []).flatMap((a, i) => [i || st ? " " : "", extLink(fitted(a.url, g), a.label, "")])) : "",
+      google && handNote(fitted(google.url, g), g) ? el("p", { class: "muted small hand-note" }, handNote(fitted(google.url, g), g)) : ""];
   }
   // The other picks for each stay, under it on the Trip tab, with a swap: they stay with the plan instead of scrolling away
   // in the chat (his choice 11 Dec 23:39). From the team's hotel cards in the chat; the latest card per hotel.
   const STR_NAME = /\b(apartments?|aparthotels?|flats?|residences?|airbnb|holiday (?:rentals?|homes?)|vacation rentals?|serviced)\b/i;
+  // An SJ train past SJ's sale window (about six months; Deutsche Bahn's SJ guide, read 11 Dec 2026): the same status line,
+  // with the estimated opening day and a reminder (his ask 12 Dec 13:31).
+  function sjState(g) {
+    const m = String((g && g.book && g.book.url) || "").match(/^https:\/\/www\.sj\.se\/en\/search-journey\/choose-journey\/[^/]+\/[^/]+\/(\d{4}-\d{2}-\d{2})$/); if (!m) return "";
+    const lim = new Date(); lim.setMonth(lim.getMonth() + 6); if (new Date(m[1] + "T12:00:00Z") <= lim) return "";
+    const on = new Date(m[1] + "T12:00:00Z"); on.setUTCMonth(on.getUTCMonth() - 6);
+    const st = { kind: "wait", text: "Not on sale yet", on: on.toISOString().slice(0, 10) };
+    return el("div", { class: "small leg-more price-status s-wait" }, el("span", { class: "status-badge" }, st.text), el("span", { class: "est" }, "Est. on sale: " + fmtDate(st.on)), remindButton(st, g.title, g.book.url));
+  }
   function paintAlts() {
     for (const li of document.querySelectorAll("#itinerary li[data-leg-title]")) {
       const part = li.dataset.legTitle.toLowerCase(), chosen = (partChosen.get(part) || "").toLowerCase();
@@ -1523,9 +1571,9 @@
       // A hotel added before the itinerary carried prices (his test 12 Dec 13:14: "Didn't update on the plan"): its price and
       // other links come from its card in the chat.
       if (mine && !li.querySelector(".leg-more")) {
-        const p = mine.payload, more = [p.alt, p.alt2].filter((a) => a && safeLink(a.url));
-        li.querySelector(".leg-body").append(el("p", { class: "small leg-more leg-alts" }, el("span", { class: "leg-price" }, "Price: " + pickPrice(mine) + "."), " ",
-          ...more.flatMap((a, i) => [i ? " · " : "", extLink(safeLink(a.url), String(a.label || "Compare").slice(0, 80), "")])));
+        const p = mine.payload, more = [p.alt, p.alt2].filter((a) => a && safeLink(a.url)).map((a) => ({ url: safeLink(a.url), label: String(a.label || "Compare").slice(0, 80) }));
+        const g = li._leg || { title: li.dataset.legTitle };
+        for (const x of statusLine(priceState(p, mine.body), g, more, String(p.leg).replace(/, [^,]+$/, "") + " (" + li.dataset.legTitle + ")", safeLink(p.url) || "")) if (x) { x.classList.add("leg-alts"); li.querySelector(".leg-body").append(x); }
       }
       if (!alts.length) continue;
       alts.reverse();   // in the order the team gave them
@@ -1629,7 +1677,7 @@
     partChosen = new Map([...latest].map(([k, g]) => [k, String(g.title)]));
     pickStays = (pick && Array.isArray(pick.legs) ? pick.legs : []).filter((b) => b.by === "stay").slice().sort((a, b) => (a.day || 0) - (b.day || 0));
     foldParts();
-    const base = (pick && Array.isArray(pick.legs) ? pick.legs : []).map((b) => { const h = latest.get(String(b.title).toLowerCase()); return h ? { ...b, hotel: String(h.title).replace(/, [^,]+$/, ""), book: h.book || b.book, alts: h.alts || null, price: h.price || "", rooms: h.rooms || null, hotelIds: partIds.get(String(b.title).toLowerCase()) || [] } : b; });
+    const base = (pick && Array.isArray(pick.legs) ? pick.legs : []).map((b) => { const h = latest.get(String(b.title).toLowerCase()); return h ? { ...b, hotel: String(h.title).replace(/, [^,]+$/, ""), book: h.book || b.book, alts: h.alts || null, price: h.price || "", status: h.status || null, rooms: h.rooms || null, hotelIds: partIds.get(String(b.title).toLowerCase()) || [] } : b; });
     const extra = (items || []).filter((g) => !(g.part && base.some((b) => String(b.title).toLowerCase() === String(g.part).toLowerCase())) && !base.some((b) => String(b.title).toLowerCase() === String(g.title).toLowerCase()))
       .filter((g, i, all) => !g.part || latest.get(String(g.part).toLowerCase()) === g)
       // The hotel already on a stay, added again from a card with no stay (his test 12 Dec 00:47: Villa Copenhagen twice).
@@ -1650,16 +1698,15 @@
     const ul = el("ol", { class: "legs itin" });
     for (const g of legs) {
       const d = legDate(g);
-      ul.append(el("li", { "data-leg-title": g.title }, face(SPECIALIST[g.by] || "steward", "leg-face"), el("div", { class: "leg-body" },   // the plan's grid: face, then the part (phone check 16 Nov)
+      ul.append(Object.assign(el("li", { "data-leg-title": g.title }, face(SPECIALIST[g.by] || "steward", "leg-face"), el("div", { class: "leg-body" },   // the plan's grid: face, then the part (phone check 16 Nov)
         el("div", { class: "leg-top" }, el("span", { class: "tag" }, LEG_TAG[g.by] || "Other"), g.day ? el("span", { class: "day" }, "Day " + g.day + (d ? " · " + fmtDate(d) : "")) : "", el("span", { class: "leg-title" }, g.title), g.hotel ? el("span", { class: "leg-hotel" }, g.hotel) : "", g.unchecked ? el("span", { class: "muted small" }, " · not yet checked") : ""),
         el("div", { class: "leg-foot" }, el("span", { class: "planned-mark" }, "Tentative"), el("span", { class: "started-mark", hidden: "" }, "Booking started"), el("span", { class: "booked-mark", hidden: "" }, "Booked"),
           g.book && g.book.url ? extLink(fitted(g.book.url, g), g.book.label || "Book on the seller's site", "book") : "",
           g.book && g.book.url && tripCanWrite ? el("button", { type: "button", class: "link booked-btn", onclick: () => prefillBooking(g) }, "I've booked this") : "",
           // Take a hotel back off (his test 11 Dec 16:42: he asked Arlo to wipe the hotel choices and nothing changed).
           tripCanWrite && ((g.hotelIds && g.hotelIds.length) || (g.unchecked && g._id)) ? el("button", { type: "button", class: "link remove-btn", onclick: (e) => removeItems(g.hotelIds && g.hotelIds.length ? g.hotelIds : [g._id], e.target) }, g.hotel ? "Remove " + g.hotel : "Remove") : ""),
-        g.price || (g.alts && g.alts.length) ? el("p", { class: "small leg-more" }, g.price ? el("span", { class: "leg-price" }, "Price: " + g.price + ".") : "", " ",
-          ...(g.alts || []).flatMap((a, i) => [i ? " · " : "", extLink(fitted(a.url, g), a.label, "")])) : "",
-        g.book && g.book.url && handNote(fitted(g.book.url, g), g) ? el("p", { class: "muted small hand-note" }, handNote(fitted(g.book.url, g), g)) : "")));
+        ...(g.price || g.status || (g.alts && g.alts.length) ? statusLine(stateOfLeg(g), g, g.alts || [], (g.hotel || g.title) + (g.hotel ? " (" + g.title + ")" : ""), g.book && g.book.url ? fitted(g.book.url, g) : "") : [sjState(g)]),
+        g.book && g.book.url && handNote(fitted(g.book.url, g), g) ? el("p", { class: "muted small hand-note" }, handNote(fitted(g.book.url, g), g)) : "")), { _leg: g }));
     }
     box.append(ul); paintAlts();
   }

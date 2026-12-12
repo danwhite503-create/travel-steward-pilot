@@ -692,3 +692,15 @@ div.leg-alts{margin:0 0 0 2px}
 .leg-alt{margin:2px 0}
 .leg-more{margin:4px 0 0}   /* the card's price and other links, on the itinerary (his test 12 Dec 00:47) */
 .leg-price{font-weight:600}
+/* Price status on the itinerary: one badge per state, an estimate, a reminder (his ask 12 Dec 13:31) */
+.price-status{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:6px 0 2px}
+.status-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-weight:700;border:1.5px solid currentColor}
+.s-ok .status-badge{color:#1f6b3a}
+.s-wait .status-badge{color:#8a5a00;background:#fbefc9}
+.s-out .status-badge{color:var(--danger)}
+.s-none .status-badge{color:var(--muted)}
+.price-status .est{font-weight:600}
+.remind-btn{font-size:var(--step--1);padding:4px 10px}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .s-ok .status-badge{color:#7fd39a}:root:not([data-theme="light"]) .s-wait .status-badge{color:#f2c230;background:transparent}}
+:root[data-theme="dark"] .s-ok .status-badge{color:#7fd39a}
+:root[data-theme="dark"] .s-wait .status-badge{color:#f2c230;background:transparent}
