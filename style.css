@@ -704,3 +704,25 @@ div.leg-alts{margin:0 0 0 2px}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .s-ok .status-badge{color:#7fd39a}:root:not([data-theme="light"]) .s-wait .status-badge{color:#f2c230;background:transparent}}
 :root[data-theme="dark"] .s-ok .status-badge{color:#7fd39a}
 :root[data-theme="dark"] .s-wait .status-badge{color:#f2c230;background:transparent}
+
+/* Trip tab cards that fold (stage 1 of his redesign, 14 Dec): the line stays, each part sits on a card */
+.itin>li.card{padding:6px 0}
+.itin>li.card>.leg-body{background:var(--surface);border-radius:14px;padding:12px 14px;box-shadow:0 1px 0 var(--rule),0 6px 18px rgba(22,24,29,.06);min-width:0}
+.itin .leg-top{cursor:pointer;align-items:center;position:relative;padding-right:40px}
+.fold-btn{position:absolute;right:-6px;top:-4px;width:44px;height:44px;border:0;background:none;color:var(--muted);font:600 1.4rem/1 var(--sans);cursor:pointer;border-radius:50%}
+.fold-btn:hover{color:var(--ink)}
+.itin li.folded .leg-body>:not(.leg-top){display:none}
+.itin li:not(.folded) .fold-pill-row{display:none}
+.fold-pill-row{flex-basis:100%}
+.itin li:not(.folded) .leg-top{margin-bottom:8px}
+.fold-pill{display:inline-block;max-width:100%;font-size:.78rem;font-weight:700;padding:3px 10px;border-radius:999px;border:1.5px solid currentColor}
+.fold-pill.p-wait{background:var(--yellow);color:#16181d;border-color:var(--yellow)}
+.fold-pill.p-ok{background:var(--green);color:#fff;border-color:var(--green)}
+.fold-pill.p-started{color:#8a5a00}
+.fold-pill.p-out{color:var(--danger)}
+.fold-pill.p-none,.fold-pill.p-tent{color:var(--muted)}
+.fold-bar{display:flex;justify-content:flex-end;margin:-4px 0 -4px}
+.itin .leg-foot a.book{display:inline-block;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:600;padding:10px 16px;border-radius:12px;font-size:var(--step--1)}
+.itin .leg-foot a.book-direct{display:inline-block;background:var(--green);color:#fff;text-decoration:none;font-weight:600;padding:10px 16px;border-radius:12px;font-size:var(--step--1)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .fold-pill.p-started{color:#f2c230}}
+:root[data-theme="dark"] .fold-pill.p-started{color:#f2c230}

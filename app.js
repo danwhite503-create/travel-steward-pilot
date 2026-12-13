@@ -586,7 +586,7 @@
       const started = !done && startedLegs.has(li.dataset.legTitle.trim().toLowerCase());
       if (m) m.hidden = !done; if (b) b.hidden = done; if (pl) pl.hidden = done || started; if (sm) sm.hidden = !started;
     }
-    bookedTitles = titles; paintMap(); paintSummary();
+    bookedTitles = titles; paintMap(); paintSummary(); paintFolds();
   }
   async function paintPoints() {
     const box = $("#wallet-points"); if (!box) return;
@@ -1614,14 +1614,27 @@
     });
     return b;
   }
+  // The hotel's own website among a card's links, or "" (labelled "Hotel's website" or "Hotel's own site").
+  const isSiteAlt = (a) => /website|own site/i.test((a && a.label) || "") && !/^Find its website$/i.test((a && a.label) || "");
+  const siteOfLeg = (g) => (g && safeLink(g.site)) || ((g && g.alts) || []).filter(isSiteAlt).map((a) => safeLink(a.url)).find(Boolean) || "";
+  // Next to the Book link at the top of a stay (his test 13 Dec 23:55: "Hotel website should be situated at the top and flag
+  // that booking is available there as well").
+  const siteLink = (u) => u ? extLink(u, "Hotel's website · book direct", "book-direct") : "";
+  // Order (same test): the status and the watch; why; then each other link with its own instructions under it, so the
+  // Google steps sit right below the Google link.
   function statusLine(st, g, alts, what, link) {
     st = watchedState(st, g);
-    const google = (alts || []).find((a) => /^https:\/\/www\.google\.com\/travel\/(search|hotels)/.test(fitted(a.url, g)));
-    return [st || (alts && alts.length) ? el("div", { class: "small leg-more price-status" + (st ? " s-" + st.kind : "") },
-        st ? el("span", { class: "status-badge" }, st.text) : "", st && st.on ? el("span", { class: "est" }, "Est. on sale: " + monthYear(st.on)) : "",
-        st ? watchControl(st, g) : "", st ? remindButton(st, what, link, !!(g && g.hotel && g.by === "stay")) : "", ...(alts || []).flatMap((a, i) => [i || st ? " " : "", /^Find its website$/i.test(a.label || "") && current ? findSiteButton(g) : extLink(fitted(a.url, g), a.label, "")])) : "",
+    const G = /^https:\/\/www\.google\.com\/travel\/(search|hotels)/, mainGoogle = G.test(link || "");
+    const rest = (alts || []).filter((a) => !isSiteAlt(a) && !(mainGoogle && G.test(fitted(a.url, g))));   // no second Google link
+    return [st ? el("div", { class: "small leg-more price-status s-" + st.kind },
+        el("span", { class: "status-badge" }, st.text), st.on ? el("span", { class: "est" }, "Est. on sale: " + monthYear(st.on)) : "",
+        watchControl(st, g), remindButton(st, what, link, !!(g && g.hotel && g.by === "stay"))) : "",
       st && st.why && st.kind !== "ok" ? el("p", { class: "muted small price-why" }, "Why: " + st.why) : "",
-      google && handNote(fitted(google.url, g), g) ? el("p", { class: "muted small hand-note" }, handNote(fitted(google.url, g), g)) : ""];
+      ...rest.map((a) => {
+        if (/^Find its website$/i.test(a.label || "")) return el("div", { class: "small leg-more leg-link" }, current ? findSiteButton(g) : extLink(a.url, a.label, ""));
+        const u = fitted(a.url, g), note = /^https:\/\/www\.google\.com\/travel\/(search|hotels)/.test(u) ? handNote(u, g) : "";
+        return el("div", { class: "small leg-more leg-link" }, extLink(u, a.label, ""), note ? el("p", { class: "muted small hand-note" }, note) : "");
+      })];
   }
   // The other picks for each stay, under it on the Trip tab, with a swap: they stay with the plan instead of scrolling away
   // in the chat (his choice 11 Dec 23:39). From the team's hotel cards in the chat; the latest card per hotel.
@@ -1656,7 +1669,10 @@
       if (mine && !li.querySelector(".leg-more")) {
         const p = { ...mine.payload, site: mine.payload.site || (li._leg && li._leg.site) || "" }, more = withSite([p.alt, p.alt2].filter((a) => a && safeLink(a.url)).map((a) => ({ url: safeLink(a.url), label: String(a.label || "Compare").slice(0, 80) })), p);
         const g = li._leg || { title: li.dataset.legTitle };
-        for (const x of statusLine(priceState(p, mine.body), g, more, String(p.leg).replace(/, [^,]+$/, "") + " (" + li.dataset.legTitle + ")", safeLink(p.url) || "")) if (x) { x.classList.add("leg-alts"); li.querySelector(".leg-body").append(x); }
+        const top = li.querySelector(".leg-foot"), siteU = more.filter(isSiteAlt).map((a) => a.url)[0];
+        if (top && siteU && !top.querySelector(".book-direct")) { const a = siteLink(siteU); a.classList.add("leg-alts"); (top.querySelector("a.book") || top.firstChild).after(a); }
+        const body = li.querySelector(".leg-body"), before = body.querySelector(":scope > .hand-note");
+        for (const x of statusLine(priceState(p, mine.body), g, more, String(p.leg).replace(/, [^,]+$/, "") + " (" + li.dataset.legTitle + ")", safeLink(p.url) || "")) if (x) { x.classList.add("leg-alts"); body.insertBefore(x, before); }
       }
       if (!alts.length) continue;
       alts.reverse();   // in the order the team gave them
@@ -1669,6 +1685,7 @@
       }
       li.querySelector(".leg-body").append(el("p", { class: "muted small leg-alts leg-alts-h" }, "Other picks for this stay:"), ul);
     }
+    paintFolds();
   }
   // Fold the picks for a stay once it has its hotel (his test 11 Dec 16:40: "A hotel choice should collapse the list it's a
   // part of"): the chosen one reads "On the trip"; the others shrink to a line with Swap in and Show.
@@ -1779,12 +1796,16 @@
     const mc = airs.length >= 2 ? multiCityLink(airs.map((g) => g.air), partyNow()) : null;
     if (mc) { const a = extLink(mc, "Compare both flights on one ticket (Google Flights)", "book"); if (a.dataset) a.dataset.leg = airs.map((g) => g.title).join(" + "); box.append(el("p", { class: "small" }, a)); }
     const ul = el("ol", { class: "legs itin" });
+    const allBtn = el("button", { type: "button", class: "link small fold-all" }, "Open all");
+    allBtn.addEventListener("click", () => { const open = allBtn.textContent === "Open all"; for (const li of ul.children) setFold(li, !open); });
+    box.append(el("div", { class: "fold-bar" }, allBtn));
     for (const g of legs) {
       const d = legDate(g);
-      ul.append(Object.assign(el("li", { "data-leg-title": g.title }, face(SPECIALIST[g.by] || "steward", "leg-face"), el("div", { class: "leg-body" },   // the plan's grid: face, then the part (phone check 16 Nov)
+      ul.append(Object.assign(el("li", { "data-leg-title": g.title, class: "card" }, face(SPECIALIST[g.by] || "steward", "leg-face"), el("div", { class: "leg-body" },   // the plan's grid: face, then the part (phone check 16 Nov)
         el("div", { class: "leg-top" }, el("span", { class: "tag" }, LEG_TAG[g.by] || "Other"), g.day ? el("span", { class: "day" }, "Day " + g.day + (d ? " · " + fmtDate(d) : "")) : "", el("span", { class: "leg-title" }, g.title), g.hotel ? el("span", { class: "leg-hotel" }, g.hotel) : "", g.unchecked ? el("span", { class: "muted small" }, " · not yet checked") : ""),
         el("div", { class: "leg-foot" }, el("span", { class: "planned-mark" }, "Tentative"), el("span", { class: "started-mark", hidden: "" }, "Booking started"), el("span", { class: "booked-mark", hidden: "" }, "Booked"),
           g.book && g.book.url ? extLink(fitted(g.book.url, g), g.book.label || "Book on the seller's site", "book") : "",
+          g.hotel ? siteLink(siteOfLeg(g)) : "",
           g.book && g.book.url && tripCanWrite ? el("button", { type: "button", class: "link booked-btn", onclick: () => prefillBooking(g) }, "I've booked this") : "",
           // Take a hotel back off (his test 11 Dec 16:42: he asked Arlo to wipe the hotel choices and nothing changed).
           tripCanWrite && ((g.hotelIds && g.hotelIds.length) || (g.unchecked && g._id)) ? el("button", { type: "button", class: "link remove-btn", onclick: (e) => removeItems(g.hotelIds && g.hotelIds.length ? g.hotelIds : [g._id], e.target) }, g.hotel ? "Remove " + g.hotel : "Remove") : ""),
@@ -1792,6 +1813,41 @@
         g.book && g.book.url && handNote(fitted(g.book.url, g), g) ? el("p", { class: "muted small hand-note" }, handNote(fitted(g.book.url, g), g)) : "")), { _leg: g }));
     }
     box.append(ul); paintAlts();
+    for (const li of ul.children) foldCard(li);
+    paintFolds();
+  }
+  // Cards that fold (his redesign, 14 Dec 00:25, "Go ahead and build"; stage 1 of the Trip tab mockup): folded, a part shows
+  // its day, name and one status pill; tapping its head opens the links, why, other picks and the Google steps. Which cards
+  // are open is kept for this trip in this browser only.
+  const foldKey = () => "ts-open-" + (current && current.id);
+  function openSet() { try { return new Set(JSON.parse(localStorage.getItem(foldKey()) || "[]")); } catch { return new Set(); } }
+  function keepOpen(set) { try { localStorage.setItem(foldKey(), JSON.stringify([...set].slice(-40))); } catch {} }
+  function setFold(li, folded) {
+    li.classList.toggle("folded", folded);
+    const b = li.querySelector(".fold-btn"); if (b) { b.setAttribute("aria-expanded", String(!folded)); b.textContent = folded ? "+" : "\u2212"; }
+    const set = openSet(), k = li.dataset.legTitle.toLowerCase(); folded ? set.delete(k) : set.add(k); keepOpen(set);
+    const all = document.querySelector("#itinerary .fold-all"), lis = [...document.querySelectorAll("#itinerary .itin > li")];
+    if (all) all.textContent = lis.length && lis.every((x) => !x.classList.contains("folded")) ? "Fold all" : "Open all";
+  }
+  function foldCard(li) {
+    const top = li.querySelector(".leg-top"); if (!top || top.querySelector(".fold-btn")) return;
+    const b = el("button", { type: "button", class: "fold-btn", "aria-label": "Details for " + li.dataset.legTitle, "aria-expanded": "false" }, "+");
+    b.addEventListener("click", (e) => { e.stopPropagation(); setFold(li, !li.classList.contains("folded")); });
+    top.append(b);
+    top.addEventListener("click", (e) => { if (e.target.closest("a, button")) return; setFold(li, !li.classList.contains("folded")); });
+    setFold(li, !openSet().has(li.dataset.legTitle.toLowerCase()));
+  }
+  // The folded card's one pill: Booked or Booking started once known, else the price status and its estimate, else Tentative.
+  function paintFolds() {
+    for (const li of document.querySelectorAll("#itinerary .itin > li")) {
+      const top = li.querySelector(".leg-top"), btn = top && top.querySelector(".fold-btn"); if (!btn) continue;
+      top.querySelectorAll(".fold-pill-row").forEach((x) => x.remove());
+      const vis = (sel) => { const x = li.querySelector(sel); return x && !x.hidden; };
+      const ps = li.querySelector(".price-status"), badge = ps && ps.querySelector(".status-badge"), est = ps && ps.querySelector(".est");
+      const kind = vis(".booked-mark") ? "ok" : vis(".started-mark") ? "started" : badge ? ((ps.className.match(/\bs-(ok|wait|out|none)\b/) || [])[1] || "none") : "tent";
+      const text = kind === "ok" && vis(".booked-mark") ? "Booked" : kind === "started" ? "Booking started" : badge ? badge.textContent + (est ? " · " + est.textContent.replace(/^Est\. on sale: /, "est. ") : "") : "Tentative";
+      btn.before(el("div", { class: "fold-pill-row" }, el("span", { class: "fold-pill p-" + kind }, text)));
+    }
   }
   // Click-through (his ask 16 Nov 22:21 ET): tapping a Book link records "Booking started" on that part, once, as a trip
   // note; the itinerary shows it and Arlo asks whether the booking went through. Nothing about the purchase is recorded.
@@ -1820,6 +1876,8 @@
     const pf = $("#plan-fold"), hasPick = notes.some((i) => i.kind === "decision" && i.payload && i.payload.type === "pick");
     if (pf) { pf.hidden = !currentPlan; if (pf.dataset.picked !== String(hasPick)) { pf.dataset.picked = String(hasPick); pf.open = !!currentPlan && !hasPick; } }
     const pickRow = notes.filter((i) => i.kind === "decision" && i.payload && i.payload.type === "pick").pop();
+    planKept = notes.filter((i) => i.kind === "note" && i.payload && i.payload.type === "plan_ack").map((i) => i.payload).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0] || null;
+    paintStale();
     watches = new Map(notes.filter((i) => i.kind === "note" && i.payload && i.payload.type === "watch").map((i) => [String(i.payload.part || i.payload.leg || "").toLowerCase(), { id: i.id, p: i.payload }]));
     startedLegs = new Set(notes.filter((i) => i.kind === "note" && i.payload && i.payload.type === "started").flatMap((i) => String(i.payload.leg || "").split(" + ").map((t) => t.trim().toLowerCase())));
     const itemRows = notes.filter((i) => i.kind === "decision" && i.payload && i.payload.type === "item" && i.payload.leg);
@@ -1829,7 +1887,7 @@
     // With a plan on the trip, the brief folds under its heading; without one, it stays open.
     $("#brief-wrap").open = !planItem;
     for (const i of notes) {
-      if (i.kind === "note" && i.payload && (i.payload.type === "started" || i.payload.type === "watch")) continue;   // shown on the itinerary, not as a note
+      if (i.kind === "note" && i.payload && (i.payload.type === "started" || i.payload.type === "watch" || i.payload.type === "plan_ack")) continue;   // shown on the itinerary, not as a note
       if (i.kind === "decision" && i.payload && i.payload.topic && lastDec.get(i.payload.topic) !== i.id) continue;
       const tmd = i.kind === "decision" && window.TravelTeam && window.TravelTeam.TEAM.find((x) => x.key === i.payload.by);
       const chk = i.kind === "note" && i.payload && i.payload.type === "check";
@@ -1931,18 +1989,32 @@
   // and an update older than 30 minutes stops the motion and says so.
   let currentPlan = null, currentPlanAt = null, shareLive = false;
   // Fix 4 (D-550): a brief or trip changed after the plan was written makes the plan out of date; say so.
+  // He can keep a plan after a change that doesn't touch it (his test 13 Dec 23:55: "Still says the trip plan is out of
+  // date"): a trip note records which plan he kept and when; only a change after that counts.
+  let planKept = null;
   function isStale(trip, plan, planAt) {
     const opts = plan && Array.isArray(plan.options) ? plan.options : [];
     const at = Date.parse(planAt || ""), br = briefs[trip.id];
-    const changed = [br && Date.parse(br.at || ""), Date.parse(trip.updated_at || "")].filter((t) => !isNaN(t));
-    return !!((opts.length || planState(plan) === "refused") && !isNaN(at) && changed.some((t) => t > at + 1000));
+    const kept = planKept && planKept.plan_at === planAt ? Date.parse(planKept.at || "") : NaN, since = Math.max(at, isNaN(kept) ? -Infinity : kept);
+    const changed = [["brief", br && Date.parse(br.at || "")], ["trip", Date.parse(trip.updated_at || "")]].filter(([, t]) => !isNaN(t) && t > since + 1000);
+    return (opts.length || planState(plan) === "refused") && !isNaN(at) && changed.length ? changed : null;
   }
   function paintStale() {
     const box = $("#plan-stale"); if (!box || !current) return; box.replaceChildren();
     const stale = isStale(current, currentPlan, currentPlanAt);
     box.hidden = !stale;
-    if (stale) box.append(el("h4", {}, "This plan is out of date"),
-      el("p", {}, "The trip or its brief changed after the plan was written (" + when(currentPlanAt) + "). Send the trip to the planner again for a plan that matches."));
+    if (!stale) return;
+    const what = stale.map(([k, t]) => (k === "brief" ? "the brief changed " : "the trip's details changed ") + when(new Date(t).toISOString())).join(", and ");
+    const keep = tripCanWrite ? el("button", { type: "button", class: "chip" }, "Keep this plan") : "";
+    if (keep) keep.addEventListener("click", async () => {
+      keep.disabled = true;
+      const payload = { v: 1, type: "plan_ack", plan_at: currentPlanAt, at: new Date().toISOString() };
+      const { error } = await sb.from("trip_items").insert({ trip_id: current.id, kind: "note", payload });
+      if (error) { keep.disabled = false; keep.textContent = "Couldn't save: try again"; return; }
+      planKept = payload; paintStale();
+    });
+    box.append(el("h4", {}, "This plan may be out of date"),
+      el("p", {}, "Since the plan was written (" + when(currentPlanAt) + "), " + what + ". If that doesn't change the plan, keep it; otherwise send the trip to the planner again."), keep);
   }
   const STALE_MS = 30 * 60e3;
   const STATES = { queued: "Queued", working: "Working", waiting: "Waiting on you", done: "Done" };
