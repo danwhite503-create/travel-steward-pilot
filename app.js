@@ -1586,14 +1586,19 @@
     return st;
   }
   // The hotel's own website, looked up when the card had none (his ask 13 Dec 21:06): saved on the hotel's item.
+  // Looked up by itself once per hotel a session (his ask 13 Dec 21:52: "add the website automatically versus providing a
+  // button"); the button stays only to try again after a miss.
+  const siteTried = new Set();
   function findSiteButton(g) {
     const b = el("button", { type: "button", class: "link find-site" }, "Find its website");
+    const key = String(g.hotel || g.title || "").toLowerCase();
+    if (current && !siteTried.has(key)) { siteTried.add(key); setTimeout(() => { if (b.isConnected && !b.disabled) b.click(); }, 50); }
     b.addEventListener("click", async () => {
       b.disabled = true; b.textContent = "Looking for its website…";
       const hotel = String(g.hotel || g.title || "").replace(/, [^,]+$/, ""), city = String(g.hotelTitle || g.title || "").includes(", ") ? String(g.hotelTitle || g.title).replace(/^.*, /, "") : "";
       const { data, error } = await sb.functions.invoke("steward-chat", { body: { trip_id: current.id, find_site: { hotel, city } } });
       const site = !error && data && safeLink(data.site);
-      if (!site) { b.textContent = "No website found"; return; }
+      if (!site) { b.textContent = "No website found · try again"; b.disabled = false; return; }
       const id = (g.hotelIds && g.hotelIds.length ? g.hotelIds[g.hotelIds.length - 1] : g._id);
       if (id && tripCanWrite) {
         const { data: row } = await sb.from("trip_items").select("payload").eq("id", id).maybeSingle();
