@@ -1527,11 +1527,11 @@
   function pickPrice(m) { const st = priceState((m && m.payload) || {}, m && m.body); return st.kind === "ok" ? st.text : st.text.toLowerCase(); }
   // A reminder in his own calendar (his ask 12 Dec 13:31: "a way to set up an alarm to book or check back"): an .ics file
   // the phone offers to add; nothing is sent anywhere. On the estimated sale date, else in two weeks; 09:00 that day.
-  function remindButton(st, what, link) {
+  function remindButton(st, what, link, small) {
     if (!st || st.kind === "ok") return "";
     const when = st.on && st.on > new Date().toISOString().slice(0, 10) ? st.on : new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
-    const label = st.kind === "wait" ? "Remind me to book" : "Remind me to check back";
-    const b = el("button", { type: "button", class: "chip remind-btn" }, label);
+    const label = small ? "Add a calendar reminder" : st.kind === "wait" ? "Remind me to book" : "Remind me to check back";
+    const b = el("button", { type: "button", class: small ? "link remind-btn" : "chip remind-btn" }, label);
     b.addEventListener("click", () => {
       const d = when.replace(/-/g, ""), stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
       const esc = (t) => String(t).replace(/([,;\\])/g, "\\$1").replace(/\n/g, "\\n");
@@ -1544,6 +1544,35 @@
     });
     return b;
   }
+  // The on-sale watch (his ask 13 Dec 20:25: "the reminder to check should activate the agents to check periodically or
+  // monitor autonomously and alert when on sale"): a trip note the scheduled run reads. Amara re-checks trivago weekly,
+  // then daily from two weeks before the estimate, and posts in the chat when a seller has a rate. Nothing is booked.
+  function watchControl(st, g) {
+    if (!st || st.kind === "ok" || !g || !g.hotel || g.by !== "stay" || !current) return "";
+    const d = legDate(g), m = String(g.title || "").match(/,\s*(\d+)\s+nights?$/i);
+    if (!d || !m) return "";
+    const key = String(g.title).toLowerCase(), w = watches.get(key), mine = w && String(w.p.hotel || "").toLowerCase() === String(g.hotel).toLowerCase() ? w : null;
+    const soon = st.on ? new Date(Date.parse(st.on + "T12:00:00Z") - 14 * 864e5).toISOString().slice(0, 10) : "";
+    if (mine && mine.p.state === "watching") {
+      const stop = tripCanWrite ? el("button", { type: "button", class: "link" }, "Stop watching") : "";
+      if (stop) stop.addEventListener("click", async () => { stop.disabled = true; const { error } = await sb.from("trip_items").update({ payload: { ...mine.p, state: "stopped" } }).eq("id", mine.id); if (!error) loadItems(); else stop.disabled = false; });
+      return el("p", { class: "small watch-on" }, el("strong", {}, "Amara is watching. "), "She checks trivago " + (soon && soon > new Date().toISOString().slice(0, 10) ? "weekly, then daily from " + fmtDate(soon) : "daily") + (mine.p.last_check ? " (last checked " + fmtDate(mine.p.last_check) + ")" : "") + ", and posts in the chat when it's on sale. ", stop);
+    }
+    if (mine && mine.p.state === "found") return el("p", { class: "small watch-on" }, el("strong", {}, "On sale: "), "Amara found a price on " + fmtDate(mine.p.found) + "; it's in the chat.");
+    if (!tripCanWrite) return "";
+    const b = el("button", { type: "button", class: "chip yes watch-btn" }, "Watch and alert me");
+    b.addEventListener("click", async () => {
+      b.disabled = true;
+      const out = new Date(Date.parse(d + "T12:00:00Z") + Number(m[1]) * 864e5).toISOString().slice(0, 10);
+      const payload = { v: 1, type: "watch", hotel: String(g.hotel).slice(0, 80), city: String(g.hotelTitle || "").replace(/^.*, /, "").slice(0, 40), leg: String(g.hotelTitle || g.hotel).slice(0, 120), part: String(g.title).slice(0, 120),
+        day: Number.isInteger(g.day) ? g.day : null, stay_from: d, stay_to: out, party: partyNow(), rooms: Number.isInteger(g.rooms) ? g.rooms : 1, ...(st.on ? { on: st.on } : {}), state: "watching",
+        next_check: new Date().toISOString().slice(0, 10), at: new Date().toISOString() };
+      const r = mine ? await sb.from("trip_items").update({ payload }).eq("id", mine.id) : await sb.from("trip_items").insert({ trip_id: current.id, kind: "note", payload });
+      if (r.error) { b.disabled = false; b.textContent = "Couldn't start the watch: try again"; return; }
+      loadItems();
+    });
+    return b;
+  }
   const monthYear = (iso) => { const t = new Date(String(iso) + "T12:00:00Z"); return isNaN(t) ? "" : t.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }); };
   // The status line: a coloured badge, the estimate when there is one, the reminder, then the other links and, for a Google
   // compare link, the steps to set the dates and guests there (his ask 12 Dec 13:31: "Still no instructions on Google compare").
@@ -1551,7 +1580,7 @@
     const google = (alts || []).find((a) => /^https:\/\/www\.google\.com\/travel\/(search|hotels)/.test(fitted(a.url, g)));
     return [st || (alts && alts.length) ? el("div", { class: "small leg-more price-status" + (st ? " s-" + st.kind : "") },
         st ? el("span", { class: "status-badge" }, st.text) : "", st && st.on ? el("span", { class: "est" }, "Est. on sale: " + monthYear(st.on)) : "",
-        st ? remindButton(st, what, link) : "", ...(alts || []).flatMap((a, i) => [i || st ? " " : "", extLink(fitted(a.url, g), a.label, "")])) : "",
+        st ? watchControl(st, g) : "", st ? remindButton(st, what, link, !!(g && g.hotel && g.by === "stay")) : "", ...(alts || []).flatMap((a, i) => [i || st ? " " : "", extLink(fitted(a.url, g), a.label, "")])) : "",
       st && st.why && st.kind !== "ok" ? el("p", { class: "muted small price-why" }, "Why: " + st.why) : "",
       google && handNote(fitted(google.url, g), g) ? el("p", { class: "muted small hand-note" }, handNote(fitted(google.url, g), g)) : ""];
   }
@@ -1692,7 +1721,7 @@
     partChosen = new Map([...latest].map(([k, g]) => [k, String(g.title)]));
     pickStays = (pick && Array.isArray(pick.legs) ? pick.legs : []).filter((b) => b.by === "stay").slice().sort((a, b) => (a.day || 0) - (b.day || 0));
     foldParts();
-    const base = (pick && Array.isArray(pick.legs) ? pick.legs : []).map((b) => { const h = latest.get(String(b.title).toLowerCase()); return h ? { ...b, hotel: String(h.title).replace(/, [^,]+$/, ""), book: h.book || b.book, alts: h.alts || null, price: h.price || "", status: h.status || null, rooms: h.rooms || null, hotelIds: partIds.get(String(b.title).toLowerCase()) || [] } : b; });
+    const base = (pick && Array.isArray(pick.legs) ? pick.legs : []).map((b) => { const h = latest.get(String(b.title).toLowerCase()); return h ? { ...b, hotel: String(h.title).replace(/, [^,]+$/, ""), hotelTitle: String(h.title), book: h.book || b.book, alts: h.alts || null, price: h.price || "", status: h.status || null, rooms: h.rooms || null, hotelIds: partIds.get(String(b.title).toLowerCase()) || [] } : b; });
     const extra = (items || []).filter((g) => !(g.part && base.some((b) => String(b.title).toLowerCase() === String(g.part).toLowerCase())) && !base.some((b) => String(b.title).toLowerCase() === String(g.title).toLowerCase()))
       .filter((g, i, all) => !g.part || latest.get(String(g.part).toLowerCase()) === g)
       // The hotel already on a stay, added again from a card with no stay (his test 12 Dec 00:47: Villa Copenhagen twice).
@@ -1727,7 +1756,7 @@
   }
   // Click-through (his ask 16 Nov 22:21 ET): tapping a Book link records "Booking started" on that part, once, as a trip
   // note; the itinerary shows it and Arlo asks whether the booking went through. Nothing about the purchase is recorded.
-  let startedLegs = new Set();
+  let startedLegs = new Set(), watches = new Map();
   document.addEventListener("click", async (e) => {
     const a = e.target && e.target.closest ? e.target.closest("a.book, a.book-link") : null; if (!a || !current || !tripCanWrite) return;
     const host = a.closest("[data-leg-title]"), leg = String(a.dataset.leg || (host && host.dataset.legTitle) || "").trim().slice(0, 120);
@@ -1752,6 +1781,7 @@
     const pf = $("#plan-fold"), hasPick = notes.some((i) => i.kind === "decision" && i.payload && i.payload.type === "pick");
     if (pf) { pf.hidden = !currentPlan; if (pf.dataset.picked !== String(hasPick)) { pf.dataset.picked = String(hasPick); pf.open = !!currentPlan && !hasPick; } }
     const pickRow = notes.filter((i) => i.kind === "decision" && i.payload && i.payload.type === "pick").pop();
+    watches = new Map(notes.filter((i) => i.kind === "note" && i.payload && i.payload.type === "watch").map((i) => [String(i.payload.part || i.payload.leg || "").toLowerCase(), { id: i.id, p: i.payload }]));
     startedLegs = new Set(notes.filter((i) => i.kind === "note" && i.payload && i.payload.type === "started").flatMap((i) => String(i.payload.leg || "").split(" + ").map((t) => t.trim().toLowerCase())));
     const itemRows = notes.filter((i) => i.kind === "decision" && i.payload && i.payload.type === "item" && i.payload.leg);
     paintItinerary(pickRow ? pickRow.payload : null, itemRows.map((i) => ({ ...i.payload.leg, _id: i.id })));
@@ -1760,7 +1790,7 @@
     // With a plan on the trip, the brief folds under its heading; without one, it stays open.
     $("#brief-wrap").open = !planItem;
     for (const i of notes) {
-      if (i.kind === "note" && i.payload && i.payload.type === "started") continue;   // shown on the itinerary, not as a note
+      if (i.kind === "note" && i.payload && (i.payload.type === "started" || i.payload.type === "watch")) continue;   // shown on the itinerary, not as a note
       if (i.kind === "decision" && i.payload && i.payload.topic && lastDec.get(i.payload.topic) !== i.id) continue;
       const tmd = i.kind === "decision" && window.TravelTeam && window.TravelTeam.TEAM.find((x) => x.key === i.payload.by);
       const chk = i.kind === "note" && i.payload && i.payload.type === "check";
