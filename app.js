@@ -1576,11 +1576,45 @@
   const monthYear = (iso) => { const t = new Date(String(iso) + "T12:00:00Z"); return isNaN(t) ? "" : t.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }); };
   // The status line: a coloured badge, the estimate when there is one, the reminder, then the other links and, for a Google
   // compare link, the steps to set the dates and guests there (his ask 12 Dec 13:31: "Still no instructions on Google compare").
+  // What the watch learned since the card (his ask 13 Dec 21:06): trivago lists it with no rates, an estimate, sold out.
+  function watchedState(st, g) {
+    const w = g && watches.get(String(g.title || "").toLowerCase());
+    if (!st || st.kind === "ok" || !w || !g.hotel || String(w.p.hotel || "").toLowerCase() !== String(g.hotel).toLowerCase() || !w.p.last_check) return st;
+    const on = /^\d{4}-\d{2}-\d{2}$/.test(w.p.on || "") ? w.p.on : st.on || "";
+    if (w.p.sale === "sold_out") return { kind: "out", text: "Likely sold out", why: "trivago lists it and sellers have rates around your nights, but none for them (checked " + fmtDate(w.p.last_check) + ")." };
+    if (w.p.listed === true) return { kind: "wait", text: "Not on sale yet", on, why: "trivago lists it, but no seller has rates for your nights yet (checked " + fmtDate(w.p.last_check) + ")" + (w.p.furthest ? "; sellers have rates for stays up to " + fmtDate(w.p.furthest) + ", so your nights likely open around " + monthYear(on) : "") + "." };
+    return st;
+  }
+  // The hotel's own website, looked up when the card had none (his ask 13 Dec 21:06): saved on the hotel's item.
+  function findSiteButton(g) {
+    const b = el("button", { type: "button", class: "link find-site" }, "Find its website");
+    b.addEventListener("click", async () => {
+      b.disabled = true; b.textContent = "Looking for its website…";
+      const hotel = String(g.hotel || g.title || "").replace(/, [^,]+$/, ""), city = String(g.hotelTitle || g.title || "").includes(", ") ? String(g.hotelTitle || g.title).replace(/^.*, /, "") : "";
+      const { data, error } = await sb.functions.invoke("steward-chat", { body: { trip_id: current.id, find_site: { hotel, city } } });
+      const site = !error && data && safeLink(data.site);
+      if (!site) { b.textContent = "No website found"; return; }
+      const id = (g.hotelIds && g.hotelIds.length ? g.hotelIds[g.hotelIds.length - 1] : g._id);
+      if (id && tripCanWrite) {
+        const { data: row } = await sb.from("trip_items").select("payload").eq("id", id).maybeSingle();
+        if (row && row.payload && row.payload.leg) {
+          const leg = row.payload.leg, alts = (Array.isArray(leg.alts) ? leg.alts : []).filter((a) => !/^Find its website$/i.test(a.label || ""));
+          // An item saved with its links keeps them, the website added; an older one keeps only the site, and the plan reads
+          // the rest from its card.
+          await sb.from("trip_items").update({ payload: { ...row.payload, leg: { ...leg, site, ...(Array.isArray(leg.alts) && leg.alts.length ? { alts: [...alts, { url: site, label: "Hotel's website" }].slice(0, 3) } : {}) } } }).eq("id", id);
+          loadItems(); return;
+        }
+      }
+      b.replaceWith(extLink(site, "Hotel's website", ""));
+    });
+    return b;
+  }
   function statusLine(st, g, alts, what, link) {
+    st = watchedState(st, g);
     const google = (alts || []).find((a) => /^https:\/\/www\.google\.com\/travel\/(search|hotels)/.test(fitted(a.url, g)));
     return [st || (alts && alts.length) ? el("div", { class: "small leg-more price-status" + (st ? " s-" + st.kind : "") },
         st ? el("span", { class: "status-badge" }, st.text) : "", st && st.on ? el("span", { class: "est" }, "Est. on sale: " + monthYear(st.on)) : "",
-        st ? watchControl(st, g) : "", st ? remindButton(st, what, link, !!(g && g.hotel && g.by === "stay")) : "", ...(alts || []).flatMap((a, i) => [i || st ? " " : "", extLink(fitted(a.url, g), a.label, "")])) : "",
+        st ? watchControl(st, g) : "", st ? remindButton(st, what, link, !!(g && g.hotel && g.by === "stay")) : "", ...(alts || []).flatMap((a, i) => [i || st ? " " : "", /^Find its website$/i.test(a.label || "") && current ? findSiteButton(g) : extLink(fitted(a.url, g), a.label, "")])) : "",
       st && st.why && st.kind !== "ok" ? el("p", { class: "muted small price-why" }, "Why: " + st.why) : "",
       google && handNote(fitted(google.url, g), g) ? el("p", { class: "muted small hand-note" }, handNote(fitted(google.url, g), g)) : ""];
   }
@@ -1615,7 +1649,7 @@
       // A hotel added before the itinerary carried prices (his test 12 Dec 13:14: "Didn't update on the plan"): its price and
       // other links come from its card in the chat.
       if (mine && !li.querySelector(".leg-more")) {
-        const p = mine.payload, more = withSite([p.alt, p.alt2].filter((a) => a && safeLink(a.url)).map((a) => ({ url: safeLink(a.url), label: String(a.label || "Compare").slice(0, 80) })), p);
+        const p = { ...mine.payload, site: mine.payload.site || (li._leg && li._leg.site) || "" }, more = withSite([p.alt, p.alt2].filter((a) => a && safeLink(a.url)).map((a) => ({ url: safeLink(a.url), label: String(a.label || "Compare").slice(0, 80) })), p);
         const g = li._leg || { title: li.dataset.legTitle };
         for (const x of statusLine(priceState(p, mine.body), g, more, String(p.leg).replace(/, [^,]+$/, "") + " (" + li.dataset.legTitle + ")", safeLink(p.url) || "")) if (x) { x.classList.add("leg-alts"); li.querySelector(".leg-body").append(x); }
       }
@@ -1721,7 +1755,7 @@
     partChosen = new Map([...latest].map(([k, g]) => [k, String(g.title)]));
     pickStays = (pick && Array.isArray(pick.legs) ? pick.legs : []).filter((b) => b.by === "stay").slice().sort((a, b) => (a.day || 0) - (b.day || 0));
     foldParts();
-    const base = (pick && Array.isArray(pick.legs) ? pick.legs : []).map((b) => { const h = latest.get(String(b.title).toLowerCase()); return h ? { ...b, hotel: String(h.title).replace(/, [^,]+$/, ""), hotelTitle: String(h.title), book: h.book || b.book, alts: h.alts || null, price: h.price || "", status: h.status || null, rooms: h.rooms || null, hotelIds: partIds.get(String(b.title).toLowerCase()) || [] } : b; });
+    const base = (pick && Array.isArray(pick.legs) ? pick.legs : []).map((b) => { const h = latest.get(String(b.title).toLowerCase()); return h ? { ...b, hotel: String(h.title).replace(/, [^,]+$/, ""), hotelTitle: String(h.title), book: h.book || b.book, alts: h.alts || null, price: h.price || "", status: h.status || null, site: h.site || "", rooms: h.rooms || null, hotelIds: partIds.get(String(b.title).toLowerCase()) || [] } : b; });
     const extra = (items || []).filter((g) => !(g.part && base.some((b) => String(b.title).toLowerCase() === String(g.part).toLowerCase())) && !base.some((b) => String(b.title).toLowerCase() === String(g.title).toLowerCase()))
       .filter((g, i, all) => !g.part || latest.get(String(g.part).toLowerCase()) === g)
       // The hotel already on a stay, added again from a card with no stay (his test 12 Dec 00:47: Villa Copenhagen twice).
