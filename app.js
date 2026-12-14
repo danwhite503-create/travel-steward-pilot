@@ -1676,14 +1676,19 @@
       }
       if (!alts.length) continue;
       alts.reverse();   // in the order the team gave them
-      const ul = el("div", { class: "leg-alts small" });
+      // A row of cards to swipe through (stage 2 of his redesign, 14 Dec 00:56): name, price status, the hotel's site, Swap in.
+      const ul = el("div", { class: "leg-alts alt-row", role: "list", "aria-label": "Other picks for " + li.dataset.legTitle });
       for (const m of alts.slice(0, 5)) {
-        const p = m.payload, name = String(p.leg).replace(/, [^,]+$/, "");
-        const swap = tripCanWrite ? el("button", { type: "button", class: "link" }, chosen ? "Swap in" : "Choose") : "";
+        const p = m.payload, name = String(p.leg).replace(/, [^,]+$/, ""), st = priceState(p, m.body), site = safeLink(p.site);
+        const swap = tripCanWrite ? el("button", { type: "button", class: "alt-swap" }, chosen ? "Swap in" : "Choose") : "";
         if (swap) swap.addEventListener("click", async () => { swap.disabled = true; const r = await addItem(bookLeg(p, m.body)); if (r.error) { swap.disabled = false; return; } await loadThread(); });
-        ul.append(el("p", { class: "leg-alt" }, el("span", {}, name + " · " + pickPrice(m)), " ", swap));
+        ul.append(el("div", { class: "leg-alt alt-card", role: "listitem" },
+          el("span", { class: "alt-name" }, name),
+          el("span", { class: "fold-pill p-" + (st.kind === "ok" ? "ok" : st.kind) }, st.kind === "ok" ? st.text : pickPrice(m).replace(/^./, (c) => c.toUpperCase())),
+          site ? extLink(site, "Hotel's website", "alt-site small") : "",
+          swap));
       }
-      li.querySelector(".leg-body").append(el("p", { class: "muted small leg-alts leg-alts-h" }, "Other picks for this stay:"), ul);
+      li.querySelector(".leg-body").append(el("div", { class: "leg-alts leg-alts-h" }, el("span", {}, "Other picks for this stay:"), alts.length > 1 ? el("span", { class: "muted small", "aria-hidden": "true" }, "Swipe \u2192") : ""), ul);
     }
     paintFolds();
   }
