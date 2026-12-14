@@ -812,4 +812,9 @@ body.sheet-lock{overflow:hidden}
 }
 
 /* One state per part (14 Dec): once a booking has started or matched, the price status, why and watch step aside */
-.leg-body.is-started .price-status,.leg-body.is-started .price-why,.leg-body.is-booked .price-status,.leg-body.is-booked .price-why{display:none}
+.leg-body.is-booked .price-status,.leg-body.is-booked .price-why{display:none}
+/* Booking started: the not-on-sale label steps aside, but the watch stays in sight (his ask 14 Dec 20:30) */
+.leg-body.is-started .price-status .status-badge,.leg-body.is-started .price-status .est{display:none}
+.fold-pill.p-watch{background:#e3ecfb;color:#1b45a0;border-color:#e3ecfb;margin-left:6px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .fold-pill.p-watch{background:#1b2e57;color:#c9d8f7;border-color:#1b2e57}}
+:root[data-theme="dark"] .fold-pill.p-watch{background:#1b2e57;color:#c9d8f7;border-color:#1b2e57}

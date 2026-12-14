@@ -1589,7 +1589,7 @@
     if (mine && mine.p.state === "watching") {
       const stop = tripCanWrite ? el("button", { type: "button", class: "link" }, "Stop watching") : "";
       if (stop) stop.addEventListener("click", async () => { stop.disabled = true; const { error } = await sb.from("trip_items").update({ payload: { ...mine.p, state: "stopped" } }).eq("id", mine.id); if (!error) loadItems(); else stop.disabled = false; });
-      return el("p", { class: "small watch-on" }, el("strong", {}, "Amara is watching. "), "She checks trivago " + (soon && soon > new Date().toISOString().slice(0, 10) ? "weekly, then daily from " + fmtDate(soon) : "daily") + (mine.p.last_check ? " (last checked " + fmtDate(mine.p.last_check) + ")" : "") + ", and posts in the chat when it's on sale. ", stop);
+      return el("p", { class: "small watch-on" }, el("strong", {}, "Amara is watching. "), "She checks trivago " + (soon && soon > new Date().toISOString().slice(0, 10) ? "weekly, then daily from " + fmtDate(soon) : "daily") + (mine.p.last_check ? " (last checked " + fmtDate(mine.p.last_check) + ")" : "") + ", and posts in the chat when " + (st.kind === "out" ? "a room opens up" : "it's on sale") + ". ", stop);
     }
     if (mine && mine.p.state === "found") return el("p", { class: "small watch-on" }, el("strong", {}, "On sale: "), "Amara found a price on " + fmtDate(mine.p.found) + "; it's in the chat.");
     if (!tripCanWrite) return "";
@@ -2006,14 +2006,16 @@
       top.querySelectorAll(".fold-pill-row").forEach((x) => x.remove());
       const vis = (sel) => { const x = li.querySelector(sel); return x && !x.hidden; };
       const ps = li.querySelector(".price-status"), badge = ps && ps.querySelector(".status-badge"), est = ps && ps.querySelector(".est");
-      // One state per part (his yes, 14 Dec 17:51): Booked, then Booking started, then the price status. Once a booking has
-      // started or matched, the price status, its why and the watch step aside, so a card never says two things at once.
+      // One state per part (his yes, 14 Dec 17:51): Booked, then Booking started, then the price status. Once booked, the price
+      // status, its why and the watch step aside; once started, only the not-on-sale label does, and the watch stays (14 Dec 20:30).
       const body = li.querySelector(".leg-body"), moved = sheetOpen && sheetOpen.ghost === body ? sheetOpen.body : null;
       const gone = vis(".booked-mark") ? "booked" : vis(".started-mark") ? "started" : "";
       for (const b of [body, moved]) if (b) { b.classList.toggle("is-booked", gone === "booked"); b.classList.toggle("is-started", gone === "started"); }
       const kind = vis(".booked-mark") ? "ok" : vis(".started-mark") ? "started" : badge ? ((ps.className.match(/\bs-(ok|wait|out|none)\b/) || [])[1] || "none") : "tent";
       const text = kind === "ok" && vis(".booked-mark") ? "Booked" : kind === "started" ? "Booking started" : badge ? badge.textContent + (est ? " · " + est.textContent.replace(/^Est\. on sale: /, "est. ") : "") : "Tentative";
-      btn.before(el("div", { class: "fold-pill-row" }, el("span", { class: "fold-pill p-" + kind }, text)));
+      // A watch shows on the card too, so he can see Amara is checking for him (his ask 14 Dec 20:30).
+      const watching = kind !== "ok" && [...li.querySelectorAll(".watch-on strong")].some((x) => /^Amara is watching/.test(x.textContent));
+      btn.before(el("div", { class: "fold-pill-row" }, el("span", { class: "fold-pill p-" + kind }, text), watching ? el("span", { class: "fold-pill p-watch" }, "Amara is watching") : ""));
     }
     applyFilter();
   }
