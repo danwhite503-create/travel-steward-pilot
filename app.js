@@ -1960,7 +1960,7 @@
     const sum = document.querySelector("#itinerary .trip-sum");
     if (sum) {
       const open = lis.filter((li) => !booked(li));
-      const wait = open.filter((li) => li.querySelector(".price-status.s-wait")).length;
+      const wait = open.filter((li) => li.querySelector(".price-status.s-wait") && !li.querySelector(".leg-body.is-started")).length;
       const watch = open.filter((li) => [...li.querySelectorAll(".watch-on strong")].some((x) => /^Amara is watching/.test(x.textContent))).length;
       sum.replaceChildren(el("span", { class: "ts-n" }, n.done + "/" + n.all), el("span", {}, [n.all === 1 ? "part booked" : "booked", wait ? wait + " not on sale yet" : "", watch ? "Amara is watching " + (watch === 1 ? "1 of them" : watch + " of them") : ""].filter(Boolean).join(" · ")));
     }
@@ -2006,6 +2006,11 @@
       top.querySelectorAll(".fold-pill-row").forEach((x) => x.remove());
       const vis = (sel) => { const x = li.querySelector(sel); return x && !x.hidden; };
       const ps = li.querySelector(".price-status"), badge = ps && ps.querySelector(".status-badge"), est = ps && ps.querySelector(".est");
+      // One state per part (his yes, 14 Dec 17:51): Booked, then Booking started, then the price status. Once a booking has
+      // started or matched, the price status, its why and the watch step aside, so a card never says two things at once.
+      const body = li.querySelector(".leg-body"), moved = sheetOpen && sheetOpen.ghost === body ? sheetOpen.body : null;
+      const gone = vis(".booked-mark") ? "booked" : vis(".started-mark") ? "started" : "";
+      for (const b of [body, moved]) if (b) { b.classList.toggle("is-booked", gone === "booked"); b.classList.toggle("is-started", gone === "started"); }
       const kind = vis(".booked-mark") ? "ok" : vis(".started-mark") ? "started" : badge ? ((ps.className.match(/\bs-(ok|wait|out|none)\b/) || [])[1] || "none") : "tent";
       const text = kind === "ok" && vis(".booked-mark") ? "Booked" : kind === "started" ? "Booking started" : badge ? badge.textContent + (est ? " · " + est.textContent.replace(/^Est\. on sale: /, "est. ") : "") : "Tentative";
       btn.before(el("div", { class: "fold-pill-row" }, el("span", { class: "fold-pill p-" + kind }, text)));
@@ -2021,7 +2026,7 @@
     if (!leg || startedLegs.has(leg.toLowerCase())) return;
     startedLegs.add(leg.toLowerCase());
     const { error } = await sb.from("trip_items").insert({ trip_id: current.id, kind: "note", payload: { v: 1, type: "started", leg, at: new Date().toISOString() } });
-    if (error) startedLegs.delete(leg.toLowerCase()); else paintBookings();
+    if (error) startedLegs.delete(leg.toLowerCase()); else { markBookedLegs(bookedTitles); paintBookings(); }   // shown at once, even before the bookings load
   });
   async function loadItems() {
     const { data, error } = await sb.from("trip_items").select("id, kind, payload, created_by, created_at, updated_at").eq("trip_id", current.id).order("created_at");
