@@ -875,3 +875,14 @@ a.photo-credit{color:#fff;text-decoration:underline}
 #thread li.proposal.folded>.leg-photo{display:none}
 .msg-body.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .more-btn{margin-top:4px;min-height:32px}
+
+/* Chat stage 2 (14 Dec): quick replies just above the message box; on a phone both stay at the foot of the screen */
+.talk-dock{display:flex;flex-direction:column;gap:8px}
+.quick-bar{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+.quick-bar::-webkit-scrollbar{display:none}
+.quick-bar[hidden]{display:none}
+.quick-bar .chip{flex:none;white-space:nowrap;min-height:40px}
+@media (max-width:720px){
+  .talk-dock{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));z-index:6;background:var(--surface);margin:0 -16px;padding:8px 16px;border-top:1px solid var(--rule)}
+  .quick-bar{margin:0 -16px;padding:2px 16px}
+}

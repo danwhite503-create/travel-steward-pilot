@@ -980,6 +980,7 @@
     const talkBox = $("#talk"); if (talkBox) talkBox.classList.toggle("has-msgs", rows.length > 0);
     const T = window.TravelTeam;
     const wasOpen = new Set(openCards); openCards.clear();
+    let quick = [];
     rows.forEach((m, i) => {
       const mine = m.kind === "user";
       if (m.kind === "handoff") { ol.append(el("li", { class: "handoff small" }, m.body)); return; }
@@ -991,12 +992,12 @@
       if (tabsOn && tm && !mine) { const f = el("span", { class: "msg-face", "aria-hidden": "true" }); f.innerHTML = T.svg(m.agent); li.prepend(f); }
       if (m.kind === "suggestion") li.querySelector(".msg-who").append(" ", el("span", { class: "badge-sugg" }, "suggestion"));
       // Arlo's choices stay tappable when only a proposal card follows them (D-558).
+      // They sit just above the message box now (Chat stage 2, 14 Dec 18:31), where his thumb is.
       const last = rows.slice(i + 1).every((r) => r.kind === "proposal");
-      if (!mine && last && Array.isArray(m.chips) && m.chips.length && !$("#talk-text").disabled)
-        li.append(el("div", { class: "chips" }, ...m.chips.map((c) => el("button", { type: "button", class: "chip", onclick: () => sendTalk(c) }, c))));
+      if (!mine && last && Array.isArray(m.chips) && m.chips.length && !$("#talk-text").disabled) quick = m.chips;
       ol.append(li);
     });
-    foldParts(); groupPicks(ol); foldLong(ol);
+    foldParts(); groupPicks(ol); foldLong(ol); paintQuick(quick);
     // Questions with the planning team show at the foot of the chat until answered (his test 15 Nov 13:36 ET: an answer that
     // isn't there yet looked like nothing happened).
     const ck = await sb.from("trip_items").select("kind, payload, created_at").eq("trip_id", current.id).in("kind", ["note", "decision"]).order("created_at");
@@ -1802,9 +1803,24 @@
   }
   function addPickPhoto(li) {
     const p = (li._msg && li._msg.payload) || {};
-    if (p.type !== "book" || p.by !== "stay" || li.querySelector(".leg-photo") || !String(p.leg || "").includes(", ")) return;
+    if (p.type !== "book" || li.querySelector(".leg-photo")) return;
+    // A train option shows its operator's typical train (Chat stage 2), as on the Trip tab.
+    if ((p.by === "rail" || p.by === "train") && safeLink(p.url)) { li.prepend(photoSlot({ train: safeLink(p.url) })); return; }
+    if (p.by !== "stay" || !String(p.leg || "").includes(", ")) return;
     const hotel = String(p.leg).replace(/, [^,]+$/, ""), city = String(p.leg).replace(/^.*, /, "");
     li.prepend(photoSlot({ hotel, city }));
+  }
+  // Chat stage 2 (his go-ahead 14 Dec 18:31): quick replies and the message box sit together at the foot of the screen on a
+  // phone, above the bar, so the next answer is always a thumb away.
+  function talkDock() {
+    let dock = $("#talk-dock"); const form = $("#talk-form");
+    if (!dock && form) { dock = el("div", { id: "talk-dock", class: "talk-dock" }, el("div", { class: "quick-bar", role: "group", "aria-label": "Quick replies" })); form.before(dock); dock.append(form); }
+    return dock;
+  }
+  function paintQuick(chips) {
+    const dock = talkDock(), bar = dock && dock.querySelector(".quick-bar"); if (!bar) return;
+    bar.replaceChildren(...(chips || []).slice(0, 8).map((c) => el("button", { type: "button", class: "chip", onclick: () => sendTalk(c) }, String(c).slice(0, 60))));
+    bar.hidden = !bar.children.length;
   }
   // Amara's long replies fold to their first lines, with More / Less; the newest stays open, as he's reading it.
   function foldLong(ol) {
