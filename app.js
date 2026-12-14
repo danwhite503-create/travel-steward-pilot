@@ -1888,7 +1888,7 @@
   function closeSheet() {
     if (!sheetOpen) return;
     const { back, sheet, body, ghost, from } = sheetOpen; sheetOpen = null;
-    body.classList.remove("in-sheet"); if (ghost.parentNode) ghost.replaceWith(body);
+    body.classList.remove("in-sheet"); unsectionBody(body); if (ghost.parentNode) ghost.replaceWith(body);
     sheet.classList.remove("up"); back.classList.remove("up");
     setTimeout(() => { back.remove(); sheet.remove(); }, 220);
     document.body.classList.remove("sheet-lock");
@@ -1904,7 +1904,7 @@
       el("div", { class: "sheet-grab", "aria-hidden": "true" }), el("div", { class: "sheet-head" }, close), el("div", { class: "sheet-body" }));
     const back = el("div", { class: "sheet-back" });
     body.replaceWith(ghost); body.classList.add("in-sheet"); sheet.querySelector(".sheet-body").append(body);
-    document.body.append(back, sheet); document.body.classList.add("sheet-lock");
+    document.body.append(back, sheet); document.body.classList.add("sheet-lock"); sectionBody(body);   // after it is on the page, so hidden parts are seen as hidden
     sheetOpen = { back, sheet, body, ghost, from };
     requestAnimationFrame(() => { sheet.classList.add("up"); back.classList.add("up"); });
     close.addEventListener("click", closeSheet); back.addEventListener("click", closeSheet);
@@ -1914,6 +1914,18 @@
     close.focus();
   }
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && sheetOpen) closeSheet(); });
+  // The panel in three short sections (redesign step 1, 14 Dec 20:50): Book (the state, Book, the hotel's site, I've booked
+  // this), Availability (status, Amara's watch, the reminder, why), Compare prices (Google steps and other links), then the
+  // other picks; Remove goes last. Headings are added and the parts ordered by style only, so nothing moves for good.
+  function sectionBody(body) {
+    const has = (sel) => [...body.querySelectorAll(sel)].some((x) => getComputedStyle(x).display !== "none" && !x.hidden);
+    const head = (text, order) => el("h4", { class: "sec-h sec-" + order }, text);   // order by class: the page's policy blocks inline styles
+    const parts = [head("Book", 1)];
+    if (has(".price-status, .price-why")) parts.push(head("Availability", 3));
+    if (has(".leg-link, .hand-note")) parts.push(head("Compare prices", 5));
+    body.append(...parts); body.classList.add("sectioned");
+  }
+  function unsectionBody(body) { body.querySelectorAll(":scope > .sec-h").forEach((h) => h.remove()); body.classList.remove("sectioned"); }
   // The dots under the cards: which part is showing, out of the ones the filter shows; arrows for a mouse.
   function paintPager() {
     const ul = document.querySelector("#itinerary .itin"), pager = document.querySelector("#itinerary .pager"); if (!ul || !pager) return;

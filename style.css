@@ -818,3 +818,22 @@ body.sheet-lock{overflow:hidden}
 .fold-pill.p-watch{background:#e3ecfb;color:#1b45a0;border-color:#e3ecfb;margin-left:6px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .fold-pill.p-watch{background:#1b2e57;color:#c9d8f7;border-color:#1b2e57}}
 :root[data-theme="dark"] .fold-pill.p-watch{background:#1b2e57;color:#c9d8f7;border-color:#1b2e57}
+
+/* The panel in short sections (redesign step 1, 14 Dec) */
+.leg-body.sectioned{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:8px}
+.leg-body.sectioned>*{flex:1 1 100%;order:8;margin:0}
+.leg-body.sectioned>.leg-top{order:0}
+.leg-body.sectioned>.leg-foot{display:contents}
+.leg-body.sectioned>.leg-foot>*{order:2;flex:0 0 auto}
+.leg-body.sectioned>.leg-foot>.planned-mark,.leg-body.sectioned>.leg-foot>.started-mark,.leg-body.sectioned>.leg-foot>.booked-mark{flex-basis:100%}
+.leg-body.sectioned>.leg-foot>.remove-btn{order:9;flex-basis:100%;margin-top:14px;text-align:left;color:var(--danger)}
+.leg-body.sectioned>.price-status,.leg-body.sectioned>.price-why{order:4}
+.leg-body.sectioned>.leg-link,.leg-body.sectioned>.hand-note{order:6}
+.leg-body.sectioned>.leg-alts-h,.leg-body.sectioned>.alt-row{order:7}
+.leg-body.sectioned>.alt-row{flex-basis:auto;width:calc(100% + 36px);margin:0 -18px;padding:0 18px 6px}
+.sec-h{font:700 .95rem/1.2 var(--board);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 0 !important;padding-top:12px;border-top:1px solid var(--rule)}
+.leg-body.sectioned>.sec-1{order:1;border-top:0;padding-top:0}
+.leg-body.sectioned>.sec-3{order:3}
+.leg-body.sectioned>.sec-5{order:5}
+.leg-body.sectioned>.leg-link:has(.find-site){order:2}
+.leg-body.sectioned>.leg-alts-h{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule);font:700 .95rem/1.2 var(--board);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
