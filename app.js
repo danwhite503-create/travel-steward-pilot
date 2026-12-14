@@ -1634,26 +1634,41 @@
     s.forEach((x, i) => { if (i) span.append(" · "); span.append(extLink(x.url, x.net, "")); });
     return span;
   }
-  // Hotel photos (his choice 14 Dec, "LiteAPI images"): looked up when a picture slot comes into view, once per hotel this
-  // visit, through the steward function, which matches the hotel by name and keeps nothing. Display only, credited.
+  // Photos (his choices 14 Dec): hotels from LiteAPI, display only; trains, and hotels LiteAPI lacks, from Wikimedia Commons,
+  // openly licensed, each with its author and licence. Looked up when a picture slot comes into view, once per subject this
+  // visit, through the steward function, which keeps nothing. Only images from those two hosts are shown.
+  const PHOTO_HOST = /^https:\/\/(static\.cupid\.travel|upload\.wikimedia\.org|api\.openverse\.org)\/[\w./%()~,'-]+$/;
   const photoAsk = new Map();
-  function photosFor(hotel, city) {
-    const k = (hotel + "|" + city).toLowerCase();
-    if (!photoAsk.has(k)) photoAsk.set(k, current ? sb.functions.invoke("steward-chat", { body: { trip_id: current.id, photos: { hotel, city } } })
-      .then(({ data, error }) => (!error && data && Array.isArray(data.photos) ? data.photos.filter((x) => x && /^https:\/\/static\.cupid\.travel\/[\w./%-]+$/.test(x.url)).slice(0, 8) : []))
-      .catch(() => []) : Promise.resolve([]));
+  function photosFor(q) {
+    const k = JSON.stringify(q).toLowerCase();
+    if (!photoAsk.has(k)) photoAsk.set(k, current ? sb.functions.invoke("steward-chat", { body: { trip_id: current.id, photos: q } })
+      .then(({ data, error }) => (!error && data && Array.isArray(data.photos) ? { source: String(data.source || ""), name: String(data.name || ""), photos: data.photos.filter((x) => x && PHOTO_HOST.test(x.url)).slice(0, 8) } : { photos: [] }))
+      .catch(() => ({ photos: [] })) : Promise.resolve({ photos: [] }));
     return photoAsk.get(k);
   }
   const hotelCity = (g) => ({ hotel: String(g.hotel || "").replace(/, [^,]+$/, ""), city: String(g.hotelTitle || g.title || "").includes(", ") ? String(g.hotelTitle || g.title).replace(/^.*, /, "").replace(/ \d+ nights?$/, "") : "" });
+  // What a part's picture is of: its hotel, or for a train the operator its booking link goes to.
+  function photoQuery(g) {
+    if (g.hotel && g.by === "stay") { const hc = hotelCity(g); return hc.hotel && hc.city ? hc : null; }
+    if ((g.by === "rail" || g.by === "train") && g.book && safeLink(g.book.url)) return { train: safeLink(g.book.url) };
+    return null;
+  }
   const photoSeen = "IntersectionObserver" in window ? new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { photoSeen.unobserve(e.target); e.target._fill(); } }, { rootMargin: "200px" }) : null;
-  // A slot that fills with the hotel's first photo, or with a strip of them; it stays out of the way when there are none.
-  function photoSlot(hotel, city, strip) {
+  // The credit a photo needs: LiteAPI's name, or the Commons author and licence linked to the file's page.
+  function photoCredit(x, source) {
+    const c = x && x.credit;
+    if (c && safeLink(c.page)) return extLink(c.page, "Photo: " + String(c.author).slice(0, 40) + " · " + String(c.licence).slice(0, 20), "photo-credit");   // Commons or the photo's own page (Openverse)
+    return el("span", { class: "photo-credit" }, "Photos: " + (source || "LiteAPI"));
+  }
+  // A slot that fills with the first photo, or with a strip of them; it stays out of the way when there are none.
+  function photoSlot(q, strip) {
     const slot = el("div", { class: (strip ? "photo-strip" : "leg-photo") + " ph-empty", "aria-hidden": "true" });   // in the layout but empty, so it can be seen coming into view
-    if (!hotel || !city) return slot;
+    if (!q) return slot;
     slot._fill = async () => {
-      const ph = await photosFor(hotel, city); if (!ph.length) return;
-      const imgs = (strip ? ph : ph.slice(0, 1)).map((x, i) => el("img", { src: x.url, alt: (x.caption ? x.caption + ", " : "") + hotel + (strip ? " (photo " + (i + 1) + ")" : ""), loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" }));
-      slot.replaceChildren(...imgs, el("span", { class: "photo-credit" }, "Photos: LiteAPI"));
+      const r = await photosFor(q), ph = r.photos; if (!ph.length) return;
+      const what = q.train ? "A typical " + (r.name || "operator") + " train (yours may differ)" : q.hotel;
+      const fig = (x, i) => el("figure", { class: "ph" }, el("img", { src: x.url, alt: what + (strip ? " (photo " + (i + 1) + ")" : ""), loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" }), x.credit || !i ? photoCredit(x, r.source) : "");
+      slot.replaceChildren(...(strip ? ph : ph.slice(0, 1)).map(fig), ...(q.train ? [el("span", { class: "photo-note" }, "Typical " + (r.name || "") + " train")] : []));
       slot.classList.remove("ph-empty"); slot.removeAttribute("aria-hidden");
     };
     if (photoSeen) photoSeen.observe(slot); else slot._fill();
@@ -1754,7 +1769,7 @@
         if (swap) swap.addEventListener("click", async () => { swap.disabled = true; const r = await addItem(bookLeg(p, m.body)); if (r.error) { swap.disabled = false; return; } await loadThread(); });
         const altCity = String(p.leg).includes(", ") ? String(p.leg).replace(/^.*, /, "") : "";
         ul.append(el("div", { class: "leg-alt alt-card", role: "listitem" },
-          photoSlot(name, altCity),
+          photoSlot(name && altCity ? { hotel: name, city: altCity } : null),
           el("span", { class: "alt-name" }, name),
           el("span", { class: "fold-pill p-" + (st.kind === "ok" ? "ok" : st.kind) }, st.kind === "ok" ? st.text : pickPrice(m).replace(/^./, (c) => c.toUpperCase())),
           site ? extLink(site, "Hotel's website", "alt-site small") : "",
@@ -1879,7 +1894,7 @@
     for (const g of legs) {
       const d = legDate(g);
       ul.append(Object.assign(el("li", { "data-leg-title": g.title, class: "card" }, face(SPECIALIST[g.by] || "steward", "leg-face"), el("div", { class: "leg-body" },   // the plan's grid: face, then the part (phone check 16 Nov)
-        g.hotel && g.by === "stay" ? photoSlot(hotelCity(g).hotel, hotelCity(g).city) : "",
+        photoSlot(photoQuery(g)),
         el("div", { class: "leg-top" }, el("span", { class: "tag" }, LEG_TAG[g.by] || "Other"), g.day ? el("span", { class: "day" }, "Day " + g.day + (d ? " · " + fmtDate(d) : "")) : "", el("span", { class: "leg-title" }, g.title), g.hotel ? el("span", { class: "leg-hotel" }, g.hotel) : "", g.unchecked ? el("span", { class: "muted small" }, " · not yet checked") : ""),
         el("div", { class: "leg-foot" }, el("span", { class: "planned-mark" }, "Tentative"), el("span", { class: "started-mark", hidden: "" }, "Booking started"), el("span", { class: "booked-mark", hidden: "" }, "Booked"),
           g.book && g.book.url ? extLink(fitted(g.book.url, g), g.book.label || "Book on the seller's site", "book") : "",
@@ -1944,8 +1959,8 @@
       el("div", { class: "sheet-grab", "aria-hidden": "true" }), el("div", { class: "sheet-head" }, close), el("div", { class: "sheet-body" }));
     const back = el("div", { class: "sheet-back" });
     body.replaceWith(ghost); body.classList.add("in-sheet");
-    const hc = g.hotel && g.by === "stay" ? hotelCity(g) : null;
-    sheet.querySelector(".sheet-body").append(...(hc ? [photoSlot(hc.hotel, hc.city, true)] : []), body);
+    const pq = photoQuery(g);
+    sheet.querySelector(".sheet-body").append(...(pq ? [photoSlot(pq, true)] : []), body);
     document.body.append(back, sheet); document.body.classList.add("sheet-lock"); sectionBody(body);   // after it is on the page, so hidden parts are seen as hidden
     sheetOpen = { back, sheet, body, ghost, from };
     requestAnimationFrame(() => { sheet.classList.add("up"); back.classList.add("up"); });
