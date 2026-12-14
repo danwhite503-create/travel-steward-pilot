@@ -1074,7 +1074,8 @@
     const url = safeLink(p.url), part = typeof p.part === "string" && p.part ? p.part.slice(0, 120) : "";
     const alts = withSite([p.alt, p.alt2].filter((a) => a && safeLink(a.url)).map((a) => ({ url: safeLink(a.url), label: String(a.label || "Compare").slice(0, 80) })), p);
     const price = p.from === "team" ? pickPrice({ payload: p, body: body || "" }) : "", status = p.from === "team" ? priceState(p, body || "") : null;
-    return { title: p.leg, by: p.by, day: Number.isInteger(p.day) ? p.day : null, book: url ? { url, label: p.label || "" } : null, ...(part ? { part } : {}), ...(alts.length ? { alts } : {}), ...(price ? { price } : {}), ...(status ? { status } : {}), ...(Number.isInteger(p.rooms) && p.rooms > 1 ? { rooms: p.rooms } : {}) };
+    const social = socialOf(p.social);
+    return { title: p.leg, by: p.by, day: Number.isInteger(p.day) ? p.day : null, book: url ? { url, label: p.label || "" } : null, ...(part ? { part } : {}), ...(social.length ? { social } : {}), ...(alts.length ? { alts } : {}), ...(price ? { price } : {}), ...(status ? { status } : {}), ...(Number.isInteger(p.rooms) && p.rooms > 1 ? { rooms: p.rooms } : {}) };
   }
   async function doCard(p, opt) {
     if (p.type === "traveler") return addTraveler(p);
@@ -1622,6 +1623,42 @@
   // Looked up by itself once per hotel a session (his ask 13 Dec 21:52: "add the website automatically versus providing a
   // button"); the button stays only to try again after a miss.
   const siteTried = new Set();
+  // A hotel's own social pages, as links only (his choice 14 Dec): one per network, opened on the network's site.
+  const NETS = new Set(["Instagram", "Facebook", "X", "TikTok", "YouTube", "LinkedIn"]);
+  function socialOf(list) {
+    return (Array.isArray(list) ? list : []).map((x) => x && NETS.has(x.net) && safeLink(x.url) && /^https:\/\/(instagram|facebook|x|tiktok|youtube|linkedin)\.com\//.test(x.url) ? { net: x.net, url: safeLink(x.url) } : null).filter(Boolean).slice(0, 5);
+  }
+  function socialLinks(list) {
+    const s = socialOf(list); if (!s.length) return "";
+    const span = el("span", { class: "leg-social small" });
+    s.forEach((x, i) => { if (i) span.append(" · "); span.append(extLink(x.url, x.net, "")); });
+    return span;
+  }
+  // Hotel photos (his choice 14 Dec, "LiteAPI images"): looked up when a picture slot comes into view, once per hotel this
+  // visit, through the steward function, which matches the hotel by name and keeps nothing. Display only, credited.
+  const photoAsk = new Map();
+  function photosFor(hotel, city) {
+    const k = (hotel + "|" + city).toLowerCase();
+    if (!photoAsk.has(k)) photoAsk.set(k, current ? sb.functions.invoke("steward-chat", { body: { trip_id: current.id, photos: { hotel, city } } })
+      .then(({ data, error }) => (!error && data && Array.isArray(data.photos) ? data.photos.filter((x) => x && /^https:\/\/static\.cupid\.travel\/[\w./%-]+$/.test(x.url)).slice(0, 8) : []))
+      .catch(() => []) : Promise.resolve([]));
+    return photoAsk.get(k);
+  }
+  const hotelCity = (g) => ({ hotel: String(g.hotel || "").replace(/, [^,]+$/, ""), city: String(g.hotelTitle || g.title || "").includes(", ") ? String(g.hotelTitle || g.title).replace(/^.*, /, "").replace(/ \d+ nights?$/, "") : "" });
+  const photoSeen = "IntersectionObserver" in window ? new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { photoSeen.unobserve(e.target); e.target._fill(); } }, { rootMargin: "200px" }) : null;
+  // A slot that fills with the hotel's first photo, or with a strip of them; it stays out of the way when there are none.
+  function photoSlot(hotel, city, strip) {
+    const slot = el("div", { class: (strip ? "photo-strip" : "leg-photo") + " ph-empty", "aria-hidden": "true" });   // in the layout but empty, so it can be seen coming into view
+    if (!hotel || !city) return slot;
+    slot._fill = async () => {
+      const ph = await photosFor(hotel, city); if (!ph.length) return;
+      const imgs = (strip ? ph : ph.slice(0, 1)).map((x, i) => el("img", { src: x.url, alt: (x.caption ? x.caption + ", " : "") + hotel + (strip ? " (photo " + (i + 1) + ")" : ""), loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" }));
+      slot.replaceChildren(...imgs, el("span", { class: "photo-credit" }, "Photos: LiteAPI"));
+      slot.classList.remove("ph-empty"); slot.removeAttribute("aria-hidden");
+    };
+    if (photoSeen) photoSeen.observe(slot); else slot._fill();
+    return slot;
+  }
   function findSiteButton(g) {
     const b = el("button", { type: "button", class: "link find-site" }, "Find its website");
     const key = String(g.hotel || g.title || "").toLowerCase();
@@ -1630,7 +1667,7 @@
       b.disabled = true; b.textContent = "Looking for its website…";
       const hotel = String(g.hotel || g.title || "").replace(/, [^,]+$/, ""), city = String(g.hotelTitle || g.title || "").includes(", ") ? String(g.hotelTitle || g.title).replace(/^.*, /, "") : "";
       const { data, error } = await sb.functions.invoke("steward-chat", { body: { trip_id: current.id, find_site: { hotel, city } } });
-      const site = !error && data && safeLink(data.site);
+      const site = !error && data && safeLink(data.site), social = socialOf(data && data.social);
       if (!site) { b.textContent = "No website found · try again"; b.disabled = false; return; }
       const id = (g.hotelIds && g.hotelIds.length ? g.hotelIds[g.hotelIds.length - 1] : g._id);
       if (id && tripCanWrite) {
@@ -1639,7 +1676,7 @@
           const leg = row.payload.leg, alts = (Array.isArray(leg.alts) ? leg.alts : []).filter((a) => !/^Find its website$/i.test(a.label || ""));
           // An item saved with its links keeps them, the website added; an older one keeps only the site, and the plan reads
           // the rest from its card.
-          await sb.from("trip_items").update({ payload: { ...row.payload, leg: { ...leg, site, ...(Array.isArray(leg.alts) && leg.alts.length ? { alts: [...alts, { url: site, label: "Hotel's website" }].slice(0, 3) } : {}) } } }).eq("id", id);
+          await sb.from("trip_items").update({ payload: { ...row.payload, leg: { ...leg, site, ...(social.length ? { social } : {}), ...(Array.isArray(leg.alts) && leg.alts.length ? { alts: [...alts, { url: site, label: "Hotel's website" }].slice(0, 3) } : {}) } } }).eq("id", id);
           loadItems(); return;
         }
       }
@@ -1715,7 +1752,9 @@
         const p = m.payload, name = String(p.leg).replace(/, [^,]+$/, ""), st = priceState(p, m.body), site = safeLink(p.site);
         const swap = tripCanWrite ? el("button", { type: "button", class: "alt-swap" }, chosen ? "Swap in" : "Choose") : "";
         if (swap) swap.addEventListener("click", async () => { swap.disabled = true; const r = await addItem(bookLeg(p, m.body)); if (r.error) { swap.disabled = false; return; } await loadThread(); });
+        const altCity = String(p.leg).includes(", ") ? String(p.leg).replace(/^.*, /, "") : "";
         ul.append(el("div", { class: "leg-alt alt-card", role: "listitem" },
+          photoSlot(name, altCity),
           el("span", { class: "alt-name" }, name),
           el("span", { class: "fold-pill p-" + (st.kind === "ok" ? "ok" : st.kind) }, st.kind === "ok" ? st.text : pickPrice(m).replace(/^./, (c) => c.toUpperCase())),
           site ? extLink(site, "Hotel's website", "alt-site small") : "",
@@ -1815,7 +1854,7 @@
     partChosen = new Map([...latest].map(([k, g]) => [k, String(g.title)]));
     pickStays = (pick && Array.isArray(pick.legs) ? pick.legs : []).filter((b) => b.by === "stay").slice().sort((a, b) => (a.day || 0) - (b.day || 0));
     foldParts();
-    const base = (pick && Array.isArray(pick.legs) ? pick.legs : []).map((b) => { const h = latest.get(String(b.title).toLowerCase()); return h ? { ...b, hotel: String(h.title).replace(/, [^,]+$/, ""), hotelTitle: String(h.title), book: h.book || b.book, alts: h.alts || null, price: h.price || "", status: h.status || null, site: h.site || "", rooms: h.rooms || null, hotelIds: partIds.get(String(b.title).toLowerCase()) || [] } : b; });
+    const base = (pick && Array.isArray(pick.legs) ? pick.legs : []).map((b) => { const h = latest.get(String(b.title).toLowerCase()); return h ? { ...b, hotel: String(h.title).replace(/, [^,]+$/, ""), hotelTitle: String(h.title), book: h.book || b.book, alts: h.alts || null, price: h.price || "", status: h.status || null, site: h.site || "", social: h.social || null, rooms: h.rooms || null, hotelIds: partIds.get(String(b.title).toLowerCase()) || [] } : b; });
     const extra = (items || []).filter((g) => !(g.part && base.some((b) => String(b.title).toLowerCase() === String(g.part).toLowerCase())) && !base.some((b) => String(b.title).toLowerCase() === String(g.title).toLowerCase()))
       .filter((g, i, all) => !g.part || latest.get(String(g.part).toLowerCase()) === g)
       // The hotel already on a stay, added again from a card with no stay (his test 12 Dec 00:47: Villa Copenhagen twice).
@@ -1840,10 +1879,11 @@
     for (const g of legs) {
       const d = legDate(g);
       ul.append(Object.assign(el("li", { "data-leg-title": g.title, class: "card" }, face(SPECIALIST[g.by] || "steward", "leg-face"), el("div", { class: "leg-body" },   // the plan's grid: face, then the part (phone check 16 Nov)
+        g.hotel && g.by === "stay" ? photoSlot(hotelCity(g).hotel, hotelCity(g).city) : "",
         el("div", { class: "leg-top" }, el("span", { class: "tag" }, LEG_TAG[g.by] || "Other"), g.day ? el("span", { class: "day" }, "Day " + g.day + (d ? " · " + fmtDate(d) : "")) : "", el("span", { class: "leg-title" }, g.title), g.hotel ? el("span", { class: "leg-hotel" }, g.hotel) : "", g.unchecked ? el("span", { class: "muted small" }, " · not yet checked") : ""),
         el("div", { class: "leg-foot" }, el("span", { class: "planned-mark" }, "Tentative"), el("span", { class: "started-mark", hidden: "" }, "Booking started"), el("span", { class: "booked-mark", hidden: "" }, "Booked"),
           g.book && g.book.url ? extLink(fitted(g.book.url, g), g.book.label || "Book on the seller's site", "book") : "",
-          g.hotel ? siteLink(siteOfLeg(g)) : "",
+          g.hotel ? siteLink(siteOfLeg(g)) : "", socialLinks(g.social),
           g.book && g.book.url && tripCanWrite ? el("button", { type: "button", class: "link booked-btn", onclick: () => prefillBooking(g) }, "I've booked this") : "",
           // Take a hotel back off (his test 11 Dec 16:42: he asked Arlo to wipe the hotel choices and nothing changed).
           tripCanWrite && ((g.hotelIds && g.hotelIds.length) || (g.unchecked && g._id)) ? el("button", { type: "button", class: "link remove-btn", onclick: (e) => removeItems(g.hotelIds && g.hotelIds.length ? g.hotelIds : [g._id], e.target) }, g.hotel ? "Remove " + g.hotel : "Remove") : ""),
@@ -1903,7 +1943,9 @@
     const sheet = el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": g.hotel ? g.hotel + " · " + g.title : String(g.title || "Details") },
       el("div", { class: "sheet-grab", "aria-hidden": "true" }), el("div", { class: "sheet-head" }, close), el("div", { class: "sheet-body" }));
     const back = el("div", { class: "sheet-back" });
-    body.replaceWith(ghost); body.classList.add("in-sheet"); sheet.querySelector(".sheet-body").append(body);
+    body.replaceWith(ghost); body.classList.add("in-sheet");
+    const hc = g.hotel && g.by === "stay" ? hotelCity(g) : null;
+    sheet.querySelector(".sheet-body").append(...(hc ? [photoSlot(hc.hotel, hc.city, true)] : []), body);
     document.body.append(back, sheet); document.body.classList.add("sheet-lock"); sectionBody(body);   // after it is on the page, so hidden parts are seen as hidden
     sheetOpen = { back, sheet, body, ghost, from };
     requestAnimationFrame(() => { sheet.classList.add("up"); back.classList.add("up"); });
