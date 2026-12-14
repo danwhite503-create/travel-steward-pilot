@@ -1803,7 +1803,7 @@
     const ul = el("ol", { class: "legs itin" });
     const allBtn = el("button", { type: "button", class: "link small fold-all" }, "Open all");
     allBtn.addEventListener("click", () => { const open = allBtn.textContent === "Open all"; for (const li of ul.children) setFold(li, !open); });
-    box.append(el("div", { class: "fold-bar" }, allBtn));
+    box.append(filterBar(), dayStrip(legs), el("div", { class: "fold-bar" }, allBtn));
     for (const g of legs) {
       const d = legDate(g);
       ul.append(Object.assign(el("li", { "data-leg-title": g.title, class: "card" }, face(SPECIALIST[g.by] || "steward", "leg-face"), el("div", { class: "leg-body" },   // the plan's grid: face, then the part (phone check 16 Nov)
@@ -1842,6 +1842,61 @@
     top.addEventListener("click", (e) => { if (e.target.closest("a, button")) return; setFold(li, !li.classList.contains("folded")); });
     setFold(li, !openSet().has(li.dataset.legTitle.toLowerCase()));
   }
+  // Stage 3 of his redesign (14 Dec 09:38): a filter at the top (Plan / To book / Booked, with counts) and a strip of the
+  // trip's days to swipe; tapping a day scrolls to the part that starts it or the stay that covers it. The filter is kept
+  // for the trip in this browser only.
+  const filtKey = () => "ts-filter-" + (current && current.id);
+  function filterNow() { try { const f = localStorage.getItem(filtKey()); return f === "book" || f === "done" ? f : "all"; } catch { return "all"; } }
+  function filterBar() {
+    const bar = el("div", { class: "seg-bar", role: "tablist", "aria-label": "Show parts" });
+    for (const [id, label] of [["all", "Plan"], ["book", "To book"], ["done", "Booked"]]) {
+      const b = el("button", { type: "button", role: "tab", class: "seg", "data-filter": id, "aria-selected": String(filterNow() === id) }, label);
+      b.addEventListener("click", () => { try { localStorage.setItem(filtKey(), id); } catch {} applyFilter(); });
+      bar.append(b);
+    }
+    return bar;
+  }
+  function applyFilter() {
+    const f = filterNow(), lis = [...document.querySelectorAll("#itinerary .itin > li")];
+    const booked = (li) => { const m = li.querySelector(".booked-mark"); return !!(m && !m.hidden); };
+    const n = { all: lis.length, book: lis.filter((li) => !booked(li)).length, done: lis.filter(booked).length };
+    for (const b of document.querySelectorAll("#itinerary .seg")) {
+      const id = b.dataset.filter; b.setAttribute("aria-selected", String(id === f));
+      b.textContent = { all: "Plan", book: "To book", done: "Booked" }[id] + (id === "all" ? "" : " · " + n[id]);
+    }
+    for (const li of lis) li.hidden = f === "book" ? booked(li) : f === "done" ? !booked(li) : false;
+    const box = $("#itinerary"), empty = box && box.querySelector(".filter-empty");
+    if (empty) empty.remove();
+    if (box && box.querySelector(".itin") && f !== "all" && !n[f]) box.querySelector(".itin").before(el("p", { class: "muted small filter-empty" }, f === "done" ? "Nothing on this trip is booked yet." : "Everything on this trip is booked."));
+  }
+  const nightsOf = (g) => Number(g.nights) || Number((String(g.title).match(/(\d+) nights?/) || [])[1]) || 0;
+  function dayStrip(legs) {
+    if (!current || !current.date_from || !current.date_to) return "";
+    const from = Date.parse(current.date_from + "T12:00:00Z"), to = Date.parse(current.date_to + "T12:00:00Z");
+    const count = Math.round((to - from) / 864e5) + 1; if (!(count > 1 && count <= 31)) return "";
+    const row = el("div", { class: "day-strip", role: "list", "aria-label": "Days of the trip" });
+    for (let i = 0; i < count; i++) {
+      const day = i + 1, d = new Date(from + i * 864e5);
+      const starts = legs.filter((g) => Number(g.day) === day);
+      const covers = legs.filter((g) => g.by === "stay" && Number(g.day) < day && Number(g.day) + nightsOf(g) > day);
+      const g = starts[0] || covers[0];
+      const short = (x) => x.by === "stay" ? String(x.hotel || x.title).replace(/, \d+ nights?$/, "").replace(/, [^,]+$/, "") : (LEG_TAG[x.by] || "Other");
+      const tag = !g ? "Free" : starts.length > 1 ? [...new Set(starts.map((x) => LEG_TAG[x.by] || "Other"))].join(" + ") : short(g);
+      const b = el("button", { type: "button", class: "day-chip", role: "listitem", "aria-label": d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }) + (g ? ": " + tag : ": nothing planned") },
+        el("span", { class: "dc-wd" }, d.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" })),
+        el("span", { class: "dc-n" }, String(d.getUTCDate())),
+        el("span", { class: "dc-tag" }, tag));
+      if (!g) b.disabled = true;
+      b.addEventListener("click", () => {
+        const li = [...document.querySelectorAll("#itinerary .itin > li")].find((x) => x._leg === g); if (!li) return;
+        if (li.hidden) { try { localStorage.setItem(filtKey(), "all"); } catch {} applyFilter(); }
+        row.querySelectorAll(".day-chip").forEach((x) => x.removeAttribute("aria-current")); b.setAttribute("aria-current", "date");
+        li.scrollIntoView({ behavior: "smooth", block: "start" }); li.classList.add("flash"); setTimeout(() => li.classList.remove("flash"), 1200);
+      });
+      row.append(b);
+    }
+    return row;
+  }
   // The folded card's one pill: Booked or Booking started once known, else the price status and its estimate, else Tentative.
   function paintFolds() {
     for (const li of document.querySelectorAll("#itinerary .itin > li")) {
@@ -1853,6 +1908,7 @@
       const text = kind === "ok" && vis(".booked-mark") ? "Booked" : kind === "started" ? "Booking started" : badge ? badge.textContent + (est ? " · " + est.textContent.replace(/^Est\. on sale: /, "est. ") : "") : "Tentative";
       btn.before(el("div", { class: "fold-pill-row" }, el("span", { class: "fold-pill p-" + kind }, text)));
     }
+    applyFilter();
   }
   // Click-through (his ask 16 Nov 22:21 ET): tapping a Book link records "Booking started" on that part, once, as a trip
   // note; the itinerary shows it and Arlo asks whether the booking went through. Nothing about the purchase is recorded.
