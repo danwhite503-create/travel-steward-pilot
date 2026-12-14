@@ -996,7 +996,7 @@
         li.append(el("div", { class: "chips" }, ...m.chips.map((c) => el("button", { type: "button", class: "chip", onclick: () => sendTalk(c) }, c))));
       ol.append(li);
     });
-    foldParts();
+    foldParts(); groupPicks(ol); foldLong(ol);
     // Questions with the planning team show at the foot of the chat until answered (his test 15 Nov 13:36 ET: an answer that
     // isn't there yet looked like nothing happened).
     const ck = await sb.from("trip_items").select("kind, payload, created_at").eq("trip_id", current.id).in("kind", ["note", "decision"]).order("created_at");
@@ -1642,14 +1642,14 @@
   function photosFor(q) {
     const k = JSON.stringify(q).toLowerCase();
     if (!photoAsk.has(k)) photoAsk.set(k, current ? sb.functions.invoke("steward-chat", { body: { trip_id: current.id, photos: q } })
-      .then(({ data, error }) => (!error && data && Array.isArray(data.photos) ? { source: String(data.source || ""), name: String(data.name || ""), photos: data.photos.filter((x) => x && PHOTO_HOST.test(x.url)).slice(0, 8) } : { photos: [] }))
+      .then(({ data, error }) => (!error && data && Array.isArray(data.photos) ? { source: String(data.source || ""), name: String(data.name || ""), of: data.of === "area" ? "area" : "", photos: data.photos.filter((x) => x && PHOTO_HOST.test(x.url)).slice(0, 8) } : { photos: [] }))
       .catch(() => ({ photos: [] })) : Promise.resolve({ photos: [] }));
     return photoAsk.get(k);
   }
   const hotelCity = (g) => ({ hotel: String(g.hotel || "").replace(/, [^,]+$/, ""), city: String(g.hotelTitle || g.title || "").includes(", ") ? String(g.hotelTitle || g.title).replace(/^.*, /, "").replace(/ \d+ nights?$/, "") : "" });
   // What a part's picture is of: its hotel, or for a train the operator its booking link goes to.
   function photoQuery(g) {
-    if (g.hotel && g.by === "stay") { const hc = hotelCity(g); return hc.hotel && hc.city ? hc : null; }
+    if (g.hotel && g.by === "stay") { const hc = hotelCity(g), area = String(g.title || "").replace(/, \d+ nights?$/, ""); return hc.hotel && hc.city ? { ...hc, ...(area && area !== hc.hotel ? { area } : {}) } : null; }
     if ((g.by === "rail" || g.by === "train") && g.book && safeLink(g.book.url)) return { train: safeLink(g.book.url) };
     return null;
   }
@@ -1661,14 +1661,16 @@
     return el("span", { class: "photo-credit" }, "Photos: " + (source || "LiteAPI"));
   }
   // A slot that fills with the first photo, or with a strip of them; it stays out of the way when there are none.
-  function photoSlot(q, strip) {
+  function photoSlot(q, strip, opts = {}) {
     const slot = el("div", { class: (strip ? "photo-strip" : "leg-photo") + " ph-empty", "aria-hidden": "true" });   // in the layout but empty, so it can be seen coming into view
     if (!q) return slot;
     slot._fill = async () => {
-      const r = await photosFor(q), ph = r.photos; if (!ph.length) return;
-      const what = q.train ? "A typical " + (r.name || "operator") + " train (yours may differ)" : q.hotel;
+      const r = await photosFor(q), ph = r.photos;
+      // None at all (14 Dec): the card keeps its shape with a plain panel naming the place, never a stand-in photo.
+      if (!ph.length) { if (!strip && opts.tile) { slot.replaceChildren(el("span", { class: "ph-none-name" }, opts.tile)); slot.className = "leg-photo ph-none " + (q.train ? "ph-rail" : "ph-stay"); slot.removeAttribute("aria-hidden"); } return; }
+      const what = q.train ? "A typical " + (r.name || "operator") + " train (yours may differ)" : r.of === "area" ? r.name + ", the area around the hotel" : q.hotel;
       const fig = (x, i) => el("figure", { class: "ph" }, el("img", { src: x.url, alt: what + (strip ? " (photo " + (i + 1) + ")" : ""), loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" }), x.credit || !i ? photoCredit(x, r.source) : "");
-      slot.replaceChildren(...(strip ? ph : ph.slice(0, 1)).map(fig), ...(q.train ? [el("span", { class: "photo-note" }, "Typical " + (r.name || "") + " train")] : []));
+      slot.replaceChildren(...(strip ? ph : ph.slice(0, 1)).map(fig), ...(q.train ? [el("span", { class: "photo-note" }, "Typical " + (r.name || "") + " train")] : r.of === "area" ? [el("span", { class: "photo-note" }, r.name + " · the area")] : []));
       slot.classList.remove("ph-empty"); slot.removeAttribute("aria-hidden");
     };
     if (photoSeen) photoSeen.observe(slot); else slot._fill();
@@ -1781,6 +1783,40 @@
   }
   // Fold the picks for a stay once it has its hotel (his test 11 Dec 16:40: "A hotel choice should collapse the list it's a
   // part of"): the chosen one reads "On the trip"; the others shrink to a line with Swap in and Show.
+  // Chat tab stage 1 (his go-ahead 14 Dec 17:24, from the mockup): a search's picks for one part sit in one row of cards to
+  // swipe, each with its photo, instead of a card per message down the thread.
+  function groupPicks(ol) {
+    const kids = [...ol.children];
+    for (let i = 0; i < kids.length;) {
+      const li = kids[i], part = li.classList.contains("proposal") && li.dataset.part;
+      let j = i + 1;
+      while (part && j < kids.length && kids[j].classList.contains("proposal") && kids[j].dataset.part === part) j++;
+      if (part) for (const c of kids.slice(i, j)) addPickPhoto(c);
+      if (part && j - i >= 2) {
+        const run = kids.slice(i, j), scroll = el("ol", { class: "pick-scroll", "aria-label": "Picks for " + part });
+        const row = el("li", { class: "pick-row" }, el("div", { class: "pick-row-h" }, el("span", {}, "Picks · " + part.replace(/, \d+ nights?$/i, "").replace(/^./, (c) => c.toUpperCase())), el("span", { class: "muted small", style: "white-space:nowrap" }, run.length + " · swipe \u2192")), scroll);
+        li.before(row); scroll.append(...run);
+      }
+      i = j;
+    }
+  }
+  function addPickPhoto(li) {
+    const p = (li._msg && li._msg.payload) || {};
+    if (p.type !== "book" || p.by !== "stay" || li.querySelector(".leg-photo") || !String(p.leg || "").includes(", ")) return;
+    const hotel = String(p.leg).replace(/, [^,]+$/, ""), city = String(p.leg).replace(/^.*, /, "");
+    li.prepend(photoSlot({ hotel, city }));
+  }
+  // Amara's long replies fold to their first lines, with More / Less; the newest stays open, as he's reading it.
+  function foldLong(ol) {
+    const msgs = [...ol.querySelectorAll(":scope > li.msg.agent")];
+    msgs.slice(0, -1).forEach((li) => {
+      const body = li.querySelector(".msg-body"); if (!body || body.textContent.length < 240 || li.querySelector(".more-btn")) return;
+      body.classList.add("clamp");
+      const b = el("button", { type: "button", class: "linkish more-btn", "aria-expanded": "false" }, "More");
+      b.addEventListener("click", () => { const open = body.classList.toggle("clamp") === false; b.textContent = open ? "Less" : "More"; b.setAttribute("aria-expanded", String(open)); });
+      body.after(b);
+    });
+  }
   function foldParts() {
     for (const li of document.querySelectorAll("#thread li.proposal[data-part]")) {
       const ch = partChosen.get(li.dataset.part), mine = ch && ch.toLowerCase() === li.dataset.leg;
@@ -1894,7 +1930,7 @@
     for (const g of legs) {
       const d = legDate(g);
       ul.append(Object.assign(el("li", { "data-leg-title": g.title, class: "card" }, face(SPECIALIST[g.by] || "steward", "leg-face"), el("div", { class: "leg-body" },   // the plan's grid: face, then the part (phone check 16 Nov)
-        photoSlot(photoQuery(g)),
+        photoSlot(photoQuery(g), false, { tile: g.by === "stay" ? String(g.title || "").replace(/, \d+ nights?$/, "") : (g.by === "rail" || g.by === "train") ? String(g.title || "").replace(/^Train · /, "") : "" }),
         el("div", { class: "leg-top" }, el("span", { class: "tag" }, LEG_TAG[g.by] || "Other"), g.day ? el("span", { class: "day" }, "Day " + g.day + (d ? " · " + fmtDate(d) : "")) : "", el("span", { class: "leg-title" }, g.title), g.hotel ? el("span", { class: "leg-hotel" }, g.hotel) : "", g.unchecked ? el("span", { class: "muted small" }, " · not yet checked") : ""),
         el("div", { class: "leg-foot" }, el("span", { class: "planned-mark" }, "Tentative"), el("span", { class: "started-mark", hidden: "" }, "Booking started"), el("span", { class: "booked-mark", hidden: "" }, "Booked"),
           g.book && g.book.url ? extLink(fitted(g.book.url, g), g.book.label || "Book on the seller's site", "book") : "",

@@ -857,3 +857,21 @@ a.photo-credit{color:#fff;text-decoration:underline}
 .leg-body.sectioned>.leg-foot>.leg-social{flex-basis:100%}
 .itin li.folded .leg-body>.leg-photo{display:block}
 @media (min-width:721px){.itin>li.card>.leg-body>.leg-photo{max-height:180px}}
+
+/* No photo anywhere (14 Dec): a plain panel in the part's line colour, naming the place, so every card keeps its shape */
+.leg-photo.ph-none{display:flex;align-items:flex-end;padding:14px 16px;box-sizing:border-box;background:var(--green);color:#fff}
+.leg-photo.ph-none.ph-rail{background:var(--blue)}
+.ph-none-name{font:700 1.6rem/1.05 var(--board);letter-spacing:.01em}
+.sheet-body .leg-photo.ph-none{display:none}
+
+/* Chat tab stage 1 (14 Dec): picks for one part in a row of cards to swipe; long replies fold */
+#thread>li.pick-row{list-style:none;margin:6px 0;padding:0;background:none;border:0;box-shadow:none;max-width:none;min-width:0}
+.pick-row-h{display:flex;justify-content:space-between;align-items:baseline;padding:0 2px 6px;font:700 1rem/1.2 var(--board);letter-spacing:.04em;text-transform:uppercase}
+.pick-scroll{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;list-style:none;margin:0;padding:2px 2px 10px;scrollbar-width:none}
+.pick-scroll::-webkit-scrollbar{display:none}
+.talk .pick-scroll>li.proposal{flex:0 0 min(300px,84%);max-width:none;scroll-snap-align:start;margin:0;box-sizing:border-box;overflow:hidden;align-self:stretch}
+#thread li.proposal>.leg-photo{margin:0 0 8px;width:100%;border-radius:10px}
+.pick-row-h{gap:12px}
+#thread li.proposal.folded>.leg-photo{display:none}
+.msg-body.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.more-btn{margin-top:4px;min-height:32px}
