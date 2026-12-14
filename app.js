@@ -241,6 +241,39 @@
     for (const p of $$("[data-panel]")) p.hidden = p.dataset.panel !== b.dataset.tab;
   });
 
+  // A bar at the foot of the screen on a phone (his ask 14 Dec 13:01, from the mockup; Apple-style, five places at most):
+  // Trips, Team, Travelers, You, and More for Preferences and Your data. It presses the same tabs as the row at the top,
+  // which wider screens keep.
+  (function bottomBar() {
+    const app = $("#view-app"), top = app && app.querySelector("nav.tabs"); if (!top) return;
+    const tab = (k) => top.querySelector('[data-tab="' + k + '"]');
+    const bar = el("nav", { class: "bottom-bar", "aria-label": "Main" });
+    const sheet = el("div", { class: "more-sheet", hidden: "", role: "menu", "aria-label": "More" });
+    const items = [["trips", "Trips"], ["team", "Team"], ["travellers", "Travelers"], ["profile", "You"]];
+    for (const [k, label] of items) {
+      if (!tab(k)) continue;
+      const b = el("button", { type: "button", "data-go": k, style: "--c:" + getComputedStyle(tab(k)).getPropertyValue("--c") }, el("span", { class: "bb-mark", "aria-hidden": "true" }), label);
+      b.addEventListener("click", () => { sheet.hidden = true; tab(k).click(); window.scrollTo({ top: 0 }); });
+      bar.append(b);
+    }
+    const more = el("button", { type: "button", "data-go": "more", "aria-haspopup": "menu", "aria-expanded": "false" }, el("span", { class: "bb-mark", "aria-hidden": "true" }), "More");
+    more.addEventListener("click", () => { sheet.hidden = !sheet.hidden; more.setAttribute("aria-expanded", String(!sheet.hidden)); });
+    bar.append(more);
+    for (const [k, label] of [["prefs", "Preferences"], ["data", "Your data"]]) {
+      if (!tab(k)) continue;
+      const b = el("button", { type: "button", role: "menuitem" }, label);
+      b.addEventListener("click", () => { sheet.hidden = true; more.setAttribute("aria-expanded", "false"); tab(k).click(); window.scrollTo({ top: 0 }); });
+      sheet.append(b);
+    }
+    const mark = () => {
+      const on = (top.querySelector('[aria-selected="true"]') || {}).dataset || {};
+      for (const b of bar.querySelectorAll("button")) b.setAttribute("aria-current", String(b.dataset.go === on.tab || (b.dataset.go === "more" && (on.tab === "prefs" || on.tab === "data")) ? "page" : "false"));
+    };
+    new MutationObserver(mark).observe(top, { subtree: true, attributes: true, attributeFilter: ["aria-selected"] });
+    document.addEventListener("click", (e) => { if (!sheet.hidden && !e.target.closest(".more-sheet, [data-go=more]")) { sheet.hidden = true; more.setAttribute("aria-expanded", "false"); } });
+    app.append(sheet, bar); mark();
+  })();
+
   // ---------- readiness: the essentials and the extras, worked out from what's already entered ----------
   // The five essentials (his choice, D-549): what the planner needs to start any trip. Passport dates are
   // checked per trip instead, where the trip goes abroad (paintDocs), so a trip at home never stalls on them.
@@ -1803,7 +1836,7 @@
     const ul = el("ol", { class: "legs itin" });
     const allBtn = el("button", { type: "button", class: "link small fold-all" }, "Open all");
     allBtn.addEventListener("click", () => { const open = allBtn.textContent === "Open all"; for (const li of ul.children) setFold(li, !open); });
-    box.append(filterBar(), dayStrip(legs), el("div", { class: "fold-bar" }, allBtn));
+    box.append(filterBar(), el("p", { class: "trip-sum", "aria-live": "polite" }), dayStrip(legs), el("div", { class: "fold-bar" }, allBtn));
     for (const g of legs) {
       const d = legDate(g);
       ul.append(Object.assign(el("li", { "data-leg-title": g.title, class: "card" }, face(SPECIALIST[g.by] || "steward", "leg-face"), el("div", { class: "leg-body" },   // the plan's grid: face, then the part (phone check 16 Nov)
@@ -1817,7 +1850,7 @@
         ...(g.price || g.status || (g.alts && g.alts.length) ? statusLine(stateOfLeg(g), g, g.alts || [], (g.hotel || g.title) + (g.hotel ? " (" + g.title + ")" : ""), g.book && g.book.url ? fitted(g.book.url, g) : "") : [sjState(g)]),
         g.book && g.book.url && handNote(fitted(g.book.url, g), g) ? el("p", { class: "muted small hand-note" }, handNote(fitted(g.book.url, g), g)) : "")), { _leg: g }));
     }
-    box.append(ul); paintAlts();
+    box.append(ul, pagerBar(ul)); closeSheet(); paintAlts();
     for (const li of ul.children) foldCard(li);
     paintFolds();
   }
@@ -1827,20 +1860,78 @@
   const foldKey = () => "ts-open-" + (current && current.id);
   function openSet() { try { return new Set(JSON.parse(localStorage.getItem(foldKey()) || "[]")); } catch { return new Set(); } }
   function keepOpen(set) { try { localStorage.setItem(foldKey(), JSON.stringify([...set].slice(-40))); } catch {} }
-  function setFold(li, folded) {
+  // On a phone (his choice 14 Dec 13:04: "One card per part", details in a "Slide-up panel"): the parts sit side by side,
+  // one card each, swiped with dots below; a card shows its day, name, status and Book, and Details slides the rest up in a
+  // panel. Wider screens keep the list with cards that open in place.
+  const isPhone = () => window.matchMedia("(max-width:720px)").matches;
+  function setFold(li, folded, keep = true) {
     li.classList.toggle("folded", folded);
     const b = li.querySelector(".fold-btn"); if (b) { b.setAttribute("aria-expanded", String(!folded)); b.textContent = folded ? "+" : "\u2212"; }
-    const set = openSet(), k = li.dataset.legTitle.toLowerCase(); folded ? set.delete(k) : set.add(k); keepOpen(set);
+    if (keep) { const set = openSet(), k = li.dataset.legTitle.toLowerCase(); folded ? set.delete(k) : set.add(k); keepOpen(set); }
     const all = document.querySelector("#itinerary .fold-all"), lis = [...document.querySelectorAll("#itinerary .itin > li")];
     if (all) all.textContent = lis.length && lis.every((x) => !x.classList.contains("folded")) ? "Fold all" : "Open all";
   }
   function foldCard(li) {
     const top = li.querySelector(".leg-top"); if (!top || top.querySelector(".fold-btn")) return;
     const b = el("button", { type: "button", class: "fold-btn", "aria-label": "Details for " + li.dataset.legTitle, "aria-expanded": "false" }, "+");
-    b.addEventListener("click", (e) => { e.stopPropagation(); setFold(li, !li.classList.contains("folded")); });
-    top.append(b);
-    top.addEventListener("click", (e) => { if (e.target.closest("a, button")) return; setFold(li, !li.classList.contains("folded")); });
-    setFold(li, !openSet().has(li.dataset.legTitle.toLowerCase()));
+    const toggle = (e) => { if (e) e.stopPropagation(); if (isPhone()) return openSheet(li, e && e.currentTarget); setFold(li, !li.classList.contains("folded")); };
+    b.addEventListener("click", toggle);
+    const det = el("button", { type: "button", class: "details-btn", "aria-haspopup": "dialog" }, "Details");
+    det.addEventListener("click", toggle);
+    top.append(b, det);
+    top.addEventListener("click", (e) => { if (e.target.closest("a, button")) return; toggle(); });
+    if (isPhone()) setFold(li, true, false); else setFold(li, !openSet().has(li.dataset.legTitle.toLowerCase()), false);
+  }
+  // The panel that slides up with a part's details. The part's own body moves into it (its buttons keep working) and a copy
+  // holds its place on the card until it closes: Close, a tap outside, Escape, or a swipe down.
+  let sheetOpen = null;
+  function closeSheet() {
+    if (!sheetOpen) return;
+    const { back, sheet, body, ghost, from } = sheetOpen; sheetOpen = null;
+    body.classList.remove("in-sheet"); if (ghost.parentNode) ghost.replaceWith(body);
+    sheet.classList.remove("up"); back.classList.remove("up");
+    setTimeout(() => { back.remove(); sheet.remove(); }, 220);
+    document.body.classList.remove("sheet-lock");
+    if (from && from.isConnected) from.focus(); else { const d = body.querySelector(".details-btn"); if (d) d.focus(); }
+  }
+  function openSheet(li, from) {
+    closeSheet();
+    const body = li.querySelector(".leg-body"); if (!body) return;
+    const ghost = body.cloneNode(true); ghost.setAttribute("aria-hidden", "true"); ghost.inert = true;
+    const g = li._leg || {};
+    const close = el("button", { type: "button", class: "sheet-close" }, "Close");
+    const sheet = el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": g.hotel ? g.hotel + " · " + g.title : String(g.title || "Details") },
+      el("div", { class: "sheet-grab", "aria-hidden": "true" }), el("div", { class: "sheet-head" }, close), el("div", { class: "sheet-body" }));
+    const back = el("div", { class: "sheet-back" });
+    body.replaceWith(ghost); body.classList.add("in-sheet"); sheet.querySelector(".sheet-body").append(body);
+    document.body.append(back, sheet); document.body.classList.add("sheet-lock");
+    sheetOpen = { back, sheet, body, ghost, from };
+    requestAnimationFrame(() => { sheet.classList.add("up"); back.classList.add("up"); });
+    close.addEventListener("click", closeSheet); back.addEventListener("click", closeSheet);
+    let y0 = null;
+    sheet.addEventListener("touchstart", (e) => { y0 = sheet.querySelector(".sheet-body").scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+    sheet.addEventListener("touchend", (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 80) closeSheet(); y0 = null; });
+    close.focus();
+  }
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && sheetOpen) closeSheet(); });
+  // The dots under the cards: which part is showing, out of the ones the filter shows; arrows for a mouse.
+  function paintPager() {
+    const ul = document.querySelector("#itinerary .itin"), pager = document.querySelector("#itinerary .pager"); if (!ul || !pager) return;
+    const lis = [...ul.children].filter((li) => !li.hidden);
+    const at = lis.reduce((best, li, i) => Math.abs(li.offsetLeft - ul.offsetLeft - ul.scrollLeft) < Math.abs(lis[best].offsetLeft - ul.offsetLeft - ul.scrollLeft) ? i : best, 0);
+    pager.querySelector(".pg-dots").replaceChildren(...lis.map((li, i) => el("span", { class: "pg-dot" + (i === at ? " on" : "") })));
+    pager.querySelector(".pg-n").textContent = lis.length ? "Part " + (at + 1) + " of " + lis.length : "";
+    pager.querySelector(".pg-prev").disabled = at <= 0; pager.querySelector(".pg-next").disabled = at >= lis.length - 1;
+    pager._lis = lis; pager._at = at;
+    const g = lis[at] && lis[at]._leg, day = g && Number(g.day);
+    document.querySelectorAll("#itinerary .day-chip").forEach((c, i) => { if (day && i + 1 === day) c.setAttribute("aria-current", "date"); else if (isPhone()) c.removeAttribute("aria-current"); });
+  }
+  function pagerBar(ul) {
+    const go = (d) => { const pg = ul.parentNode.querySelector(".pager"), li = pg._lis && pg._lis[(pg._at || 0) + d]; if (li) ul.scrollTo({ left: li.offsetLeft - ul.offsetLeft, behavior: "smooth" }); };
+    const prev = el("button", { type: "button", class: "pg-prev", "aria-label": "Previous part" }, "\u2039"), next = el("button", { type: "button", class: "pg-next", "aria-label": "Next part" }, "\u203a");
+    prev.addEventListener("click", () => go(-1)); next.addEventListener("click", () => go(1));
+    let t = 0; ul.addEventListener("scroll", () => { cancelAnimationFrame(t); t = requestAnimationFrame(paintPager); }, { passive: true });
+    return el("div", { class: "pager" }, prev, el("span", { class: "pg-dots", "aria-hidden": "true" }), el("span", { class: "pg-n", "aria-live": "polite" }), next);
   }
   // Stage 3 of his redesign (14 Dec 09:38): a filter at the top (Plan / To book / Booked, with counts) and a strip of the
   // trip's days to swipe; tapping a day scrolls to the part that starts it or the stay that covers it. The filter is kept
@@ -1865,9 +1956,18 @@
       b.textContent = { all: "Plan", book: "To book", done: "Booked" }[id] + (id === "all" ? "" : " · " + n[id]);
     }
     for (const li of lis) li.hidden = f === "book" ? booked(li) : f === "done" ? !booked(li) : false;
+    // The one-line count under the filter (his ask 14 Dec 13:01, from the mockup): booked, waiting to go on sale, watched.
+    const sum = document.querySelector("#itinerary .trip-sum");
+    if (sum) {
+      const open = lis.filter((li) => !booked(li));
+      const wait = open.filter((li) => li.querySelector(".price-status.s-wait")).length;
+      const watch = open.filter((li) => [...li.querySelectorAll(".watch-on strong")].some((x) => /^Amara is watching/.test(x.textContent))).length;
+      sum.replaceChildren(el("span", { class: "ts-n" }, n.done + "/" + n.all), el("span", {}, [n.all === 1 ? "part booked" : "booked", wait ? wait + " not on sale yet" : "", watch ? "Amara is watching " + (watch === 1 ? "1 of them" : watch + " of them") : ""].filter(Boolean).join(" · ")));
+    }
     const box = $("#itinerary"), empty = box && box.querySelector(".filter-empty");
     if (empty) empty.remove();
     if (box && box.querySelector(".itin") && f !== "all" && !n[f]) box.querySelector(".itin").before(el("p", { class: "muted small filter-empty" }, f === "done" ? "Nothing on this trip is booked yet." : "Everything on this trip is booked."));
+    paintPager();
   }
   const nightsOf = (g) => Number(g.nights) || Number((String(g.title).match(/(\d+) nights?/) || [])[1]) || 0;
   function dayStrip(legs) {
@@ -1891,7 +1991,9 @@
         const li = [...document.querySelectorAll("#itinerary .itin > li")].find((x) => x._leg === g); if (!li) return;
         if (li.hidden) { try { localStorage.setItem(filtKey(), "all"); } catch {} applyFilter(); }
         row.querySelectorAll(".day-chip").forEach((x) => x.removeAttribute("aria-current")); b.setAttribute("aria-current", "date");
-        li.scrollIntoView({ behavior: "smooth", block: "start" }); li.classList.add("flash"); setTimeout(() => li.classList.remove("flash"), 1200);
+        if (isPhone()) { const ul = li.parentNode; ul.scrollTo({ left: li.offsetLeft - ul.offsetLeft, behavior: "smooth" }); ul.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+        else li.scrollIntoView({ behavior: "smooth", block: "start" });
+        li.classList.add("flash"); setTimeout(() => li.classList.remove("flash"), 1200);
       });
       row.append(b);
     }
