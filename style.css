@@ -1403,3 +1403,59 @@ li.point-card.flash-hl{box-shadow:0 0 0 3px var(--yellow),0 8px 20px rgba(22,24,
 .me-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .me-change{margin-top:6px}
 .who .me-tag{margin-left:8px;font-family:var(--sans);vertical-align:middle}
+
+/* Loyalty dashboard (his ask 15 Dec 16:44): each kind a carousel of Wallet-style cards; added by dropdowns. */
+h4.pt-kind{display:flex;align-items:center;gap:8px}
+.pt-count{font:600 .75rem/1 var(--sans);color:var(--muted);background:var(--surface);border:1px solid var(--rule);border-radius:999px;padding:3px 8px}
+.points-list.pt-carousel{flex-direction:row;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;margin:0 -16px;padding:2px 16px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.points-list.pt-carousel::-webkit-scrollbar{display:none}
+.points-list.pt-carousel>li.point-card{flex:0 0 min(300px,82%);scroll-snap-align:start;min-height:150px;box-sizing:border-box;padding:16px 16px 12px;border-radius:20px;color:#fff;background:var(--kc,#3a3f4b);box-shadow:0 10px 24px rgba(22,24,29,.16)}
+.points-list.pt-carousel>li.point-card::before{display:none}
+.pt-carousel .point-card.pc-airline{--kc:linear-gradient(135deg,#1d4fb8,#2f6fe0)}
+.pt-carousel .point-card.pc-hotel{--kc:linear-gradient(135deg,#6b3fa0,#8f5bb8)}
+.pt-carousel .point-card.pc-rail{--kc:linear-gradient(135deg,#17603d,#1f7a4d)}
+.pt-carousel .point-card.pc-card{--kc:linear-gradient(135deg,#16181d,#3a3f4b)}
+.pt-carousel .point-card.pc-other{--kc:linear-gradient(135deg,#5b5f69,#8a8e98)}
+.pt-carousel .point-card .who{color:#fff;font-size:1.3rem}
+.pt-carousel .point-card .fold-pill{color:#fff;border-color:rgba(255,255,255,.6);background:rgba(255,255,255,.12)}
+.pt-carousel .pt-mid{margin-top:auto}
+.pt-carousel .pt-bal strong{font-size:2rem;color:#fff}
+.pt-carousel .pt-bal,.pt-carousel .pt-bal.none{color:rgba(255,255,255,.85)}
+.pt-carousel .pt-when{color:rgba(255,255,255,.75)}
+.pt-carousel .pt-when.stale{color:#ffd166}
+.pt-carousel .pt-acts .chip{background:rgba(255,255,255,.95);color:#16181d;border-color:transparent}
+.pt-carousel .pt-acts button.link{color:rgba(255,255,255,.85)}
+.pt-carousel .point-upd input{color:var(--ink)}
+.prog-add select{width:100%}
+.prog-add .row{flex-wrap:wrap}
+.prog-add .field{flex:1 1 140px;min-width:0}
+.prog-add input{width:100%;box-sizing:border-box}
+details.add-more>.prog-add{margin:0;padding:0 16px 16px}
+.prog-add button[type=submit]{border-radius:999px;min-height:48px;align-self:flex-start;padding:0 28px}
+.pt-carousel .pt-acts button.link[aria-label^="Remove"]{color:rgba(255,255,255,.85)}
+.points-list.pt-carousel{scroll-padding-inline:16px}
+
+/* Loyalty cards in their parent brands' colours (his asks 15 Dec 17:38 and 17:40). Colours only, no logos. Values and
+   their sources are logged in the project doc claude/phase10/brand-colours.md; change them there first. */
+.pt-carousel .point-card.br::after{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:var(--bacc)}
+.pt-carousel .point-card.br-delta{--kc:linear-gradient(135deg,#002447,#003366);--bacc:#c01933}
+.pt-carousel .point-card.br-united{--kc:linear-gradient(135deg,#002244,#0033a0);--bacc:#6f8fcf}
+.pt-carousel .point-card.br-american{--kc:linear-gradient(135deg,#0b4f7c,#0d73b1);--bacc:#b61f23}
+.pt-carousel .point-card.br-atmos{--kc:linear-gradient(135deg,#01426a,#0f6e8c);--bacc:#48a9c5}
+.pt-carousel .point-card.br-jetblue{--kc:linear-gradient(135deg,#00205b,#003a8c);--bacc:#00a9e0}
+.pt-carousel .point-card.br-sas{--kc:linear-gradient(135deg,#1c2060,#2b3087);--bacc:#9fb3ff}
+.pt-carousel .point-card.br-flyingblue{--kc:linear-gradient(135deg,#072b45,#0e578c);--bacc:#00a1de}
+.pt-carousel .point-card.br-ba{--kc:linear-gradient(135deg,#01205f,#0035ad);--bacc:#cc3333}
+.pt-carousel .point-card.br-marriott{--kc:linear-gradient(135deg,#1c1c1c,#2e2a28);--bacc:#ff9962}
+.pt-carousel .point-card.br-hyatt{--kc:linear-gradient(135deg,#00294f,#00548f);--bacc:#8fc1e8}
+.pt-carousel .point-card.br-hilton{--kc:linear-gradient(135deg,#002f6c,#104c97);--bacc:#c5a572}
+.pt-carousel .point-card.br-ihg{--kc:linear-gradient(135deg,#000000,#262626);--bacc:#6b6b6b}
+.pt-carousel .point-card.br-accor{--kc:linear-gradient(135deg,#0b1a27,#12283b);--bacc:#e29c16}
+.pt-carousel .point-card.br-sj{--kc:linear-gradient(135deg,#141414,#2c2c2c);--bacc:#8a8a8a}
+.pt-carousel .point-card.br-amtrak{--kc:linear-gradient(135deg,#003a59,#00537e);--bacc:#5fb2d9}
+.pt-carousel .point-card.br-db{--kc:linear-gradient(135deg,#9c0010,#ec0016);--bacc:#ffffff}
+.pt-carousel .point-card.br-chase{--kc:linear-gradient(135deg,#0a3d73,#005eb8);--bacc:#6fa8e0}
+.pt-carousel .point-card.br-amex{--kc:linear-gradient(135deg,#00175a,#006fcf);--bacc:#66a9e2}
+.pt-carousel .point-card.br-capone{--kc:linear-gradient(135deg,#003456,#004977);--bacc:#d03027}
+.pt-carousel .point-card.br-citi{--kc:linear-gradient(135deg,#00305c,#004685);--bacc:#ee1c25}
+.pt-carousel .point-card.br-bilt{--kc:linear-gradient(135deg,#000000,#262626);--bacc:#d9d9d9}

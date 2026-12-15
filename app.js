@@ -917,6 +917,15 @@
     card: [["Chase Ultimate Rewards", "points"], ["Amex Membership Rewards", "points"], ["Capital One Miles", "miles"], ["Citi ThankYou Points", "points"], ["Bilt Rewards", "points"]]
   };
   const STALE_DAYS = 90;
+  // Each listed programme's card in its parent brand's colours (his ask 15 Dec 17:38): colours only, never a logo or
+  // wordmark; the programme's name stays plain text. Colours are approximations to tune, not brand-guide values.
+  const BRAND_CLASS = {
+    "delta skymiles": "delta", "united mileageplus": "united", "american aadvantage": "american", "atmos rewards (alaska, hawaiian)": "atmos",
+    "jetblue trueblue": "jetblue", "sas eurobonus": "sas", "flying blue (air france-klm)": "flyingblue", "british airways club": "ba",
+    "marriott bonvoy": "marriott", "world of hyatt": "hyatt", "hilton honors": "hilton", "ihg one rewards": "ihg", "all accor": "accor",
+    "sj prio": "sj", "amtrak guest rewards": "amtrak", "db bahnbonus": "db",
+    "chase ultimate rewards": "chase", "amex membership rewards": "amex", "capital one miles": "capone", "citi thankyou points": "citi", "bilt rewards": "bilt"
+  };
   // Loyalty is evergreen (his ask 15 Dec 15:02): the same list on the You tab and in each trip's Wallet.
   async function paintPoints() { const b = $("#you-points"); if (b) await paintPointsInto(b); }
   // A booking's seller matched to a programme by brand name (names as of Dec 2026; a match by name, not a check that
@@ -972,7 +981,7 @@
     }
     for (const k of kinds) {
       const group = rows.filter((p) => kindOf(p) === k); if (!group.length) continue;
-      const ul = el("ul", { class: "list points-list" });
+      const ul = el("ul", { class: "list points-list pt-carousel", "aria-label": PROG_KIND[k] });
       for (const p of group) {
         const upd = el("form", { class: "point-upd", autocomplete: "off", hidden: "" },
           el("input", { type: "number", name: "balance", min: "0", step: "1", inputmode: "numeric", required: "", "aria-label": "New balance for " + p.programme, placeholder: "Balance" }),
@@ -987,7 +996,7 @@
         const bal = p.balance == null ? el("span", { class: "pt-bal none" }, "Balance not added")
           : el("span", { class: "pt-bal" }, el("strong", {}, Number(p.balance).toLocaleString("en-US")), " " + p.unit);
         const when = p.balance == null ? "" : el("span", { class: "pt-when" + (stale(p) ? " stale" : "") }, (stale(p) ? "Balance from " : "As of ") + fmtDate(p.as_of).replace(/^[A-Za-z]{3}, /, ""));
-        ul.append(el("li", { class: "point-card pc-" + k },
+        ul.append(el("li", { class: "point-card pc-" + k + (BRAND_CLASS[String(p.programme).toLowerCase()] ? " br br-" + BRAND_CLASS[String(p.programme).toLowerCase()] : "") },
           el("div", { class: "pt-top" }, el("span", { class: "who" }, String(p.programme)), p.tier ? el("span", { class: "fold-pill p-src" }, String(p.tier)) : ""),
           el("div", { class: "pt-mid" }, bal, when),
           el("div", { class: "pt-acts" },
@@ -996,34 +1005,49 @@
               const r = await sb.from("points").delete().eq("id", p.id); r.error ? flash(explain(r.error), "bad") : paintPoints(); } }, "Remove")),
           upd));
       }
-      parts.push(el("h4", { class: "pt-kind" }, PROG_KIND[k]), ul);
+      parts.push(el("h4", { class: "pt-kind" }, PROG_KIND[k], el("span", { class: "pt-count" }, String(group.length))), ul);
     }
-    if (!rows.length) parts.push(el("p", { class: "muted small" }, "No programmes yet. Tick the ones you belong to below; add balances when you have them."));
-    // Setup: tick the programmes you hold (needs store v0.2.2: a programme can wait for its balance).
+    if (!rows.length) parts.push(el("p", { class: "muted small" }, "No programmes yet. Add the ones you belong to below; balances can wait."));
+    // Setup by dropdowns (his ask 15 Dec 16:44): kind, then programme (the ones held are left out; Other to type one),
+    // with tier and balance optional. Needs store v0.2.2 (a programme can wait for its balance).
     if (full) {
       const have = new Set(rows.map((p) => String(p.programme).toLowerCase()));
-      const pick = el("form", { class: "stack prog-pick", autocomplete: "off" });
-      for (const k of Object.keys(PROG_LIST)) {
-        pick.append(el("fieldset", { class: "prog-set" }, el("legend", {}, PROG_KIND[k]), ...PROG_LIST[k].map(([name, unit]) => {
-          const on = have.has(name.toLowerCase());
-          return el("label", { class: "prog-opt" + (on ? " on" : "") }, el("input", { type: "checkbox", name: "p", value: k + "|" + unit + "|" + name, ...(on ? { checked: "", disabled: "" } : {}) }), el("span", {}, name));
-        })));
-      }
-      pick.append(el("p", { class: "muted small" }, "Names as of Dec 2026. Not listed? Add it below."), el("button", { type: "submit" }, "Add the ones I ticked"));
-      pick.addEventListener("submit", async (e) => {
+      const kindSel = el("select", { name: "kind", "aria-label": "Kind of programme" }, ...Object.entries(PROG_KIND).map(([k, v]) => el("option", { value: k }, v)));
+      const progSel = el("select", { name: "pick", "aria-label": "Programme" });
+      const other = el("input", { name: "programme", maxlength: "80", placeholder: "Programme name", "aria-label": "Programme name" });
+      const unitSel = el("select", { name: "unit", "aria-label": "Unit" }, ...["points", "miles", "credit"].map((u) => el("option", { value: u }, u)));
+      const otherRow = el("div", { class: "row prog-other" }, el("label", { class: "field" }, "Name", other), el("label", { class: "field" }, "Unit", unitSel));
+      const fill = () => {
+        const list = (PROG_LIST[kindSel.value] || []).filter(([n]) => !have.has(n.toLowerCase()));
+        progSel.replaceChildren(...list.map(([n, u]) => el("option", { value: n + "|" + u }, n)), el("option", { value: "other" }, list.length ? "Another one…" : "Type its name…"));
+        otherRow.hidden = progSel.value !== "other";
+      };
+      kindSel.addEventListener("change", fill); progSel.addEventListener("change", () => { otherRow.hidden = progSel.value !== "other"; if (!otherRow.hidden) other.focus(); });
+      const add = el("form", { class: "stack prog-add", autocomplete: "off" },
+        el("div", { class: "row" }, el("label", { class: "field" }, "Kind", kindSel), el("label", { class: "field" }, "Programme", progSel)),
+        otherRow,
+        el("div", { class: "row" },
+          el("label", { class: "field" }, "Tier", el("input", { name: "tier", maxlength: "40", placeholder: "optional, e.g. Gold" })),
+          el("label", { class: "field" }, "Balance", el("input", { type: "number", name: "balance", min: "0", step: "1", inputmode: "numeric", placeholder: "optional" }))),
+        el("p", { class: "muted small" }, "Names as of Dec 2026. Never a member or card number."),
+        el("button", { type: "submit" }, "Add programme"));
+      fill();
+      add.addEventListener("submit", async (e) => {
         e.preventDefault();
-        const picked = [...pick.querySelectorAll("input[name=p]:checked:not(:disabled)")].map((x) => x.value.split("|"));
-        if (!picked.length) return flash("Tick at least one programme.", "bad");
-        let added = 0, err = null;
-        for (const [kind, unit, programme] of picked) {
-          const r = await sb.from("points").insert({ programme, kind, unit, balance: null });
-          if (r.error) { if (r.error.code !== "23505") { err = r.error; break; } } else added++;
-        }
-        if (err) flash(explain(err), "bad");
-        else flash(added + (added === 1 ? " programme" : " programmes") + " added. Add balances when you have them.", "ok");
-        paintPoints();
+        const val = (n) => add.elements.namedItem(n).value.replace(/\s+/g, " ").trim();
+        let programme, unit;
+        if (progSel.value === "other") { programme = val("programme"); unit = unitSel.value; if (!programme) return flash("Type the programme's name.", "bad"); }
+        else [programme, unit] = progSel.value.split("|");
+        const tier = val("tier"), raw = val("balance"), balance = raw === "" ? null : Number(raw);
+        const nk = neverKept(programme + " " + tier); if (nk) return flash("Not saved: this looks like " + nk + ", which the pilot never keeps.", "bad");
+        if (balance !== null && (!Number.isInteger(balance) || balance < 0 || balance >= 1e8)) return flash("A balance is a whole number.", "bad");
+        const r = await sb.from("points").insert({ programme, kind: kindSel.value, unit, tier: tier || null, balance, as_of: today.toISOString().slice(0, 10) });
+        if (r.error) return flash(r.error.code === "23505" ? programme + " is already in your wallet." : explain(r.error), "bad");
+        addOpen["progs" + box.id] = true; flash(programme + " added.", "ok"); paintPoints();
       });
-      parts.push(addMore("Choose your programmes", pick, "progs" + box.id, !rows.length));
+      parts.push(addMore("Add a programme", add, "progs" + box.id, !rows.length));
+      box.replaceChildren(...parts);
+      return;
     }
     const f = el("form", { class: "stack points-add", autocomplete: "off" },
       el("label", { class: "field" }, "Programme", el("input", { name: "programme", maxlength: "80", required: "", placeholder: "e.g. an airline's miles" })),
