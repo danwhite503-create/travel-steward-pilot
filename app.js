@@ -48,6 +48,9 @@
     "PT PW PY QA RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG TH TJ TL TM TN TO TR TT TV TZ UA UG US UY UZ VA VC VE VN VU WS YE ZA ZM ZW " +
     "HK MO PR TW GL FO AW CW BM KY VI GU PF NC RE GP MQ").split(" ");
   const countryName = (() => { try { const d = new Intl.DisplayNames(["en"], { type: "region" }); return (c) => d.of(c) || c; } catch (e) { return (c) => c; } })();
+  // In a sentence some names take "the" ("entry rules for the Netherlands"); lists and menus keep the bare name.
+  const THE = new Set(["NL", "US", "GB", "AE", "PH", "BS", "GM", "DO", "CF", "MV", "SC", "CZ", "KY", "FO", "MH", "SB", "CK", "VG", "VI", "TC"]);
+  const countryInText = (c) => { const n = countryName(c); return THE.has(String(c).toUpperCase()) && !/^the /i.test(n) && !/^Czechia$/.test(n) ? "the " + n : n; };
   // The brief of each trip, by trip id: { id, payload }. Kept as a trip item of kind "brief".
   let briefs = {};
   // Arlo's cards answered in this page load: id → what was said. Declared here, before anything can render the thread.
@@ -713,7 +716,9 @@
     const box = $("#places"); if (!box || !current) return;
     const cities = tripCities(current), trip = current;
     const head = el("div", { class: "places-head" }, el("p", { class: "coll-eyebrow" }, (cities.join(" · ") || "This trip") + " · saved to the city"), el("h3", {}, "Want to try"));
-    const { data, error } = await sb.from("places").select("id, city, name, kind, status, area, address, url, note, source, trip_id, created_at").order("name");
+    const cols = "id, city, name, kind, status, area, address, url, note, source, trip_id, created_at";
+    let { data, error } = await sb.from("places").select(cols + ", exhibit, next_check").order("name");
+    if (error && error.code === "42703") ({ data, error } = await sb.from("places").select(cols).order("name"));   // the store before v0.2.3
     if (trip !== current) return;
     if (error) { box.replaceChildren(head, el("p", { class: "muted small" }, missingTable(error) ? "Your lists of places to eat, drink and see come here once the next version of the notice is approved. Each is yours alone, by city, and carries to your next visit." : explain(error))); return; }
     const lc = cities.map((c) => c.toLowerCase());
@@ -735,6 +740,7 @@
         el("div", { class: "place-pills" }, el("span", { class: "fold-pill " + (p.status === "been" ? "p-ok" : "p-watch") }, p.status === "been" ? "Been" : "Want to try"), el("span", { class: "fold-pill p-src" }, PLACE_SOURCE[p.source] || "Added by you")),
         p.address ? el("p", { class: "muted small place-addr" }, String(p.address)) : "",
         p.note ? el("p", { class: "place-note" }, String(p.note)) : "",
+        p.kind === "see" && museumsOn() ? museumBox(p, trip) : "",
         el("div", { class: "place-acts" },
           el("button", { type: "button", class: "chip " + (p.status === "been" ? "" : "yes"), onclick: () => set(p, p.status === "been" ? "want" : "been") }, p.status === "been" ? "Want to try again" : "Mark been"),
           url ? extLink(url, "Website", "linkish") : "",
@@ -773,13 +779,107 @@
         }
         if (!name || !cities.length) return flash(cities.length ? "Add a name or a link." : "Give the trip a city in its title first, like Stockholm → Copenhagen.", "bad");
         for (const n of ["note", "area"]) { const nk = neverKept(v(n)); if (nk) return flash("Not saved: this looks like " + nk + ", which the pilot never keeps.", "bad"); }
-        const r = await sb.from("places").insert({ city: v("city"), name: name.slice(0, 120), kind: v("kind"), area: v("area") || null, note: v("note") || null, url, status: "want", source: url ? "link" : "you", trip_id: current.id });
+        const r = await sb.from("places").insert({ city: v("city"), name: name.slice(0, 120), kind: v("kind"), area: v("area") || null, note: v("note") || null, url, status: "want", source: url ? "link" : "you", trip_id: current.id }).select("id").single();
         if (r.error) return flash(r.error.code === "23505" ? name + " is already on your " + v("city") + " list." : explain(r.error), "bad");
-        placesKind = v("kind"); flash("Saved to your " + v("city") + " list.", "ok"); paintPlaces();
+        placesKind = v("kind"); flash("Saved to your " + v("city") + " list.", "ok"); await paintPlaces();
+        if (v("kind") === "see" && museumsOn() && r.data && r.data.id) checkMuseum(r.data.id, trip);   // checked at add, then weekly
       });
       parts.push(addMore("Add a place", f, "places", !rows.length));
+      // Reading a file sends it to Anthropic, which notice v7 doesn't name: on from notice v8 (a draft for his approval).
+      if (String(CFG.NOTICE_VERSION || "") >= "pilot-2026-12-v8") parts.push(addMore("From a photo, screenshot or PDF", fileReader(cities, trip), "places-file", false));
     }
     box.replaceChildren(...parts);
+  }
+  // Museum cards (D-585 stage 3): what's on, from the museum's own site, checked at add and about weekly. Reading the
+  // web for it isn't in notice v7, so it's on from notice v8, as is reading files.
+  const museumsOn = () => String(CFG.NOTICE_VERSION || "") >= "pilot-2026-12-v8";
+  const shortDay = (d) => { const t = Date.parse(String(d) + "T12:00:00Z"); return isNaN(t) ? "" : new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); };
+  const museumAsks = new Set();
+  async function checkMuseum(id, trip) {
+    if (museumAsks.has(id)) return; museumAsks.add(id);
+    const slot = document.querySelector('[data-museum="' + id + '"]'); if (slot) slot.replaceChildren(el("p", { class: "muted small" }, "Checking what's on, on the museum's own site…"));
+    const { data, error } = await sb.functions.invoke("steward-chat", { body: { trip_id: trip.id, museum: { place_id: id } } });
+    museumAsks.delete(id);
+    if (error || !data || !data.exhibit) { if (slot) slot.replaceChildren(el("p", { class: "muted small" }, (data && data.error) || "The check didn't run just now. Try again later.")); return; }
+    if (trip === current) paintPlaces();
+  }
+  function museumBox(p, trip) {
+    const ex = p.exhibit && typeof p.exhibit === "object" ? p.exhibit : null;
+    const again = el("button", { type: "button", class: "link small", onclick: () => checkMuseum(p.id, trip) }, ex ? "Check now" : "Check what's on");
+    const box = el("div", { class: "museum-box", "data-museum": p.id });
+    if (!ex || !ex.checked) { box.append(el("p", { class: "muted small" }, "Not checked yet. ", again)); return box; }
+    const when = "Checked " + shortDay(ex.checked) + (ex.page ? " on the museum's site" : "") + (p.next_check ? " · next check " + shortDay(p.next_check) : "");
+    if (ex.none || !ex.title) { box.append(el("p", { class: "muted small" }, "No current exhibition found on its own site. " + when + ". ", again)); return box; }
+    const ends = ex.to && trip.date_from && ex.to < trip.date_from;
+    const page = safeLink(ex.page), tix = safeLink(ex.tickets);
+    box.append(
+      el("p", { class: "coll-eyebrow" }, ends ? "Ends before your trip" : "On while you're there"),
+      el("p", { class: "museum-title" }, String(ex.title)),
+      ex.from || ex.to ? el("p", { class: "muted small" }, [ex.from ? shortDay(ex.from) : "", ex.to ? shortDay(ex.to) : ""].filter(Boolean).join(" – ") + (ends ? " · closes " + shortDay(ex.to) + ", before you arrive " + shortDay(trip.date_from) : "")) : "",
+      ex.hours ? el("p", { class: "small" }, "Hours: " + String(ex.hours)) : "",
+      el("div", { class: "place-acts" }, tix ? extLink(tix, "Tickets", "linkish") : "", page ? extLink(page, "Exhibition page", "linkish") : ""),
+      el("p", { class: "muted small museum-when" }, when + ". ", again));
+    if (ends) box.classList.add("ends");
+    return box;
+  }
+  // Places from a screenshot, photo or PDF (D-585 stage 2): the file is shrunk on the phone (photos) and read once by the
+  // team for this request, never kept; what comes back is a list to tick before anything is saved to the city.
+  async function fileAsData(file) {
+    if (file.type === "application/pdf") {
+      if (file.size > 3e6) throw new Error("big");
+      const buf = new Uint8Array(await file.arrayBuffer()); let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+      return { media_type: "application/pdf", data: btoa(bin) };
+    }
+    if (!/^image\//.test(file.type)) throw new Error("type");
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 1568 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+    const url = cv.toDataURL("image/jpeg", 0.85), data = url.slice(url.indexOf(",") + 1);
+    if (data.length > 1990000) throw new Error("big");
+    return { media_type: "image/jpeg", data };
+  }
+  function fileReader(cities, trip) {
+    const input = el("input", { type: "file", accept: "image/*,application/pdf", "aria-label": "Choose a photo, screenshot or PDF" });
+    const note = el("p", { class: "muted small", "aria-live": "polite" }, "A screenshot of a list, a photo of a menu or sign, or a PDF guide. The team reads it once to find the places; the file isn't kept.");
+    const out = el("div", { class: "read-out" });
+    const wrap = el("div", { class: "stack place-file" }, input, note, out);
+    input.addEventListener("change", async () => {
+      const file = input.files && input.files[0]; if (!file) return;
+      out.replaceChildren(); note.textContent = "Reading it…"; input.disabled = true;
+      let body;
+      try { body = await fileAsData(file); } catch (e) { input.disabled = false; input.value = ""; note.textContent = e && e.message === "big" ? "That file is too large: photos up to about 1.5 MB after shrinking, PDFs up to 3 MB." : "That isn't a photo, screenshot or PDF this page can read."; return; }
+      const { data, error } = await sb.functions.invoke("steward-chat", { body: { trip_id: trip.id, read_places: { ...body, cities } } });
+      input.disabled = false; input.value = "";
+      if (error || !data || !Array.isArray(data.places)) { note.textContent = (data && data.error) || "The file couldn't be read just now. Try again in a minute."; return; }
+      if (!data.places.length) { note.textContent = "No places found in that file."; return; }
+      note.textContent = data.places.length + (data.places.length === 1 ? " place" : " places") + " found. Untick any you don't want, then save.";
+      const src = body.media_type === "application/pdf" ? "pdf" : "photo";
+      const rowsEl = data.places.map((p) => {
+        const box = el("input", { type: "checkbox", checked: "" });
+        const kind = el("select", { "aria-label": "Kind for " + p.name }, ...Object.entries(PLACE_KIND).map(([k, v]) => el("option", { value: k }, v)));
+        kind.value = p.kind;
+        const city = el("select", { "aria-label": "City for " + p.name }, ...cities.map((c) => el("option", { value: c }, c)));
+        city.value = cities.includes(p.city) ? p.city : cities[cities.length - 1];
+        const li = el("li", { class: "read-row" }, el("label", { class: "read-pick" }, box, el("span", {}, el("strong", {}, p.name), [p.area, p.address].filter(Boolean).length ? el("span", { class: "muted small" }, " · " + [p.area, p.address].filter(Boolean).join(" · ")) : "",
+          p.note ? el("span", { class: "muted small read-note" }, p.note) : "")), el("div", { class: "row read-sel" }, kind, city));
+        li._get = () => box.checked ? { city: city.value, name: p.name, kind: kind.value, area: p.area || null, address: p.address || null, note: p.note || null, status: "want", source: src, trip_id: trip.id } : null;
+        return li;
+      });
+      const save = el("button", { type: "button" }, "Save ticked to my lists");
+      save.addEventListener("click", async () => {
+        save.disabled = true; let n = 0, dup = 0, err = null;
+        for (const li of rowsEl) { const row = li._get(); if (!row) continue;
+          const r = await sb.from("places").insert(row);
+          if (!r.error) n++; else if (r.error.code === "23505") dup++; else { err = r.error; break; } }
+        save.disabled = false;
+        if (err) return flash(explain(err), "bad");
+        flash(n + (n === 1 ? " place" : " places") + " saved" + (dup ? "; " + dup + " already on your list" : "") + ".", "ok");
+        out.replaceChildren(); note.textContent = "Saved. Send another file any time."; paintPlaces();
+      });
+      out.replaceChildren(el("ul", { class: "read-list" }, ...rowsEl), save);
+    });
+    return wrap;
   }
   // Want to try from a team pick in the chat (D-585): saved to the trip's city as the team named it.
   async function wantToTry(p, body) {
@@ -3068,9 +3168,9 @@
       if (key) (need[key] = need[key] || []).push(t.first_name);
     }
     const lines = Object.entries(need).map(([k, who]) => {
-      const [kind, list] = k.split("|"), names = andList(list.split(",").map(countryName));
+      const [kind, list] = k.split("|"), names = andList(list.split(",").map(countryInText));
       return kind === "nat" ? andList(who) + ": add " + (who.length > 1 ? "nationalities" : "a nationality") + ", so the planner can check the entry rules for " + names + "."
-        : andList(who) + ": add " + (who.length > 1 ? "passport expiry dates" : "a passport expiry date") + ". " + names + " " + (list.includes(",") ? "check" : "checks") + " how long a passport must stay valid.";
+        : andList(who) + ": add " + (who.length > 1 ? "passport expiry dates" : "a passport expiry date") + ". " + names.charAt(0).toUpperCase() + names.slice(1) + " " + (list.includes(",") ? "check" : "checks") + " how long a passport must stay valid.";
     });
     box.hidden = !lines.length;
     if (lines.length) box.append(el("h4", {}, "Before you go abroad"), el("ul", {}, ...lines.map((x) => el("li", {}, x))), el("p", { class: "muted small" }, "Add these on the Travelers tab. The planner checks the entry rules for each traveler once the dates are set."));

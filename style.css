@@ -1269,3 +1269,22 @@ body.sheet-open{overflow:hidden}
 .hero-photo .hold-tag{bottom:22px}
 
 .trips-home .mt-credits a,.trips-home .mt-credits a:visited{color:rgba(255,255,255,.72)}
+/* Places from a file (D-585 stage 2). */
+details.add-more>.place-file{margin:0;padding:0 16px 16px}
+.read-list{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;border:1px solid var(--rule);border-radius:14px;overflow:hidden}
+.read-row{padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.read-row+.read-row{border-top:1px solid var(--rule)}
+.read-pick{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.read-pick input{width:22px;height:22px;margin:2px 0 0;flex:none}
+.read-pick>span{display:flex;flex-direction:column}
+.read-note{font-style:italic}
+.read-sel{gap:8px;padding-left:32px}
+.read-sel select{min-height:36px;flex:1}
+
+/* Museum cards (D-585 stage 3): what's on, from the museum's own site */
+.museum-box { margin: 0.5rem 0 0.25rem; padding: 0.6rem 0.75rem; border-radius: 12px; background: color-mix(in srgb, var(--blue) 8%, transparent); }
+.museum-box.ends { background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.museum-box.ends .coll-eyebrow { color: var(--danger); }
+.museum-box p { margin: 0.15rem 0; }
+.museum-title { font-weight: 600; }
+.museum-when { font-style: italic; }
