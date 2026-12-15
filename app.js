@@ -342,8 +342,8 @@
   // thread; the team sits beside it (a strip on a phone, a column on a computer) and whoever spoke last comes forward.
   // The other parts of the trip page are moved into the tabs, not rebuilt, so every existing control keeps working.
   const LIVE_TEAM = ["steward", "stay", "rail", "air", "dining", "events", "around", "suitcase"];   // his message 14 Nov 11:21
-  const TAB_KEYS = ["chat", "trip", "wallet", "suitcase"];
-  const TAB_LABEL = { chat: "Chat", trip: "Trip", wallet: "Wallet & passport", suitcase: "Suitcase" };
+  const TAB_KEYS = ["chat", "trip", "places", "wallet", "suitcase"];
+  const TAB_LABEL = { chat: "Chat", trip: "Trip", places: "Places", wallet: "Wallet & passport", suitcase: "Suitcase" };
   let tabsOn = false;
   function setupTripTabs() {
     if (tabsOn || CFG.STEWARD_LIVE !== true) return;
@@ -396,6 +396,7 @@
     }
     // Less above the content (his review 14 Dec 19:56): the trip loop's station strip sits at the top of the Trip tab.
     const stage = $("#trip-stage"); if (stage) P.trip.prepend(stage);
+    P.places.append(el("section", { class: "panel", id: "places", "aria-label": "Places to eat, drink and see" }));
     P.wallet.append(el("section", { class: "panel", id: "wallet-people", "aria-label": "Passports" }),
       el("section", { class: "panel", id: "wallet-bookings", "aria-label": "Bookings" }),
       el("section", { class: "panel", id: "wallet-points", "aria-label": "Your points" }));
@@ -434,7 +435,7 @@
   // Wallet & passport: the travelers going on this trip, with the passport expiry the pilot keeps (dates only).
   function paintWallet(bp) {
     const box = $("#wallet-people"); if (!box) return;
-    paintBookings(); paintPoints();
+    paintBookings(); paintPoints(); paintPlaces();
     const going = new Set(Array.isArray(bp && bp.who) ? bp.who : []);
     const rows = (travelerRows || []).filter((t) => going.has(t.id));
     box.replaceChildren(el("h3", {}, "Passports"));
@@ -645,6 +646,98 @@
     d.open = key in addOpen ? addOpen[key] : empty;
     d.addEventListener("toggle", () => { addOpen[key] = d.open; });
     return d;
+  }
+  // ---------- Places: want-to-try lists by city (D-585, his "Build stage 1", 15 Dec) ----------
+  // Each person's own list per city, in their private rows; a place saved on a trip saves to its city, so it carries to the
+  // next visit. The trip shows the lists of the cities in its title. Eat, Drink and See; want to try, been, or not for me.
+  const PLACE_KIND = { eat: "Eat", drink: "Drink", see: "See" };
+  const PLACE_SOURCE = { you: "Added by you", link: "From a link", chat: "From the chat", photo: "From a photo", pdf: "From a PDF", apple_maps: "From Apple Maps" };
+  let placesKind = "eat";
+  function tripCities(t) {
+    const out = [];
+    for (const p of String((t && t.title) || "").split(/\s*(?:→|->|–| to )\s*/)) { const c = p.trim(); if (/^[\p{L} .'-]{2,40}$/u.test(c) && !out.some((x) => x.toLowerCase() === c.toLowerCase())) out.push(c); }
+    return out;
+  }
+  async function paintPlaces() {
+    const box = $("#places"); if (!box || !current) return;
+    const cities = tripCities(current), trip = current;
+    const head = el("div", { class: "places-head" }, el("p", { class: "coll-eyebrow" }, (cities.join(" · ") || "This trip") + " · saved to the city"), el("h3", {}, "Want to try"));
+    const { data, error } = await sb.from("places").select("id, city, name, kind, status, area, address, url, note, source, trip_id, created_at").order("name");
+    if (trip !== current) return;
+    if (error) { box.replaceChildren(head, el("p", { class: "muted small" }, missingTable(error) ? "Your lists of places to eat, drink and see come here once the next version of the notice is approved. Each is yours alone, by city, and carries to your next visit." : explain(error))); return; }
+    const lc = cities.map((c) => c.toLowerCase());
+    const rows = (data || []).filter((p) => lc.includes(String(p.city).toLowerCase()));
+    const shown = rows.filter((p) => p.status !== "skip"), hidden = rows.length - shown.length;
+    const seg = el("div", { class: "seg-row places-seg", role: "tablist", "aria-label": "Kind of place" }, ...Object.entries(PLACE_KIND).map(([k, v]) => {
+      const n = shown.filter((p) => p.kind === k).length;
+      return el("button", { type: "button", role: "tab", class: "seg", "aria-selected": String(k === placesKind), onclick: () => { placesKind = k; paintPlaces(); } }, v + (n ? " · " + n : ""));
+    }));
+    const list = el("ul", { class: "place-list" });
+    const mine = shown.filter((p) => p.kind === placesKind).sort((a, b) => (a.status === "been") - (b.status === "been") || String(a.city).localeCompare(String(b.city)) || String(a.name).localeCompare(String(b.name)));
+    const set = async (p, status) => { const r = await sb.from("places").update({ status }).eq("id", p.id); r.error ? flash(explain(r.error), "bad") : paintPlaces(); };
+    for (const p of mine) {
+      const url = safeLink(p.url);
+      const maps = "https://maps.apple.com/?q=" + encodeURIComponent([p.name, p.address || p.area, p.city].filter(Boolean).join(", "));
+      list.append(el("li", { class: "place-card pk-" + p.kind + (p.status === "been" ? " been" : "") },
+        el("div", { class: "place-top" }, el("span", { class: "place-name" }, String(p.name)),
+          el("span", { class: "place-meta" }, [p.area, cities.length > 1 ? p.city : "", p.address ? "" : "address not matched yet"].filter(Boolean).join(" · "))),
+        el("div", { class: "place-pills" }, el("span", { class: "fold-pill " + (p.status === "been" ? "p-ok" : "p-watch") }, p.status === "been" ? "Been" : "Want to try"), el("span", { class: "fold-pill p-src" }, PLACE_SOURCE[p.source] || "Added by you")),
+        p.address ? el("p", { class: "muted small place-addr" }, String(p.address)) : "",
+        p.note ? el("p", { class: "place-note" }, String(p.note)) : "",
+        el("div", { class: "place-acts" },
+          el("button", { type: "button", class: "chip " + (p.status === "been" ? "" : "yes"), onclick: () => set(p, p.status === "been" ? "want" : "been") }, p.status === "been" ? "Want to try again" : "Mark been"),
+          url ? extLink(url, "Website", "linkish") : "",
+          extLink(maps, "Directions", "linkish"),
+          el("button", { type: "button", class: "link small", "aria-label": "Not for me: " + p.name, onclick: () => set(p, "skip") }, "Not for me"))));
+    }
+    if (!mine.length) list.append(el("li", { class: "empty" }, placesKind === "see" ? "No museums or sights saved yet. Add one below, or tap Want to try on a pick in the chat." : "Nothing saved yet. Add a place below, or tap Want to try on a pick in the chat."));
+    const parts = [head, seg, list];
+    if (hidden) parts.push(el("p", { class: "muted small" }, hidden + (hidden === 1 ? " place" : " places") + " marked not for me. ", el("button", { type: "button", class: "link small", onclick: async () => {
+      for (const p of rows.filter((x) => x.status === "skip")) await sb.from("places").update({ status: "want" }).eq("id", p.id);
+      paintPlaces(); } }, "Show again")));
+    if (user) {   // a person's own list: anyone on the trip can save to theirs
+      const city = el("select", { name: "city" }, ...(cities.length ? cities : ["This trip"]).map((c) => el("option", { value: c }, c)));
+      if (cities.length) city.value = cities[cities.length - 1];
+      const f = el("form", { class: "stack place-add", autocomplete: "off" },
+        el("label", { class: "field" }, "Name or link", el("input", { name: "name", maxlength: "500", required: "", placeholder: "e.g. a restaurant, a bar, a museum, or its website" })),
+        el("div", { class: "row" }, el("label", { class: "field" }, "Kind", el("select", { name: "kind" }, ...Object.entries(PLACE_KIND).map(([k, v]) => el("option", { value: k }, v)))), el("label", { class: "field" }, "City", city)),
+        el("label", { class: "field" }, "Area", el("input", { name: "area", maxlength: "80", placeholder: "optional, e.g. Vesterbro" })),
+        el("label", { class: "field" }, "Why", el("input", { name: "note", maxlength: "300", placeholder: "optional: who told you, what to order" })),
+        el("p", { class: "muted small" }, "Yours alone, saved to the city. Photos, screenshots and PDFs come next."),
+        el("button", { type: "submit" }, "Save"));
+      f.elements.namedItem("kind").value = placesKind;
+      f.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const v = (n) => f.elements.namedItem(n).value.trim();
+        let name = v("name"), url = null;
+        if (/^https?:\/\//i.test(name)) {
+          url = safeLink(name.replace(/^http:/i, "https:"));
+          if (!url) return flash("That link can't be saved. Paste the place's https address.", "bad");
+          // A first guess at the name from the link: the last meaningful part of the path, else the site's name. He can rename it.
+          try {
+            const u = new URL(url), segs = u.pathname.split("/").filter((x) => x && !/^([a-z]{2}(-[a-z]{2})?|index(\.\w+)?|home|en-us|about)$/i.test(x));
+            const host = u.hostname.replace(/^www\./, "").replace(/\.[a-z.]+$/i, "");
+            name = decodeURIComponent((segs.pop() || host).replace(/\.[a-z]+$/i, "")).replace(/[-_+]+/g, " ").trim().slice(0, 120) || u.hostname;
+          } catch (_) { /* keep */ }
+        }
+        if (!name || !cities.length) return flash(cities.length ? "Add a name or a link." : "Give the trip a city in its title first, like Stockholm → Copenhagen.", "bad");
+        for (const n of ["note", "area"]) { const nk = neverKept(v(n)); if (nk) return flash("Not saved: this looks like " + nk + ", which the pilot never keeps.", "bad"); }
+        const r = await sb.from("places").insert({ city: v("city"), name: name.slice(0, 120), kind: v("kind"), area: v("area") || null, note: v("note") || null, url, status: "want", source: url ? "link" : "you", trip_id: current.id });
+        if (r.error) return flash(r.error.code === "23505" ? name + " is already on your " + v("city") + " list." : explain(r.error), "bad");
+        placesKind = v("kind"); flash("Saved to your " + v("city") + " list.", "ok"); paintPlaces();
+      });
+      parts.push(addMore("Add a place", f, "places", !rows.length));
+    }
+    box.replaceChildren(...parts);
+  }
+  // Want to try from a team pick in the chat (D-585): saved to the trip's city as the team named it.
+  async function wantToTry(p, body) {
+    const cities = tripCities(current); if (!current || !cities.length) return { error: { message: "Give the trip a city in its title first." } };
+    const part = String(p.part || "").toLowerCase(), city = cities.find((c) => part.includes(c.toLowerCase()) || String(p.leg || "").toLowerCase().includes(c.toLowerCase())) || cities[cities.length - 1];
+    const name = String(p.leg || "").replace(new RegExp(",\\s*" + city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$", "i"), "").slice(0, 120);
+    const r = await sb.from("places").insert({ city, name, kind: p.by === "events" || p.by === "around" ? "see" : "eat", url: safeLink(p.alt2 && p.alt2.url) || null, status: "want", source: "chat", trip_id: current.id });
+    if (!r.error) paintPlaces();
+    return r.error && r.error.code === "23505" ? { already: city } : r;
   }
   async function paintPoints() {
     const box = $("#wallet-points"); if (!box) return;
@@ -1300,7 +1393,13 @@
       if (alt && alt.dataset) alt.dataset.leg = p.leg;
       const alt2 = p.alt2 && safeLink(p.alt2.url) ? extLink(safeLink(p.alt2.url), p.alt2.label || "Hotel's own site", "chip") : "";   // the hotel's own site, beside Booking.com and Google (his choice 11 Dec 17:28)
       const siteChip = (() => { const extra = withSite([p.alt, p.alt2].filter((a) => a && safeLink(a.url)).map((a) => ({ url: safeLink(a.url), label: a.label || "" })), p).slice([p.alt, p.alt2].filter((a) => a && safeLink(a.url)).length); return extra.length ? extLink(extra[0].url, extra[0].label, "chip") : ""; })();
-      const row = el("div", { class: "chips" }, add, go, alt, alt2, siteChip, no), after = el("div", { class: "chips" }, done, later);
+      const want = ["dining", "events", "around"].includes(p.by) ? el("button", { type: "button", class: "chip want-btn" }, "Want to try") : "";
+      if (want) want.addEventListener("click", async () => {
+        want.disabled = true; const r = await wantToTry(p, m.body);
+        if (r.error) { want.disabled = false; note.textContent = missingTable(r.error) ? "Places lists come with the next version of the notice." : explain(r.error); return; }
+        want.textContent = r.already ? "On your " + r.already + " list" : "Saved to Places ✓";
+      });
+      const row = el("div", { class: "chips" }, add, go, alt, alt2, siteChip, want, no), after = el("div", { class: "chips" }, done, later);
       const srcs = (Array.isArray(p.src) ? p.src : []).map(safeLink).filter(Boolean);
       if (srcs.length) li.append(el("p", { class: "muted small srcs" }, "From: ", ...srcs.flatMap((u, i) => [i ? " · " : "", extLink(u, (() => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (_) { return "source"; } })(), "")])));
       const lockAll = () => [add, no, done, later].forEach((b) => { b.disabled = true; });
