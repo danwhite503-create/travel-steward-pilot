@@ -1288,3 +1288,41 @@ details.add-more>.place-file{margin:0;padding:0 16px 16px}
 .museum-box p { margin: 0.15rem 0; }
 .museum-title { font-weight: 600; }
 .museum-when { font-style: italic; }
+
+/* Team in the redesign (his screenshot 15 Dec 13:53): a big title, Arlo as a dark lead card like a Wallet pass, the
+   specialists as one grouped list, the inspector on her own card. Each role in its line colour. */
+[data-panel=team]>.team-title{font:800 clamp(2rem,7vw,2.6rem)/1.05 var(--board);margin:0 0 8px;letter-spacing:-.005em}
+[data-panel=team]>.team-eyebrow{margin:8px 0 2px}
+[data-panel=team]>.team-lede{margin:0 0 4px;max-width:60ch}
+.team{display:flex;flex-direction:column;gap:0;margin:18px 0 8px;padding:0;list-style:none}
+.team li.member{display:grid;grid-template-columns:56px 1fr;gap:14px;align-items:start;background:var(--surface);border:0;border-top:0;padding:16px;margin:0}
+.team .face{width:56px;height:56px}
+.team .member-body{min-width:0}
+.team .role{margin:0 0 1px;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--c,var(--muted))}
+.team .who{display:block;font:700 1.45rem/1.1 var(--board);margin:0 0 4px}
+.team .does{margin:0;font-size:.92rem;color:var(--muted);line-height:1.45}
+.team li.team-h{background:none;border:0;padding:0;display:block;margin:28px 2px 10px}
+.team li.team-h h3{font:700 1.75rem/1.1 var(--board);margin:0 0 2px;letter-spacing:.01em}
+.team li.team-h p{margin:0}
+.team li.spec+li.spec{box-shadow:inset 0 1px 0 var(--rule)}
+.team li.spec.first{border-radius:18px 18px 0 0}
+.team li.spec.last{border-radius:0 0 18px 18px}
+.team li.spec.first.last{border-radius:18px}
+.team li.lead{grid-template-columns:84px 1fr;gap:16px;padding:20px 18px;border-radius:22px;background:#16181d;color:#f6f1e5;box-shadow:0 10px 26px rgba(22,24,29,.18);position:relative;overflow:hidden}
+.team li.lead::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,var(--yellow) 0 25%,var(--red) 25% 50%,var(--green) 50% 75%,var(--blue) 75%)}
+.team li.lead .face{width:84px;height:84px}
+.team li.lead .who{color:#fff;font-size:2rem}
+.team li.lead .role{color:#f2c230}
+.team li.lead .does{color:#e3ddd0;font-size:1rem}
+.team li.inspector{border-radius:18px;border:1.5px solid var(--ink);box-shadow:none}
+.team li.tm-rail{--c:var(--red)}.team li.tm-air{--c:var(--blue)}.team li.tm-stay{--c:var(--green)}.team li.tm-dining{--c:var(--orange)}
+.team li.tm-events{--c:var(--purple)}.team li.tm-around{--c:#b8860b}.team li.tm-impact{--c:var(--green)}.team li.tm-booking{--c:var(--muted)}
+.team li.tm-suitcase{--c:var(--blue)}.team li.tm-critic{--c:var(--muted)}
+.team li.spec,.team li.inspector{box-shadow:0 1px 0 var(--rule)}
+.team li.spec+li.spec{box-shadow:inset 0 1px 0 var(--rule),0 1px 0 var(--rule)}
+.team li.spec.first{box-shadow:0 1px 0 var(--rule),0 -1px 0 var(--rule)}
+.team .lever-sheet{margin-top:12px}
+@media (min-width:760px){.team li.lead .does{max-width:60ch}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .team li.lead{background:#1f2533;box-shadow:0 0 0 1px #353c4f}:root:not([data-theme=light]) .team li.tm-around{--c:#e0b84a}}
+:root[data-theme=dark] .team li.lead{background:#1f2533;box-shadow:0 0 0 1px #353c4f}
+:root[data-theme=dark] .team li.tm-around{--c:#e0b84a}

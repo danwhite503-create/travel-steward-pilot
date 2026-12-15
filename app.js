@@ -382,13 +382,22 @@
   // ---------- the planning team (see team.js) ----------
   (function paintTeam() {
     const T = window.TravelTeam; if (!T) return;
+    // In the redesign (his screenshot 15 Dec 13:53): Arlo as a dark lead card, the specialists as one grouped list,
+    // the inspector on her own card; section titles like the other tabs.
     const ul = $("#team-list");
-    for (const m of T.TEAM) {
+    const head = (t, sub) => el("li", { class: "team-h", role: "presentation" }, el("h3", {}, t), sub ? el("p", { class: "muted small" }, sub) : "");
+    const card = (m, cls) => {
       const face = el("span", { class: "face" }); face.innerHTML = T.svg(m.key);
-      const body = el("div", {}, el("span", { class: "who" }, m.name), el("span", { class: "role" }, m.role), el("p", { class: "does" }, m.does));
+      const body = el("div", { class: "member-body" }, el("p", { class: "role" }, m.role), el("span", { class: "who" }, m.name), el("p", { class: "does" }, m.does));
       if (AGENT_LEVERS[m.key]) body.append(leverSheet(m));
-      ul.append(el("li", { class: m.key === "steward" ? "lead" : m.key === "critic" ? "lead inspector" : "" }, face, body));
-    }
+      return el("li", { class: "member " + cls + " tm-" + m.key }, face, body);
+    };
+    const lead = T.TEAM.find((m) => m.key === "steward"), critic = T.TEAM.find((m) => m.key === "critic");
+    const specs = T.TEAM.filter((m) => m !== lead && m !== critic);
+    if (lead) ul.append(card(lead, "lead"));
+    ul.append(head("The specialists", specs.length + " of them, each on one part of the trip. Arlo briefs whoever the trip needs."));
+    specs.forEach((m, i) => ul.append(card(m, "spec" + (i === 0 ? " first" : "") + (i === specs.length - 1 ? " last" : ""))));
+    if (critic) { ul.append(head("Before a plan reaches you")); ul.append(card(critic, "inspector")); }
   })();
 
   // ---------- the team in one chat, and the trip's tabs (his direction, 11 Nov 21:08) ----------

@@ -7,15 +7,15 @@
 <meta name="referrer" content="no-referrer">
 <title>Trip pilot</title>
 <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261215f">
+<link rel="stylesheet" href="style.css?v=20261215g">
 <script src="config.js"></script>
 <script src="vendor/supabase-js-2.45.4/supabase.js"></script>
 <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
-<script src="avatar.js?v=20261215f" defer></script>
-<script src="team.js?v=20261215f" defer></script>
-<script src="cities.js?v=20261215f" defer></script>
-<script src="citylayers.js?v=20261215f" defer></script>
-<script src="app.js?v=20261215f" defer></script>
+<script src="avatar.js?v=20261215g" defer></script>
+<script src="team.js?v=20261215g" defer></script>
+<script src="cities.js?v=20261215g" defer></script>
+<script src="citylayers.js?v=20261215g" defer></script>
+<script src="app.js?v=20261215g" defer></script>
 </head>
 <body>
 <div id="draft-banner" class="banner" hidden>Draft: this notice hasn't been approved yet, so sign-up is off.</div>
@@ -247,8 +247,9 @@
     </div>
 
     <div data-panel="team" hidden>
-      <h2>Your planning team</h2>
-      <p class="muted">Arlo, your Steward, runs each trip and briefs a specialist for each part of it. Each one checks the others' work, and the inspector checks the whole plan before it reaches you. Nobody here books or pays: you do that on the seller's own page.</p>
+      <p class="coll-eyebrow team-eyebrow">Planning, never booking</p>
+      <h2 class="team-title">Your planning team</h2>
+      <p class="muted team-lede">Arlo runs each trip and briefs a specialist for each part. They check each other's work, and the inspector checks the whole plan before it reaches you. Nobody here books or pays: you do that on the seller's own page.</p>
       <ul id="team-list" class="team"></ul>
     </div>
 
