@@ -1050,26 +1050,47 @@
     const hold = async () => {
       if (!panel) return;
       const got = await Promise.all(HOLD_SCENES.slice(0, Math.max(1, most)).map((p) => photosFor({ place: p, scenic: true, trip_id: t.id }).then((r) => ({ p, r }))));
-      if (fillMontage(slot, got, most)) { slot.classList.add("ph-hold"); slot.append(el("span", { class: "hold-tag" }, "Photos until plans are set")); } else plain();
+      if (fillMontage(slot, got, most)) { slot.classList.add("ph-hold", "tinted", tintOf(t)); slot.append(el("span", { class: "hold-tag" }, "Photos until plans are set")); } else plain();
     };
     slot._fill = async () => {
       if (!place || !t.date_from) return hold();
       const asks = (most > 1 ? stops : [place]).map((p) => photosFor({ place: p, trip_id: t.id }).then((r) => ({ p, r })));
       const got = await Promise.all(asks);
-      fillMontage(slot, got, most) || (await hold());
+      if (fillMontage(slot, got, most)) slot.classList.add("tinted", tintOf(t)); else await hold();
     };
     if (photoSeen) photoSeen.observe(slot); else slot._fill();
     return slot;
   }
+  // One quiet credit line (his ask 15 Dec 11:51: much smaller, italic, shaded down), as photo sites and Apple's own
+  // pages do: author and licence, each linked to the photo's page, in one line along the bottom.
+  function creditLine(use) {
+    const line = el("span", { class: "mt-credits" }, "Photos: ");
+    use.forEach((q, i) => {
+      const c = q.x && q.x.credit, txt = c ? String(c.author).slice(0, 28) + " (" + String(c.licence).slice(0, 16) + ")" : (q.src || "LiteAPI");
+      line.append(i ? ", " : "", c && safeLink(c.page) ? extLink(c.page, txt, "") : txt);
+    });
+    return line;
+  }
+  function tintOf(t) { let h = 0; for (const c of String(t.id || t.title)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PANEL[h % PANEL.length].replace("ph-", "tint-"); }
   function fillMontage(slot, got, most) {
     const pics = [];
     for (const { p, r } of got) { const x = r.photos && r.photos[0]; if (x) pics.push({ x, p, src: r.source }); }
     for (const { p, r } of got) for (const x of (r.photos || []).slice(1)) if (pics.length < most && !pics.some((q) => q.x.url === x.url)) pics.push({ x, p, src: r.source });
     const use = pics.slice(0, Math.max(1, most));
     if (!use.length) return false;
-    const fig = (q, own) => el("span", { class: "mt-ph" }, el("img", { src: q.x.url, alt: q.p, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" }), own ? photoCredit(q.x, q.src) : "");
-    // A montage's credits sit together along its bottom edge, clear of the title over the top.
-    slot.replaceChildren(...(use.length === 1 ? [fig(use[0], true)] : [el("span", { class: "montage m-" + use.length }, ...use.map((q) => fig(q, false))), el("span", { class: "mt-credits" }, ...use.map((q) => photoCredit(q.x, q.src)))]));
+    // A photo that fails to load leaves the montage, which closes up around it (his screenshot: a broken Glacier Express tile).
+    const lay = () => {
+      const m = slot.querySelector(".montage"); if (!m) return;
+      const n = m.children.length; m.className = "montage m-" + n;
+      if (!n) { slot.replaceChildren(); slot.classList.add("ph-empty"); }
+      const keep = use.filter((q) => [...m.querySelectorAll("img")].some((i) => i.getAttribute("src") === q.x.url));
+      const old = slot.querySelector(".mt-credits"); if (old) old.replaceWith(creditLine(keep));
+    };
+    const fig = (q) => { const img = el("img", { src: q.x.url, alt: q.p, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" });
+      img.addEventListener("error", () => { img.parentElement && img.parentElement.remove(); lay(); }, { once: true });
+      return el("span", { class: "mt-ph" }, img); };
+    // Credits sit together in one quiet line along the bottom edge, clear of the title over the top.
+    slot.replaceChildren(el("span", { class: "montage m-" + use.length }, ...use.map(fig)), creditLine(use));
     slot.classList.remove("ph-empty");
     return true;
   }
@@ -1124,7 +1145,7 @@
     // A montage of rail journeys on the discovery card (his ask 15 Dec 10:36), searched as routes; any trip of his asks for them.
     const disc = el("span", { class: "hero-photo disc-photo ph-empty", "aria-hidden": "true" });
     if (trips.length) {
-      disc._fill = async () => fillMontage(disc, await Promise.all(DISCOVER_SCENES.map((p) => photosFor({ place: p, scenic: true, trip_id: trips[0].id }).then((r) => ({ p, r })))), 3);
+      disc._fill = async () => { if (fillMontage(disc, await Promise.all(DISCOVER_SCENES.map((p) => photosFor({ place: p, scenic: true, trip_id: trips[0].id }).then((r) => ({ p, r })))), 3)) disc.classList.add("tinted", "tint-blue"); };
       if (photoSeen) photoSeen.observe(disc); else disc._fill();
     }
     if (!ideas.length && door) parts.push(el("section", { class: "home-sec" }, el("button", { type: "button", class: "link idea-card discover-card", onclick: () => { openStart(false); door.click(); } },
