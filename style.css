@@ -1398,3 +1398,8 @@ details.add-more>.trav-form{margin:0;padding:0 16px 16px}
 .book-loyal{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:6px;font-size:.85rem}
 .book-loyal>span{padding:2px 10px;border-radius:999px;background:color-mix(in srgb,var(--blue) 10%,transparent)}
 li.point-card.flash-hl{box-shadow:0 0 0 3px var(--yellow),0 8px 20px rgba(22,24,29,.08);transition:box-shadow .3s}
+/* Which traveler is you (his note 15 Dec 15:29) */
+.me-pick .me-q{font:700 1.25rem/1.15 var(--board);margin:0 0 10px}
+.me-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.me-change{margin-top:6px}
+.who .me-tag{margin-left:8px;font-family:var(--sans);vertical-align:middle}

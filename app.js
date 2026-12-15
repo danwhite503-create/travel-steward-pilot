@@ -1060,12 +1060,40 @@
     f.home_city.value = (data && data.home_city) || ""; homeCity = f.home_city.value.trim();
     ready.name = !!f.display_name.value.trim(); ready.city = !!f.home_city.value.trim(); paintReady(); paintYou(); paintPoints();
   }
+  // Which traveler is you (his note 15 Dec 15:29, "I don't think You should include other people"): marked on the traveler
+  // from store v0.2.4; before that, remembered in this browser only.
+  let selfInStore = false, choosingMe = false;
+  const ME_KEY = "ts.me";
+  const meRow = () => {
+    const rows = travelerRows || [];
+    const marked = rows.find((t) => t.is_self === true); if (marked) return marked;
+    if (selfInStore) return null;
+    let id = null; try { id = localStorage.getItem(ME_KEY); } catch (_) { /* private mode */ }
+    return rows.find((t) => t.id === id) || null;
+  };
+  async function setMe(id) {
+    if (selfInStore) {
+      const a = await sb.from("travellers").update({ is_self: false }).eq("is_self", true);
+      const b = a.error ? a : await sb.from("travellers").update({ is_self: true }).eq("id", id);
+      if (b.error) return flash(explain(b.error), "bad");
+    } else { try { localStorage.setItem(ME_KEY, id); } catch (_) { return flash("This browser won't remember it (private mode?).", "bad"); } }
+    choosingMe = false; await loadTravellers();
+  }
   // The You tab's wallet (his ask 15 Dec 15:02, "the evergreen elements of your wallet"): every traveler's passport as a
   // Wallet card, measured against today (a trip's Wallet measures against its own dates), and the loyalty programmes.
   function paintYouPasses() {
     const box = $("#you-passes"); if (!box) return;
-    const rows = travelerRows || [];
-    if (!rows.length) { box.replaceChildren(el("p", { class: "muted small" }, "Add travelers on the Travelers tab, with passport expiry dates, and their passports show here.")); return; }
+    const all = travelerRows || [], me = meRow();
+    const goTravelers = () => { const t = $("[data-tab=travellers]"); if (t) t.click(); };
+    if (!all.length) { box.replaceChildren(el("p", { class: "muted small" }, "Add yourself on the Travelers tab, with your passport's expiry date, and it shows here."), el("button", { type: "button", class: "chip", onclick: goTravelers }, "Go to Travelers")); return; }
+    if (!me || choosingMe) {
+      box.replaceChildren(el("div", { class: "me-pick you-card" }, el("p", { class: "me-q" }, "Which traveler is you?"),
+        el("div", { class: "me-chips" }, ...all.map((t) => el("button", { type: "button", class: "chip" + (me && me.id === t.id ? " yes" : ""), onclick: () => setMe(t.id) }, [t.first_name, t.last_name].filter(Boolean).join(" ")))),
+        el("p", { class: "muted small" }, "Only your own passport shows here; everyone else stays on the Travelers tab. ", el("button", { type: "button", class: "link small", onclick: goTravelers }, "Not on the list? Add yourself")),
+        selfInStore ? "" : el("p", { class: "muted small" }, "Remembered in this browser for now.")));
+      return;
+    }
+    const rows = [me];
     const today = new Date().toISOString().slice(0, 10), soon = new Date(Date.now() + 182 * 864e5).toISOString().slice(0, 10);
     const ul = el("ul", { class: "list pass-list" });
     rows.forEach((t, i) => {
@@ -1073,12 +1101,12 @@
       const [kind, word] = !exp ? ["none", "Expiry not added"] : exp < today ? ["out", "Expired"] : exp < soon ? ["wait", "Under 6 months left · check before you book"] : ["ok", "Valid"];
       ul.append(el("li", { class: "pass-card pc-" + (i % 4) },
         el("span", { class: "pass-band", "aria-hidden": "true" }),
-        el("span", { class: "pass-label" }, (t.nationality ? t.nationality + " " : "") + "Passport"),
+        el("span", { class: "pass-label" }, "Your " + (t.nationality ? t.nationality + " " : "") + "passport"),
         el("span", { class: "who pass-name" }, [t.first_name, t.last_name].filter(Boolean).join(" ")),
         el("span", { class: "muted grow pass-meta" }, exp ? "Expires " + fmtDate(exp).replace(/^[A-Za-z]{3}, /, "") : "Add the expiry date on the Travelers tab"),
         el("span", { class: "fold-pill pass-pill p-" + kind }, word)));
     });
-    box.replaceChildren(ul);
+    box.replaceChildren(ul, el("button", { type: "button", class: "link small me-change", onclick: () => { choosingMe = true; paintYouPasses(); } }, "Not you? Change"));
   }
   // The You tab's header card (redesign, his screenshot 15 Dec 14:52): the badge beside the name and home city.
   function paintYou() {
@@ -1097,7 +1125,10 @@
 
   // ---------- travellers ----------
   async function loadTravellers() {
-    const { data, error } = await sb.from("travellers").select("id, first_name, last_name, nationality, passport_expires").order("created_at");
+    const cols = "id, first_name, last_name, nationality, passport_expires";
+    let { data, error } = await sb.from("travellers").select(cols + ", is_self").order("created_at");
+    selfInStore = !error;
+    if (error && error.code === "42703") ({ data, error } = await sb.from("travellers").select(cols).order("created_at"));   // before store v0.2.4
     if (error) return flash(explain(error), "bad");
     const ul = $("#traveller-list"); ul.replaceChildren();
     const rows = data || [];
@@ -1112,7 +1143,7 @@
         : exp < soon ? el("span", { class: "fold-pill p-watch", title: "Passport expires " + fmtDate(exp) }, "Expires " + when)
         : el("span", { class: "fold-pill p-ok", title: "Passport valid to " + fmtDate(exp) }, "Valid to " + when);
       ul.append(el("li", { class: "trav-card pc-" + (i % 4) }, el("span", { class: "trav-initial", "aria-hidden": "true" }, String(t.first_name || "?").slice(0, 1).toUpperCase()),
-        el("div", { class: "trav-body" }, el("span", { class: "who" }, [t.first_name, t.last_name].filter(Boolean).join(" ")),
+        el("div", { class: "trav-body" }, el("span", { class: "who" }, [t.first_name, t.last_name].filter(Boolean).join(" "), meRow() && meRow().id === t.id ? el("span", { class: "fold-pill p-src me-tag" }, "You") : ""),
           el("span", { class: "trav-meta" }, t.nationality || exp ? el("span", { class: "trav-nat" }, t.nationality ? t.nationality + " passport" : "Passport") : "", pill)),
         el("button", { type: "button", class: "link", "aria-label": "Remove " + t.first_name, onclick: async () => {
           if (!(await confirmBox("Remove " + t.first_name + "?"))) return;
