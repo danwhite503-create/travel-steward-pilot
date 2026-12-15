@@ -1160,3 +1160,53 @@ details.add-more>.place-add{margin:0;padding:0 16px 16px;border:0;background:non
 .trip-tabs{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .trip-tabs::-webkit-scrollbar{display:none}
 .trip-tabs>[role=tab]{flex:0 0 auto;white-space:nowrap}
+/* The suitcase by dimension (D-586): Critical, then Nice to have; how many; what it's for. */
+#pack-list>li.pack-need{display:flex;justify-content:space-between;align-items:baseline;margin:26px 0 2px;padding:0 2px;font:700 1.3rem/1.15 var(--board)}
+#pack-list>li.pack-need:first-child{margin-top:4px}
+#pack-list>li.pack-need .pn-count{font:500 .85rem/1 var(--sans,inherit);color:var(--muted)}
+#pack-list>li.pack-need.pn-critical .pn-title::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red);margin-right:8px;vertical-align:middle}
+#pack-list>li.pack-need+li.pack-cat{margin-top:8px}
+.pack-qty{font-weight:700;color:var(--muted)}
+#pack-list .pack-why{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.pack-flip{border:1px solid var(--rule);background:none;color:var(--muted);border-radius:999px;font-size:.75rem;font-weight:600;padding:2px 10px;min-height:28px;cursor:pointer}
+.pk-critical .pack-flip{border-color:var(--red);color:var(--red)}
+#pack-add{flex-wrap:wrap;border-radius:18px;padding:8px 8px 8px 16px;gap:6px}
+#pack-add input[name=item]{flex:1 1 100%}
+#pack-add select,#pack-add input[name=qty]{flex:0 0 auto;min-height:40px;border:1px solid var(--rule);border-radius:10px;background:var(--surface);padding:0 8px}
+#pack-add input[name=qty]{width:6.5em}
+#pack-add input[name=for]{flex:1 1 10em;min-height:40px;border:1px solid var(--rule);border-radius:10px;padding:0 10px}
+#pack-list>li.pack-item>.pack-why{margin:-4px 0 4px 38px;padding-left:0;justify-content:flex-start}
+#pack-list>li.pack-item>label{gap:12px}
+/* Wallet loyalty (D-586): a summary, programmes by kind, setup checklist. */
+#wallet-points h3{font:700 1.75rem/1.1 var(--board);margin:0 0 12px}
+.loyal-sum{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:18px;background:var(--surface);box-shadow:0 1px 0 var(--rule),0 8px 20px rgba(22,24,29,.08);margin-bottom:6px}
+.loyal-sum .ls-n{font:800 2.2rem/1 var(--board);color:var(--green)}
+.loyal-sum .ls-right{display:flex;flex-direction:column;gap:2px}
+h4.pt-kind{margin:20px 2px 8px;font:700 1.15rem/1.2 var(--board);color:var(--muted);text-transform:none;letter-spacing:0}
+.points-list>li.point-card{display:flex;flex-direction:column;gap:6px;position:relative;padding:14px 16px 12px 20px;overflow:hidden}
+.point-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--muted)}
+.point-card.pc-airline::before{background:var(--blue)}.point-card.pc-hotel::before{background:var(--purple)}.point-card.pc-rail::before{background:var(--green)}.point-card.pc-card::before{background:var(--yellow)}
+.pt-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pt-mid{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pt-bal strong{font:800 1.5rem/1 var(--board)}
+.pt-bal.none{color:var(--muted);font-style:italic}
+.pt-when{font-size:.8rem;color:var(--muted)}
+.pt-when.stale{color:var(--red);font-weight:600}
+.pt-acts{display:flex;align-items:center;gap:10px}
+.pt-acts button.link[aria-label^="Remove"]{margin-left:auto}
+.point-upd{display:flex;gap:8px;align-items:center}
+.point-upd input{flex:1;min-height:40px}
+details.add-more>.prog-pick,details.add-more>.points-add{margin:0;padding:0 16px 16px;border:0;background:none}
+.prog-set{border:0;margin:0 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.prog-set legend{font-weight:700;margin-bottom:6px;padding:0}
+.prog-opt{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:999px;border:1.5px solid var(--rule);cursor:pointer;font-size:.9rem}
+.prog-opt input{margin:0}
+.prog-opt:has(input:checked){border-color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.prog-opt.on{opacity:.6;cursor:default}
+.points-list>li.point-card{align-items:stretch;text-align:left}
+.points-list>li.point-card .pt-top,.points-list>li.point-card .pt-acts{justify-content:flex-start}
+.points-list>li.point-card .pt-mid{justify-content:flex-start;gap:4px 12px}
+/* Agent levers (D-586, P-21 pilot) */
+.lever-sheet{margin-top:10px}
+details.add-more>.lever-form{margin:0;padding:0 16px 16px}
+.lever-form .lever select{width:100%}
