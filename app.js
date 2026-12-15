@@ -1037,18 +1037,27 @@
     const rows = data || [];
     travelerRows = rows;
     ready.travelers = rows.length; ready.traveler = rows.length > 0; paintReady();
-    for (const t of data || []) {
-      ul.append(el("li", {}, el("span", { class: "who" }, [t.first_name, t.last_name].filter(Boolean).join(" ")),
-        el("span", { class: "muted grow" }, [t.nationality, t.passport_expires && "passport expires " + fmtDate(t.passport_expires).replace(/^[A-Za-z]{3}, /, "")].filter(Boolean).join(", ")),
-        el("button", { type: "button", class: "link", onclick: async () => {
+    // In the redesign (his screenshot 15 Dec 14:33): one grouped list, an initial in a line colour, the passport as a pill.
+    const today = new Date().toISOString().slice(0, 10), soon = new Date(Date.now() + 182 * 864e5).toISOString().slice(0, 10);
+    (data || []).forEach((t, i) => {
+      const exp = t.passport_expires, when = exp ? new Date(exp + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }) : "";
+      const pill = !exp ? el("span", { class: "fold-pill p-none" }, t.nationality ? "No expiry date" : "No passport details")
+        : exp < today ? el("span", { class: "fold-pill p-out", title: "Passport expired " + fmtDate(exp) }, "Expired " + when)
+        : exp < soon ? el("span", { class: "fold-pill p-watch", title: "Passport expires " + fmtDate(exp) }, "Expires " + when)
+        : el("span", { class: "fold-pill p-ok", title: "Passport valid to " + fmtDate(exp) }, "Valid to " + when);
+      ul.append(el("li", { class: "trav-card pc-" + (i % 4) }, el("span", { class: "trav-initial", "aria-hidden": "true" }, String(t.first_name || "?").slice(0, 1).toUpperCase()),
+        el("div", { class: "trav-body" }, el("span", { class: "who" }, [t.first_name, t.last_name].filter(Boolean).join(" ")),
+          el("span", { class: "trav-meta" }, t.nationality || exp ? el("span", { class: "trav-nat" }, t.nationality ? t.nationality + " passport" : "Passport") : "", pill)),
+        el("button", { type: "button", class: "link", "aria-label": "Remove " + t.first_name, onclick: async () => {
           if (!(await confirmBox("Remove " + t.first_name + "?"))) return;
           const r = await sb.from("travellers").delete().eq("id", t.id);
           if (r.error) return flash(explain(r.error), "bad");
           await loadTravellers();
           await dropFromBriefs(t.id);
         } }, "Remove")));
-    }
+    });
     if (!(data || []).length) ul.append(el("li", { class: "empty" }, "No travelers yet. Add yourself first, then anyone coming with you."));
+    const add = $("#traveller-add"); if (add && !(data || []).length) add.open = true;
   }
   $("#traveller-new").addEventListener("submit", async (e) => {
     e.preventDefault();

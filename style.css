@@ -1326,3 +1326,31 @@ details.add-more>.place-file{margin:0;padding:0 16px 16px}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .team li.lead{background:#1f2533;box-shadow:0 0 0 1px #353c4f}:root:not([data-theme=light]) .team li.tm-around{--c:#e0b84a}}
 :root[data-theme=dark] .team li.lead{background:#1f2533;box-shadow:0 0 0 1px #353c4f}
 :root[data-theme=dark] .team li.tm-around{--c:#e0b84a}
+
+/* Travelers in the redesign (his screenshot 15 Dec 14:33): the Team page's title, one grouped list with each person's
+   initial in a line colour and the passport as a pill, the add form behind "+ Add a traveler". */
+[data-panel=travellers]>.page-title,[data-panel=team]>.page-title{font:800 clamp(2rem,7vw,2.6rem)/1.05 var(--board);margin:0 0 8px;letter-spacing:-.005em}
+[data-panel=travellers]>.page-eyebrow{margin:8px 0 2px}
+[data-panel=travellers]>.page-lede{margin:0 0 18px;max-width:60ch}
+.trav-list{list-style:none;margin:0;padding:0;border-radius:18px;overflow:hidden;background:var(--surface);box-shadow:0 1px 0 var(--rule),0 8px 20px rgba(22,24,29,.08)}
+.trav-list>li.trav-card{display:flex;align-items:center;gap:14px;padding:14px 12px 14px 16px;min-height:72px}
+.trav-list>li.trav-card+li.trav-card{box-shadow:inset 0 1px 0 var(--rule)}
+.trav-initial{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--c,#d33e29);color:#fff;font:700 1.3rem/1 var(--board)}
+.trav-card.pc-0{--c:#d33e29}.trav-card.pc-1{--c:#2457c5}.trav-card.pc-2{--c:#1f7a4d}.trav-card.pc-3{--c:#b8860b}
+.trav-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.trav-card .who{font:700 1.35rem/1.1 var(--board)}
+.trav-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.trav-meta .fold-pill.p-watch{margin-left:0}
+.fold-pill.p-none{color:var(--muted);border-color:var(--rule)}
+.trav-card button.link{color:var(--muted);font-weight:500;min-height:40px;padding:0 6px}
+.trav-list>li.empty{padding:16px;color:var(--muted)}
+details.add-more>.trav-form{margin:0;padding:0 16px 16px}
+.trav-form .row{flex-wrap:wrap}
+.trav-form .field{min-width:0;flex:1 1 140px}
+.trav-form input{width:100%;min-width:0;box-sizing:border-box}
+.trav-form input[type=date]{-webkit-appearance:none;appearance:none;min-height:44px}
+.trav-form button[type=submit]{border-radius:999px;min-height:48px;align-self:flex-start;padding:0 28px}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .trav-list{background:#1f2533;box-shadow:0 0 0 1px #353c4f}}
+:root[data-theme=dark] .trav-list{background:#1f2533;box-shadow:0 0 0 1px #353c4f}
+.trav-nat{font-size:.85rem;color:var(--muted)}
+.trav-meta .fold-pill{white-space:nowrap}

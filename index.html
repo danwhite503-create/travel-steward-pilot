@@ -7,15 +7,15 @@
 <meta name="referrer" content="no-referrer">
 <title>Trip pilot</title>
 <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261215g">
+<link rel="stylesheet" href="style.css?v=20261215h">
 <script src="config.js"></script>
 <script src="vendor/supabase-js-2.45.4/supabase.js"></script>
 <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
-<script src="avatar.js?v=20261215g" defer></script>
-<script src="team.js?v=20261215g" defer></script>
-<script src="cities.js?v=20261215g" defer></script>
-<script src="citylayers.js?v=20261215g" defer></script>
-<script src="app.js?v=20261215g" defer></script>
+<script src="avatar.js?v=20261215h" defer></script>
+<script src="team.js?v=20261215h" defer></script>
+<script src="cities.js?v=20261215h" defer></script>
+<script src="citylayers.js?v=20261215h" defer></script>
+<script src="app.js?v=20261215h" defer></script>
 </head>
 <body>
 <div id="draft-banner" class="banner" hidden>Draft: this notice hasn't been approved yet, so sign-up is off.</div>
@@ -301,21 +301,23 @@
     </div>
 
     <div data-panel="travellers" hidden>
-      <h2>Travelers</h2>
-      <p class="muted">The people you travel with, you included. Only a passport's expiry date is kept, never its number.</p>
-      <ul id="traveller-list" class="list"></ul>
-      <form id="traveller-new" class="stack panel">
-        <h3>Add a traveler</h3>
+      <p class="coll-eyebrow page-eyebrow">Who's coming</p>
+      <h2 class="page-title">Travelers</h2>
+      <p class="muted page-lede">The people you travel with, you included. Only a passport's expiry date is kept, never its number.</p>
+      <ul id="traveller-list" class="trav-list"></ul>
+      <details class="add-more" id="traveller-add"><summary>Add a traveler</summary>
+      <form id="traveller-new" class="stack trav-form">
         <div class="row">
           <label class="field">First name <input name="first_name" maxlength="60" required></label>
           <label class="field">Last name <input name="last_name" maxlength="60"></label>
         </div>
         <div class="row">
-          <label class="field">Nationality (2 letters, e.g. US) <input name="nationality" maxlength="2" pattern="[A-Za-z]{2}"></label>
+          <label class="field">Nationality (e.g. US) <input name="nationality" maxlength="2" pattern="[A-Za-z]{2}"></label>
           <label class="field">Passport expires <input type="date" name="passport_expires"></label>
         </div>
         <button type="submit">Add</button>
       </form>
+      </details>
     </div>
 
     <div data-panel="prefs" hidden>
