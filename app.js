@@ -160,9 +160,17 @@
       : null);
   if (!sb) { $("#config-banner").hidden = false; $("#view-consent").hidden = false; $("#consent-submit").disabled = true; return; }
 
-  let user = null, trips = [], current = null;
+  let user = null, trips = [], current = null, homeCity = "";
 
   // ---------- consent and sign-in ----------
+  // Agree to all (his ask 15 Dec 10:35): one tap ticks the three; the three stay shown, and ticking them one by one works too.
+  (function agreeAll() {
+    const f = $("#consent-form"), all = $("#agree-all"); if (!f || !all) return;
+    const boxes = () => [f.adult, f.agree, f.others];
+    const sync = () => { const n = boxes().filter((b) => b.checked).length; all.checked = n === 3; all.indeterminate = n > 0 && n < 3; };
+    all.addEventListener("change", () => { for (const b of boxes()) b.checked = all.checked; sync(); });
+    for (const b of boxes()) b.addEventListener("change", sync);
+  })();
   $("#consent-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target;
@@ -900,7 +908,7 @@
     if (error) return flash(explain(error), "bad");
     const f = $("#profile-form");
     f.display_name.value = (data && data.display_name) || "";
-    f.home_city.value = (data && data.home_city) || "";
+    f.home_city.value = (data && data.home_city) || ""; homeCity = f.home_city.value.trim();
     ready.name = !!f.display_name.value.trim(); ready.city = !!f.home_city.value.trim(); paintReady();
   }
   $("#profile-form").addEventListener("submit", async (e) => {
@@ -987,10 +995,24 @@
   const DAY = 864e5;
   const todayUTC = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
   const dayOf = (s) => (s ? Date.parse(s + "T00:00:00Z") : NaN);
+  // The trip's places from its title (his screenshot 15 Dec 10:36: "NYC to Japan: ski, cities and monkeys" found none):
+  // each stop cut at a colon, a dash or brackets; home (NYC, New York, or the home city on his profile) left out.
+  function tripStops(t) {
+    const home = String(homeCity || "").toLowerCase();
+    const parts = String(t.title || "").split(/\s*(?:→|->|–|—|\/| to |, then | and then )\s*/i)
+      .map((p) => p.split(/[:(|]| - /)[0].replace(/\b(trip|weekend|holiday|vacation)\b/gi, "").trim())
+      .filter((p) => /^[\p{L} .'-]{2,40}$/u.test(p));
+    const out = [];
+    parts.forEach((p, i) => {
+      const lp = p.toLowerCase();
+      if (i === 0 && parts.length > 1 && (/^(nyc|new york( city)?|home|brooklyn|manhattan)$/i.test(p) || (home && (lp === home || home.startsWith(lp))))) return;
+      if (!out.some((x) => x.toLowerCase() === lp)) out.push(p);
+    });
+    return out.slice(0, 3);
+  }
   function tripPlace(t) {
-    const parts = String(t.title || "").split(/\s*(?:→|->|–| to )\s*/);
-    const last = parts.length > 1 ? parts[parts.length - 1].trim() : "";
-    return /^[\p{L} .'-]{2,40}$/u.test(last) ? last : "";
+    const st = tripStops(t);
+    return st.length ? st[st.length - 1] : "";
   }
   function planLine(t) {
     if (!plans[t.id]) return "";
@@ -1017,17 +1039,61 @@
     slot.className = slot.className.replace(/\bph-empty\b/, "").trim() + " ph-none " + PANEL[h % PANEL.length];
     slot.replaceChildren(el("span", { class: "ph-none-name" }, text)); slot.setAttribute("aria-hidden", "true");
   }
-  function placePhoto(t, cls, label = true, panel = true) {
-    const place = tripPlace(t), slot = el("span", { class: cls + " ph-empty", "aria-hidden": "true" });
-    const fallback = () => { if (panel) plainPanel(slot, t, label ? (place || String(t.title || "")) : ""); };   // the trip page's banner just stays out of the way
-    if (!place) { fallback(); return slot; }
+  // A montage like a Photos memory or an Apple Store card (his ask 15 Dec 10:36): up to `most` pictures, one per stop
+  // first, then more of the first place; one fills the card, two sit side by side, three are one large and two stacked.
+  function placePhoto(t, cls, label = true, panel = true, most = 1) {
+    const stops = tripStops(t), place = stops.length ? stops[stops.length - 1] : "";
+    const slot = el("span", { class: cls + " ph-empty", "aria-hidden": "true" });
+    const plain = () => { if (panel) plainPanel(slot, t, label ? (place || String(t.title || "")) : ""); };   // the trip page's banner just stays out of the way
+    // Generic holds (his ask 15 Dec 10:52): a trip whose place isn't settled yet (no dates, or no place in its title, or
+    // none found) shows rail-journey photos marked as a placeholder, until its plans give it a place of its own.
+    const hold = async () => {
+      if (!panel) return;
+      const got = await Promise.all(HOLD_SCENES.slice(0, Math.max(1, most)).map((p) => photosFor({ place: p, scenic: true, trip_id: t.id }).then((r) => ({ p, r }))));
+      if (fillMontage(slot, got, most)) { slot.classList.add("ph-hold"); slot.append(el("span", { class: "hold-tag" }, "Photos until plans are set")); } else plain();
+    };
     slot._fill = async () => {
-      const r = await photosFor({ place, trip_id: t.id }); const x = r.photos && r.photos[0]; if (!x) { fallback(); return; }
-      slot.replaceChildren(el("img", { src: x.url, alt: place, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" }), photoCredit(x, r.source));
-      slot.classList.remove("ph-empty");
+      if (!place || !t.date_from) return hold();
+      const asks = (most > 1 ? stops : [place]).map((p) => photosFor({ place: p, trip_id: t.id }).then((r) => ({ p, r })));
+      const got = await Promise.all(asks);
+      fillMontage(slot, got, most) || (await hold());
     };
     if (photoSeen) photoSeen.observe(slot); else slot._fill();
     return slot;
+  }
+  function fillMontage(slot, got, most) {
+    const pics = [];
+    for (const { p, r } of got) { const x = r.photos && r.photos[0]; if (x) pics.push({ x, p, src: r.source }); }
+    for (const { p, r } of got) for (const x of (r.photos || []).slice(1)) if (pics.length < most && !pics.some((q) => q.x.url === x.url)) pics.push({ x, p, src: r.source });
+    const use = pics.slice(0, Math.max(1, most));
+    if (!use.length) return false;
+    const fig = (q, own) => el("span", { class: "mt-ph" }, el("img", { src: q.x.url, alt: q.p, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" }), own ? photoCredit(q.x, q.src) : "");
+    // A montage's credits sit together along its bottom edge, clear of the title over the top.
+    slot.replaceChildren(...(use.length === 1 ? [fig(use[0], true)] : [el("span", { class: "montage m-" + use.length }, ...use.map((q) => fig(q, false))), el("span", { class: "mt-credits" }, ...use.map((q) => photoCredit(q.x, q.src)))]));
+    slot.classList.remove("ph-empty");
+    return true;
+  }
+  const DISCOVER_SCENES = ["Bernina Express", "Flåm Railway", "Glacier Express"];
+  const HOLD_SCENES = ["Glacier Express", "Flåm Railway", "Bernina Express"];
+  // A trip already taken, added from Look back (his ask 15 Dec 10:37: Greenport, Stockholm and Copenhagen, Chicago and
+  // Madison): a title and its dates, in the past. Nothing else is asked; the trip opens like any other.
+  function pastTripForm() {
+    const f = el("form", { class: "stack past-add", autocomplete: "off" },
+      el("label", { class: "field" }, "Where", el("input", { name: "title", maxlength: "120", required: "", placeholder: "e.g. Stockholm → Copenhagen" })),
+      el("div", { class: "row" }, el("label", { class: "field" }, "From", el("input", { type: "date", name: "from", required: "" })), el("label", { class: "field" }, "To", el("input", { type: "date", name: "to", required: "" }))),
+      el("button", { type: "submit" }, "Add to past trips"));
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = f.elements.namedItem("title").value.replace(/\s+/g, " ").trim(), from = f.elements.namedItem("from").value, to = f.elements.namedItem("to").value;
+      if (!title || !from || !to) return flash("Add where, and both dates.", "bad");
+      if (to < from) return flash("The trip ends before it starts.", "bad");
+      if (dayOf(to) >= todayUTC()) return flash("That trip hasn't finished yet: start it with New trip instead.", "bad");
+      const nk = neverKept(title); if (nk) return flash("Not saved: this looks like " + nk + ", which the pilot never keeps.", "bad");
+      const r = await sb.from("trips").insert({ title, date_from: from, date_to: to });
+      if (r.error) return flash(explain(r.error), "bad");
+      flash(title + " added to your past trips.", "ok"); loadTrips();
+    });
+    return addMore("Add a past trip", f, "pasttrip", false);
   }
   function paintHome() {
     const box = $("#trip-list"); if (!box) return;
@@ -1043,7 +1109,7 @@
         const days = Math.round((dayOf(t.date_from) - now) / DAY);
         const when = days > 1 ? "in " + days + " days" : days === 1 ? "tomorrow" : days === 0 ? "today" : "under way";
         row.append(el("li", {}, el("button", { type: "button", class: "link hero-card", onclick: () => openTrip(t.id) },
-          placePhoto(t, "hero-photo", false),
+          placePhoto(t, "hero-photo", false, true, 3),
           el("span", { class: "hero-top" }, el("span", { class: "hero-eyebrow" }, (i ? "Then" : "Up next") + " · " + when), el("span", { class: "hero-title" }, t.title)),
           el("span", { class: "hero-foot" }, el("span", { class: "hero-lines" }, el("span", { class: "hero-meta" }, tripMeta(t)), el("span", { class: "hero-status" }, planLine(t))), el("span", { class: "hero-open", "aria-hidden": "true" }, "Open")))));
       });
@@ -1055,7 +1121,14 @@
       el("span", { class: "idea-top" }, el("span", { class: "idea-eyebrow" }, "Idea · no dates yet"), el("span", { class: "idea-title" }, t.title)),
       el("span", { class: "idea-foot" }, el("span", { class: "idea-meta" }, tripMeta(t) || "With Arlo", planLine(t) ? " · " : "", planLine(t)), el("span", { class: "idea-open", "aria-hidden": "true" }, "Explore")))));
     const door = document.querySelector('[data-door="explore"]');
+    // A montage of rail journeys on the discovery card (his ask 15 Dec 10:36), searched as routes; any trip of his asks for them.
+    const disc = el("span", { class: "hero-photo disc-photo ph-empty", "aria-hidden": "true" });
+    if (trips.length) {
+      disc._fill = async () => fillMontage(disc, await Promise.all(DISCOVER_SCENES.map((p) => photosFor({ place: p, scenic: true, trip_id: trips[0].id }).then((r) => ({ p, r })))), 3);
+      if (photoSeen) photoSeen.observe(disc); else disc._fill();
+    }
     if (!ideas.length && door) parts.push(el("section", { class: "home-sec" }, el("button", { type: "button", class: "link idea-card discover-card", onclick: () => { door.click(); (document.getElementById("trip-start") || box).scrollIntoView({ block: "start" }); } },
+      disc,
       el("span", { class: "idea-top" }, el("span", { class: "idea-eyebrow" }, "Exploring ideas"), el("span", { class: "idea-title" }, "Help me find somewhere")),
       el("span", { class: "idea-foot" }, el("span", { class: "idea-meta" }, "Arlo suggests places by season, budget and feel"), el("span", { class: "idea-open", "aria-hidden": "true" }, "Explore")))));
     const tileOf = (t, eyebrow) => el("li", {}, el("button", { type: "button", class: "link trip-tile", onclick: () => openTrip(t.id) },
@@ -1064,8 +1137,10 @@
     const coll = (eyebrow, title, list, empty) => el("section", { class: "home-sec home-coll" }, el("div", { class: "coll-head" }, el("p", { class: "coll-eyebrow" }, eyebrow), el("h3", {}, title)),
       list.length ? el("ul", { class: "tile-row", "aria-label": title }, ...list) : el("p", { class: "coll-empty muted" }, empty));
     // Past trips always have their place, even before there are any (his screenshot 21:08: the section was missing).
-    parts.push(coll("Look back", "Your past trips", past.map((t) => tileOf(t, new Date(dayOf(t.date_from)).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }))),
-      "Trips you've finished come here, with their notes and photos."));
+    const pastSec = coll("Look back", "Your past trips", past.map((t) => tileOf(t, new Date(dayOf(t.date_from)).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }))),
+      "Trips you've finished come here, with their notes and photos. Add ones you took before the pilot below.");
+    pastSec.append(pastTripForm());
+    parts.push(pastSec);
     box.replaceChildren(...parts);
     if (!trips.length) box.append(el("p", { class: "empty muted" }, CFG.STEWARD_LIVE === true ? "No trips yet. Tell Arlo about one below." : "No trips yet. Add your first below: a title is enough to start, and dates help the planner."));
   }

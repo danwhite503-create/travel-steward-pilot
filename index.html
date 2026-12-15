@@ -7,15 +7,15 @@
 <meta name="referrer" content="no-referrer">
 <title>Trip pilot</title>
 <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261215b">
+<link rel="stylesheet" href="style.css?v=20261215c">
 <script src="config.js"></script>
 <script src="vendor/supabase-js-2.45.4/supabase.js"></script>
 <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
-<script src="avatar.js?v=20261215b" defer></script>
-<script src="team.js?v=20261215b" defer></script>
-<script src="cities.js?v=20261215b" defer></script>
-<script src="citylayers.js?v=20261215b" defer></script>
-<script src="app.js?v=20261215b" defer></script>
+<script src="avatar.js?v=20261215c" defer></script>
+<script src="team.js?v=20261215c" defer></script>
+<script src="cities.js?v=20261215c" defer></script>
+<script src="citylayers.js?v=20261215c" defer></script>
+<script src="app.js?v=20261215c" defer></script>
 </head>
 <body>
 <div id="draft-banner" class="banner" hidden>Draft: this notice hasn't been approved yet, so sign-up is off.</div>
@@ -42,7 +42,7 @@
     <p class="lede">Trains before short flights. A carbon limit for every day. Local, independent places to stay and eat. <span data-cfg="PILOT_NAME"></span> plans one real trip with you and shows what each choice costs in time, money and carbon. It never books or pays: you book on the seller's own page.</p>
     <ol class="steps" aria-label="How to join">
       <li><span class="bullet b-red" aria-hidden="true">1</span>Read what's kept and who sees it</li>
-      <li><span class="bullet b-yellow" aria-hidden="true">2</span>Tick the three boxes</li>
+      <li><span class="bullet b-yellow" aria-hidden="true">2</span>Agree to all, or tick each box</li>
       <li><span class="bullet b-blue" aria-hidden="true">3</span>Sign in with Google</li>
     </ol>
     </div>
@@ -61,9 +61,12 @@
     </div>
     <form id="consent-form" class="panel agree" novalidate>
       <h3>Your agreement</h3>
+      <label class="check check-all"><input type="checkbox" id="agree-all"> <span><strong>Agree to all</strong> <span class="muted">Ticks the three below</span></span></label>
+      <div class="check-group">
       <label class="check"><input type="checkbox" name="adult" required> I'm 18 or over.</label>
       <label class="check"><input type="checkbox" name="agree" required> I've read this, and I agree to my data being kept and used as described, without a lawyer's review.</label>
       <label class="check"><input type="checkbox" name="others" required> Anyone I add to a trip has agreed.</label>
+      </div>
       <button type="submit" id="consent-submit">Agree and sign in with Google</button>
       <p class="muted" id="signin-note">You sign in with your Google account. The pilot is invite-only: use the Google account for the email you gave <span data-cfg="OPERATOR_NAME"></span>; any other is turned away. Your agreement is saved once you're signed in.</p>
       <p class="muted">Questions: <span data-cfg="CONTACT"></span></p>

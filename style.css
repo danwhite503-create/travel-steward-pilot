@@ -1210,3 +1210,37 @@ details.add-more>.prog-pick,details.add-more>.points-add{margin:0;padding:0 16px
 .lever-sheet{margin-top:10px}
 details.add-more>.lever-form{margin:0;padding:0 16px 16px}
 .lever-form .lever select{width:100%}
+/* Sign-in page in the redesign (his ask 15 Dec 10:35): cards like the rest of the app, the agreement as a grouped list
+   with Agree to all on top. */
+#view-consent .hero h2{font:800 clamp(2rem,7vw,2.8rem)/1.05 var(--board);letter-spacing:-.005em}
+#view-consent .panel.terms,#view-consent .panel.agree{border:0;border-radius:22px;box-shadow:0 1px 0 var(--rule),0 10px 26px rgba(22,24,29,.08);padding:22px 20px}
+#view-consent .panel.terms h3,#view-consent .panel.agree h3{font:700 1.75rem/1.1 var(--board);margin:0 0 6px}
+#view-consent .panel.agree{border-top:0}
+.agree .check{margin:0;padding:14px 16px;align-items:center;max-width:none;background:var(--surface)}
+.agree .check input{width:24px;height:24px;margin:0}
+.agree .check-all{margin:14px 0 10px;border-radius:16px;border:1.5px solid var(--ink);font-size:1.05rem}
+.agree .check-all .muted{font-size:.85rem;font-weight:400}
+.agree .check-group{border-radius:16px;overflow:hidden;border:1px solid var(--rule);margin-bottom:6px}
+.agree .check-group .check+.check{border-top:1px solid var(--rule)}
+#consent-submit{border-radius:999px;min-height:56px}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) #view-consent .panel.terms,:root:not([data-theme=light]) #view-consent .panel.agree{background:#1f2533;box-shadow:0 0 0 1px #353c4f}}
+:root[data-theme=dark] #view-consent .panel.terms,:root[data-theme=dark] #view-consent .panel.agree{background:#1f2533;box-shadow:0 0 0 1px #353c4f}
+/* Montages like a Photos memory or an Apple Store card (his ask 15 Dec 10:36). */
+.montage{display:grid;width:100%;height:100%;gap:3px}
+.montage.m-2{grid-template-columns:3fr 2fr}
+.montage.m-3{grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr}
+.montage.m-3>.mt-ph:first-child{grid-row:1/3}
+.mt-ph{position:relative;overflow:hidden;display:block;min-height:0;height:100%}
+.mt-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.mt-ph .photo-credit{max-width:88%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.58rem}
+.trips-home .disc-photo{height:190px;border-radius:0}
+.trips-home .disc-photo.ph-empty{height:0}
+.trips-home .disc-photo::after{display:none}
+.trips-home button.discover-card{overflow:hidden}
+details.add-more>.past-add{margin:0;padding:0 16px 16px}
+.home-coll details.add-more{margin:12px 18px 4px}
+.mt-credits{position:absolute;left:6px;right:6px;bottom:6px;display:flex;flex-wrap:wrap;gap:3px;justify-content:flex-end;z-index:2;pointer-events:auto}
+.mt-credits .photo-credit{position:static;max-width:32%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.56rem}
+.mt-credits a.photo-credit,.mt-credits a.photo-credit:visited{color:#fff}
+.hold-tag{position:absolute;left:8px;top:8px;z-index:2;font-size:.62rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:rgba(22,24,29,.62);color:#fff;padding:3px 8px;border-radius:999px}
+.hero-photo .hold-tag{top:auto;bottom:34px;left:12px}
