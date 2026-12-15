@@ -1018,7 +1018,13 @@
     const f = $("#profile-form");
     f.display_name.value = (data && data.display_name) || "";
     f.home_city.value = (data && data.home_city) || ""; homeCity = f.home_city.value.trim();
-    ready.name = !!f.display_name.value.trim(); ready.city = !!f.home_city.value.trim(); paintReady();
+    ready.name = !!f.display_name.value.trim(); ready.city = !!f.home_city.value.trim(); paintReady(); paintYou();
+  }
+  // The You tab's header card (redesign, his screenshot 15 Dec 14:52): the badge beside the name and home city.
+  function paintYou() {
+    const f = $("#profile-form"), n = $("#you-name"), c = $("#you-city"); if (!f || !n || !c) return;
+    n.textContent = f.display_name.value.trim() || "Add your name";
+    c.textContent = f.home_city.value.trim() ? "Home: " + f.home_city.value.trim() : "Home city not set";
   }
   $("#profile-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1026,7 +1032,7 @@
     const row = { user_id: user.id, display_name: f.display_name.value.trim(), home_city: f.home_city.value.trim() || null, updated_at: new Date().toISOString() };
     const { error } = await sb.from("profiles").upsert(row, { onConflict: "user_id" });
     if (error) return flash(explain(error), "bad");
-    flash("Saved.", "ok"); ready.name = !!row.display_name; ready.city = !!row.home_city; paintReady();
+    flash("Saved.", "ok"); ready.name = !!row.display_name; ready.city = !!row.home_city; paintReady(); paintYou();
   });
 
   // ---------- travellers ----------

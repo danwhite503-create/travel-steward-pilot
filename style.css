@@ -1354,3 +1354,34 @@ details.add-more>.trav-form{margin:0;padding:0 16px 16px}
 :root[data-theme=dark] .trav-list{background:#1f2533;box-shadow:0 0 0 1px #353c4f}
 .trav-nat{font-size:.85rem;color:var(--muted)}
 .trav-meta .fold-pill{white-space:nowrap}
+
+/* You in the redesign (his screenshot 15 Dec 14:52): the badge beside your name like an account card, Ready to plan
+   and your details as cards under large titles, the badge's settings behind "+ Customize your badge". */
+[data-panel=profile]>.page-title{font:800 clamp(2rem,7vw,2.6rem)/1.05 var(--board);margin:0 0 14px;letter-spacing:-.005em}
+[data-panel=profile]>.page-eyebrow{margin:8px 0 2px}
+.you-hero{display:flex;align-items:center;gap:18px;padding:18px;border-radius:22px;background:var(--surface);box-shadow:0 1px 0 var(--rule),0 10px 26px rgba(22,24,29,.08)}
+.you-hero .badge{flex:none;width:96px;height:96px;box-shadow:0 0 0 4px var(--surface),0 0 0 6px var(--ink)}
+.you-id{display:flex;flex-direction:column;gap:4px;min-width:0}
+.you-name{font:700 1.9rem/1.05 var(--board);overflow-wrap:anywhere}
+.you-city{color:var(--muted);font-size:.95rem}
+.you-sec{margin-top:30px}
+.you-sec>h3{font:700 1.75rem/1.1 var(--board);margin:0 0 10px;letter-spacing:.01em}
+.you-card{margin:0;padding:18px 16px;border:0;border-radius:18px;background:var(--surface);box-shadow:0 1px 0 var(--rule),0 8px 20px rgba(22,24,29,.08)}
+.you-card .essentials{margin-top:6px}
+.you-card #essentials-note{margin:6px 0 0;font-size:.95rem}
+.you-sub{margin:20px 2px 8px;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.you-list{list-style:none;margin:0;padding:0;border-radius:16px;overflow:hidden;background:var(--surface);box-shadow:0 1px 0 var(--rule)}
+.you-list>li{margin:0;padding:14px 16px;border:0;flex-wrap:wrap;gap:4px 10px}
+.you-list>li+li{box-shadow:inset 0 1px 0 var(--rule)}
+.you-form button[type=submit],#badge-edit button{border-radius:999px;min-height:48px;align-self:flex-start;padding:0 28px}
+.you-form input{width:100%;box-sizing:border-box;min-width:0}
+#badge-edit{margin-top:24px}
+#badge-edit>.badge-controls{padding:0 16px 16px}
+#badge-edit .choice{gap:8px}
+#badge-edit #badge-figure label{padding:8px 14px;border-radius:999px;border:1.5px solid var(--rule);background:var(--bg)}
+#badge-edit #badge-figure label:has(input:checked){border-color:var(--ink);background:var(--ink);color:var(--bg)}
+#badge-edit #badge-figure input{position:absolute;opacity:0;width:1px;height:1px}
+#badge-edit #badge-figure label:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+#badge-edit select{width:100%;max-width:320px}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .you-hero,:root:not([data-theme=light]) .you-card,:root:not([data-theme=light]) .you-list{background:#1f2533;box-shadow:0 0 0 1px #353c4f}}
+:root[data-theme=dark] .you-hero,:root[data-theme=dark] .you-card,:root[data-theme=dark] .you-list{background:#1f2533;box-shadow:0 0 0 1px #353c4f}
