@@ -437,9 +437,21 @@
     box.replaceChildren(el("h3", {}, "Passports"));
     if (current && user && current.owner !== user.id) { box.append(el("p", { class: "muted small" }, "Only the trip's owner sees passport dates; yours are in the Travelers tab.")); return; }   // review L10
     if (!rows.length) { box.append(el("p", { class: "muted small" }, "Tick who's going in the Trip tab's brief, and their passport expiry dates show here.")); return; }
-    const ul = el("ul", { class: "list" });
-    for (const t of rows) ul.append(el("li", {}, el("span", { class: "who" }, [t.first_name, t.last_name].filter(Boolean).join(" ")),
-      el("span", { class: "muted grow" }, [t.nationality, t.passport_expires ? "passport expires " + fmtDate(t.passport_expires).replace(/^[A-Za-z]{3}, /, "") : "passport expiry not added"].filter(Boolean).join(", "))));
+    // Each passport as a card, Wallet-style (his ask 14 Dec 19:32): the name large, then nationality and expiry, and one
+    // pill measured against the trip's last day. Six months is a common entry rule, not a verdict: the pill says to check.
+    const ul = el("ul", { class: "list pass-list" }), end = current && (current.date_to || current.date_from);
+    rows.forEach((t, i) => {
+      const exp = t.passport_expires ? Date.parse(t.passport_expires + "T00:00:00Z") : NaN, last = end ? Date.parse(end + "T00:00:00Z") : NaN;
+      const six = Number.isFinite(last) ? last + 182 * 864e5 : NaN;
+      const [kind, word] = !Number.isFinite(exp) ? ["none", "Expiry not added"] : Number.isFinite(last) && exp < last ? ["out", "Expires before the trip ends"]
+        : Number.isFinite(six) && exp < six ? ["wait", "Under 6 months after you return · check entry rules"] : ["ok", Number.isFinite(last) ? "Over 6 months after you return" : "Expiry added"];
+      ul.append(el("li", { class: "pass-card pc-" + (i % 4) },
+        el("span", { class: "pass-band", "aria-hidden": "true" }),
+        el("span", { class: "pass-label" }, "Passport"),
+        el("span", { class: "who pass-name" }, [t.first_name, t.last_name].filter(Boolean).join(" ")),
+        el("span", { class: "muted grow pass-meta" }, [t.nationality, t.passport_expires ? "passport expires " + fmtDate(t.passport_expires).replace(/^[A-Za-z]{3}, /, "") : "passport expiry not added"].filter(Boolean).join(", ")),
+        el("span", { class: "fold-pill pass-pill p-" + kind }, word)));
+    });
     box.append(ul, el("p", { class: "muted small" }, "Entry rules for the countries on the route are checked by the planning team at the source; Arlo's chat can't confirm them."));
   }
   // Bookings and points (store v0.2.0, his choice 11 Nov). Until the store has them (the change waits for notice v5),
@@ -457,10 +469,10 @@
     if (error) { box.append(el("p", { class: "muted small" }, missingTable(error) ? "Bookings come here once the next version of the notice is approved: vendor, dates, amount and status, never booking references or ticket numbers." : explain(error))); return; }
     const rows = data || [];
     markBookedLegs(new Set(rows.filter((b) => b.status !== "cancelled").flatMap((b) => String(b.title || "").split(" + ").map((t) => t.trim().toLowerCase()))));
-    const ul = el("ul", { class: "list bookings" });
+    const ul = el("ul", { class: "list bookings book-list" });
     for (const b of rows) {
       const when = [b.date_from && fmtDate(b.date_from), b.date_to && b.date_to !== b.date_from && fmtDate(b.date_to)].filter(Boolean).join(" – ");
-      const li = el("li", { class: b.status === "cancelled" ? "cancelled" : "" },
+      const li = el("li", { class: "book-card bk-" + (BOOK_KIND[b.kind] ? b.kind : "other") + (b.status === "cancelled" ? " cancelled" : "") },
         el("span", { class: "tag" }, BOOK_KIND[b.kind] || "Other"),
         el("div", { class: "grow" }, el("div", { class: "who" }, String(b.title)),
           el("div", { class: "muted small" }, [String(b.vendor), when, money(b.amount, b.currency).trim(), b.pay && PAY_WORD[b.pay], b.status !== "booked" && b.status].filter(Boolean).join(" · ")),
@@ -626,8 +638,8 @@
     const { data, error } = await sb.from("points").select("id, programme, balance, unit, as_of").order("programme");
     box.replaceChildren(el("h3", {}, "Your points"), el("p", { class: "muted small" }, "Only you see these. Programme names and balances only, never member numbers or passwords."));
     if (error) { box.append(el("p", { class: "muted small" }, missingTable(error) ? "Points come here once the next version of the notice is approved." : explain(error))); return; }
-    const ul = el("ul", { class: "list" });
-    for (const p of data || []) ul.append(el("li", {}, el("span", { class: "who" }, String(p.programme)),
+    const ul = el("ul", { class: "list points-list" });
+    for (const p of data || []) ul.append(el("li", { class: "point-card" }, el("span", { class: "who" }, String(p.programme)),
       el("span", { class: "muted grow" }, Number(p.balance).toLocaleString("en-US") + " " + p.unit + " · as of " + fmtDate(p.as_of).replace(/^[A-Za-z]{3}, /, "")),
       el("button", { type: "button", class: "link small", "aria-label": "Remove " + p.programme, onclick: async () => {
         const r = await sb.from("points").delete().eq("id", p.id); r.error ? flash(explain(r.error), "bad") : paintPoints(); } }, "Remove")));
@@ -2279,6 +2291,13 @@
     sec.hidden = !tabsOn && !item && !tripCanWrite;
     $("#pack-add").hidden = !tripCanWrite;
     const ul = $("#pack-list"); ul.replaceChildren();
+    // How far along, at the top (his ask 14 Dec 19:32): a count and a bar, like a progress ring in Apple's apps.
+    let prog = $("#pack-progress");
+    if (!prog) { prog = el("div", { id: "pack-progress", class: "pack-progress" }); ul.before(prog); }
+    const got = items.filter((i) => i.got).length;
+    prog.hidden = !items.length;
+    prog.replaceChildren(el("span", { class: "pp-n" }, got + "/" + items.length), el("span", { class: "pp-right" }, el("span", { class: "pp-word" }, got === items.length && items.length ? "All packed" : "packed"),
+      el("span", { class: "pp-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(items.length), "aria-valuenow": String(got), "aria-label": "Packed" }, el("span", { class: "pp-fill pf-" + Math.round((items.length ? got / items.length : 0) * 20) }))));
     if (!items.length) { ul.append(el("li", { class: "empty" }, "Nothing yet. Ask Tove what to pack, or add your own.")); return; }
     for (const cat of PACK_ORDER) {
       const rows = items.filter((i) => (PACK_ORDER.includes(i.cat) ? i.cat : "other") === cat);

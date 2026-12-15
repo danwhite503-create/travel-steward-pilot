@@ -946,3 +946,74 @@ a.photo-credit{color:#fff;text-decoration:underline}
 .leg-body.sectioned>.alt-row{scroll-padding-inline:18px}
 .pick-scroll{scroll-padding-inline:2px}
 #itinerary .itin{scroll-padding-inline:16px}
+
+/* Wallet & passport and Suitcase (his ask 14 Dec 19:32): the same cards, type and spacing as the Trip tab and home. */
+#panel-wallet>.panel,#packing{border-radius:22px;padding:20px 18px 22px}
+#panel-wallet{display:flex;flex-direction:column;gap:24px}
+#panel-wallet h3,#packing h3{font:700 1.4rem/1.1 var(--board);margin:0 0 12px}
+/* Passports as Wallet cards */
+.pass-list{display:flex;flex-direction:column;gap:14px}
+.pass-list>li.pass-card{position:relative;display:grid;grid-template-columns:1fr;gap:4px;padding:18px 18px 16px 26px;border-radius:18px;background:#16181d;color:#f6f1e5;border:0;overflow:hidden;box-shadow:0 8px 20px rgba(22,24,29,.14)}
+.pass-band{position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--c,#d33e29)}
+.pass-card.pc-0{--c:#d33e29}.pass-card.pc-1{--c:#2457c5}.pass-card.pc-2{--c:#1f7a4d}.pass-card.pc-3{--c:#f2c230}
+.pass-label{font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#c9c3b4}
+.pass-card .pass-name{font:700 1.5rem/1.1 var(--board);color:#fff}
+.pass-card .pass-meta{color:#e3ddd0;font-size:.9rem}
+.pass-pill{justify-self:start;margin-top:6px}
+.pass-card .fold-pill.p-none{color:#e3ddd0;border-color:#5a5d66}
+.pass-card .fold-pill.p-out{background:#d33e29;color:#fff;border-color:#d33e29}
+/* Bookings as cards, the kind in its line colour */
+.book-list{display:flex;flex-direction:column;gap:12px}
+.book-list>li.book-card{display:flex;align-items:flex-start;gap:12px;padding:14px 14px 14px 16px;border-radius:16px;background:var(--bg);border:1px solid var(--rule);box-shadow:0 4px 12px rgba(22,24,29,.05)}
+.book-card .tag{flex:none}
+.book-card.bk-rail .tag{background:var(--blue);color:#fff}
+.book-card.bk-stay .tag{background:var(--green);color:#fff}
+.book-card.bk-air .tag{background:var(--red);color:#fff}
+.book-card .who{font-weight:600;font-size:1rem}
+.book-list>li.empty{border-radius:16px;border:1.5px dashed var(--rule);padding:16px;background:none}
+.book-add,.points-add,#pack-add{margin-top:16px;padding:16px;border-radius:16px;background:var(--bg);border:1px solid var(--rule)}
+/* Points as small cards */
+.points-list{display:flex;flex-direction:column;gap:10px}
+.points-list>li.point-card{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--rule)}
+/* Suitcase: progress at the top, categories as headings, big rows to tick */
+.pack-progress{display:flex;align-items:center;gap:14px;margin:0 0 16px;padding:14px 16px;border-radius:16px;background:#16181d;color:#f6f1e5}
+.pack-progress[hidden]{display:none}
+.pp-n{font:700 2rem/1 var(--board);color:#f2c230}
+.pp-right{flex:1;display:flex;flex-direction:column;gap:6px}
+.pp-word{font-size:.9rem}
+.pp-bar{display:block;height:6px;border-radius:3px;background:#3a3d45;overflow:hidden}
+.pp-fill{display:block;height:100%;background:var(--green)}
+.pp-fill.pf-0{width:0%}
+.pp-fill.pf-1{width:5%}
+.pp-fill.pf-2{width:10%}
+.pp-fill.pf-3{width:15%}
+.pp-fill.pf-4{width:20%}
+.pp-fill.pf-5{width:25%}
+.pp-fill.pf-6{width:30%}
+.pp-fill.pf-7{width:35%}
+.pp-fill.pf-8{width:40%}
+.pp-fill.pf-9{width:45%}
+.pp-fill.pf-10{width:50%}
+.pp-fill.pf-11{width:55%}
+.pp-fill.pf-12{width:60%}
+.pp-fill.pf-13{width:65%}
+.pp-fill.pf-14{width:70%}
+.pp-fill.pf-15{width:75%}
+.pp-fill.pf-16{width:80%}
+.pp-fill.pf-17{width:85%}
+.pp-fill.pf-18{width:90%}
+.pp-fill.pf-19{width:95%}
+.pp-fill.pf-20{width:100%}
+#pack-list{display:flex;flex-direction:column;gap:8px}
+#pack-list>li.pack-cat{margin:14px 0 2px;font:700 1.15rem/1.2 var(--board);letter-spacing:.03em;color:var(--muted);border:0;padding:0;background:none}
+#pack-list>li.pack-cat:first-child{margin-top:0}
+#pack-list>li.pack-item{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 14px;min-height:52px;box-sizing:border-box;border-radius:14px;background:var(--bg);border:1px solid var(--rule)}
+#pack-list>li.pack-item label{display:flex;align-items:center;gap:12px;flex:1;min-width:0;cursor:pointer;font-size:1rem}
+#pack-list>li.pack-item input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:var(--green)}
+#pack-list>li.pack-item.got label span{text-decoration:line-through;color:var(--muted)}
+#pack-list .pack-why{flex-basis:100%;padding-left:36px}
+@media (max-width:720px){
+  .points-add.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+  .points-add.row>label:first-child{grid-column:1 / -1}
+  .points-add.row>button{grid-column:1 / -1}
+}
