@@ -1127,7 +1127,7 @@
       disc._fill = async () => fillMontage(disc, await Promise.all(DISCOVER_SCENES.map((p) => photosFor({ place: p, scenic: true, trip_id: trips[0].id }).then((r) => ({ p, r })))), 3);
       if (photoSeen) photoSeen.observe(disc); else disc._fill();
     }
-    if (!ideas.length && door) parts.push(el("section", { class: "home-sec" }, el("button", { type: "button", class: "link idea-card discover-card", onclick: () => { door.click(); (document.getElementById("trip-start") || box).scrollIntoView({ block: "start" }); } },
+    if (!ideas.length && door) parts.push(el("section", { class: "home-sec" }, el("button", { type: "button", class: "link idea-card discover-card", onclick: () => { openStart(false); door.click(); } },
       disc,
       el("span", { class: "idea-top" }, el("span", { class: "idea-eyebrow" }, "Exploring ideas"), el("span", { class: "idea-title" }, "Help me find somewhere")),
       el("span", { class: "idea-foot" }, el("span", { class: "idea-meta" }, "Arlo suggests places by season, budget and feel"), el("span", { class: "idea-open", "aria-hidden": "true" }, "Explore")))));
@@ -1146,7 +1146,9 @@
   }
   {   // New trip: the start form below (Arlo, or the plain form without the live steward)
     const nb = $("#home-new");
-    if (nb) nb.addEventListener("click", () => { const f = !$("#trip-start").hidden ? $("#trip-start") : $("#trip-new"); f.scrollIntoView({ behavior: "smooth", block: "start" }); const x = f.querySelector("textarea, input"); if (x) setTimeout(() => x.focus(), 300); });
+    if (nb && !nb._wired) { nb._wired = true; nb.addEventListener("click", () => {
+      if (!$("#trip-start").hidden) return openStart(true);
+      const f = $("#trip-new"); f.scrollIntoView({ behavior: "smooth", block: "start" }); const x = f.querySelector("input"); if (x) setTimeout(() => x.focus(), 300); }); }
   }
 
   // Starter tiles (his choice C, 10 Nov 12:16 ET): ideas for the time of year, three at a time, shuffled on each visit
@@ -1244,6 +1246,22 @@
       try { start(); quiet(); } catch (_) { wantOn = false; off(); micNote(btn, IOS ? "The mic couldn't start. Tap the mic on your keyboard instead." : "The mic couldn't start. Type instead."); }
     });
   }
+  // New trip opens a sheet (his yes 15 Dec 11:08): the start form no longer sits on the home screen, where the blue card
+  // already starts "Help me find somewhere" and New trip did the rest.
+  let startFrom = null;
+  function openStart(focus) {
+    startFrom = document.activeElement;
+    document.body.classList.add("sheet-open"); $("#sheet-backdrop").hidden = false;
+    if (focus) setTimeout(() => { const x = $("#start-text"); if (x) x.focus(); }, 60);
+  }
+  function closeStart() {
+    if (!document.body.classList.contains("sheet-open")) return;
+    document.body.classList.remove("sheet-open"); $("#sheet-backdrop").hidden = true;
+    if (startFrom && document.contains(startFrom)) startFrom.focus();
+  }
+  $("#sheet-close").addEventListener("click", closeStart);
+  $("#sheet-backdrop").addEventListener("click", closeStart);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeStart(); });
   const DOORS = { mind: ["New trip", "I have a trip in mind."], explore: ["Exploring ideas", "Help me find somewhere to go."], event: ["Around an event", "I'm planning a trip around an event."] };
   async function startTrip(title, text) {
     const note = $("#start-note");
@@ -1254,7 +1272,7 @@
     const { error } = await sb.from("trips").insert({ id, title, date_from: null, date_to: null });
     $("#start-send").disabled = false; for (const d of document.querySelectorAll("[data-door]")) d.disabled = false;
     if (error) { note.textContent = explain(error); return false; }
-    note.textContent = "";
+    note.textContent = ""; closeStart();
     await loadTrips(); await openTrip(id);
     $("#talk").scrollIntoView({ block: "start" });
     await sendTalk(text);

@@ -1244,3 +1244,13 @@ details.add-more>.past-add{margin:0;padding:0 16px 16px}
 .mt-credits a.photo-credit,.mt-credits a.photo-credit:visited{color:#fff}
 .hold-tag{position:absolute;left:8px;top:8px;z-index:2;font-size:.62rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:rgba(22,24,29,.62);color:#fff;padding:3px 8px;border-radius:999px}
 .hero-photo .hold-tag{top:auto;bottom:34px;left:12px}
+/* New trip as a sheet (his yes 15 Dec 11:08). */
+body:not(.sheet-open) #trip-start.start-sheet{display:none}
+#trip-start.start-sheet{position:fixed;left:0;right:0;bottom:0;z-index:70;margin:0 auto;max-width:620px;max-height:88vh;overflow:auto;border-radius:22px 22px 0 0;border:0;box-shadow:0 -10px 40px rgba(22,24,29,.25);padding:26px 20px calc(22px + env(safe-area-inset-bottom));animation:sheet-up .22s ease-out}
+#trip-start.start-sheet::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--rule)}
+#trip-start [data-door=explore]{display:none}
+.sheet-backdrop{position:fixed;inset:0;z-index:69;background:rgba(22,24,29,.45)}
+.sheet-close{position:absolute;top:14px;right:14px;border:0;background:none;font-weight:600;min-height:40px;padding:0 6px;cursor:pointer;color:var(--ink)}
+body.sheet-open{overflow:hidden}
+@keyframes sheet-up{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#trip-start.start-sheet{animation:none}}
