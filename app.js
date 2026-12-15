@@ -511,7 +511,7 @@
       if (r.error) return flash(explain(r.error), "bad");
       flash("Booking added.", "ok"); paintBookings();
     });
-    box.append(f);
+    box.append(addMore("Add a booking", f, "book", !rows.length));
   }
   // From a plan leg to the booking form (steps 4-5): the leg's kind, seller, title and date, nothing typed for him.
   const LEG_KIND = { rail: "rail", air: "air", stay: "stay", events: "event", dining: "dining" };
@@ -579,11 +579,12 @@
     const words = new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
     return "https://www.google.com/search?q=" + encodeURIComponent("train from " + m[1].trim() + " to " + m[2].trim() + " on " + words);
   }
+  const SJ_DAYS = 177;   // SJ's sales window in days, as SJ showed it on 15 Dec 2026 (D-584)
   function handNote(url, g) {
     let x; try { x = new URL(url); } catch (_) { return ""; }
     const h = x.hostname.replace(/^www\./, ""), n = partyNow(), q = x.searchParams.get("q") || "";
     const sj = String(url).match(/^https:\/\/www\.sj\.se\/en\/search-journey\/choose-journey\/[^/]+\/[^/]+\/(\d{4}-\d{2}-\d{2})$/);
-    if (sj) { const lim = new Date(); lim.setMonth(lim.getMonth() + 6);   // SJ sells up to about six months ahead (Deutsche Bahn's SJ guide, read 11 Dec 2026)
+    if (sj) { const lim = new Date(Date.parse(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" }) + "T23:59:59Z") + SJ_DAYS * 864e5);   // SJ's window as seen on SJ 15 Dec 2026: 177 days (D-584)
       return "This opens SJ on that route and day: check it shows " + n + (n === 1 ? " traveller" : " travellers") + "." + (new Date(sj[1] + "T12:00:00Z") > lim ? " SJ sells up to about six months ahead, so this day may not be on sale yet." : ""); }
     if (h === "google.com" && /^\/travel\/(search|hotels)/.test(x.pathname)) { const d = legDate(g), m = String((g && g.title) || "").match(/,\s*(\d+)\s+nights?$/i);
       // Step by step (his ask 12 Dec 12:46), as Google Travel takes no dates, guests or rooms from a link.
@@ -619,6 +620,7 @@
   async function prefillBooking(g) {
     showTab("wallet"); await paintBookings();
     const f = document.querySelector("#wallet-bookings form.book-add"); if (!f) return;
+    if (f.parentElement && f.parentElement.tagName === "DETAILS") f.parentElement.open = true;
     let host = ""; try { host = new URL(g.book.url).hostname.replace(/^www\./, ""); } catch (_) { /* leave blank */ }
     const set = (n, v) => { const x = f.elements.namedItem(n); if (x && v) x.value = v; };
     set("kind", LEG_KIND[g.by] || "other"); set("vendor", host.slice(0, 80)); set("title", String(g.title || "").slice(0, 120)); set("date_from", legDate(g));
@@ -635,6 +637,14 @@
       if (m) m.hidden = !done; if (b) b.hidden = done; if (pl) pl.hidden = done || started; if (sm) sm.hidden = !started;
     }
     bookedTitles = titles; paintMap(); paintSummary(); paintFolds();
+  }
+  // A form folds behind "+ Add …" (redesign, his screenshot 14 Dec 21:11): open while there's nothing yet, then as he left it.
+  const addOpen = {};
+  function addMore(label, form, key, empty) {
+    const d = el("details", { class: "add-more" }, el("summary", {}, label), form);
+    d.open = key in addOpen ? addOpen[key] : empty;
+    d.addEventListener("toggle", () => { addOpen[key] = d.open; });
+    return d;
   }
   async function paintPoints() {
     const box = $("#wallet-points"); if (!box) return;
@@ -661,7 +671,7 @@
       if (r.error) return flash(explain(r.error), "bad");
       paintPoints();
     });
-    box.append(ul, f);
+    box.append(ul, addMore("Add a balance", f, "points", !(data || []).length));
   }
   setupTripTabs();
 
@@ -819,16 +829,23 @@
       });
       parts.push(el("section", { class: "home-sec" }, row));
     }
+    // One blue card always (his screenshot 14 Dec 21:08): a trip still without dates is its own idea card; with none,
+    // AB3's discovery card starts the "help me find somewhere" chat with Arlo.
     for (const t of ideas) parts.push(el("section", { class: "home-sec" }, el("button", { type: "button", class: "link idea-card", onclick: () => openTrip(t.id) },
       el("span", { class: "idea-top" }, el("span", { class: "idea-eyebrow" }, "Idea · no dates yet"), el("span", { class: "idea-title" }, t.title)),
-      el("span", { class: "idea-foot" }, el("span", { class: "idea-meta" }, [tripMeta(t) || "With Arlo"].join(""), planLine(t) ? " · " : "", planLine(t)), el("span", { class: "idea-open", "aria-hidden": "true" }, "Explore")))));
-    if (past.length) {
-      const row = el("ul", { class: "tile-row", "aria-label": "Past trips" });
-      for (const t of past) row.append(el("li", {}, el("button", { type: "button", class: "link trip-tile", onclick: () => openTrip(t.id) },
-        placePhoto(t, "tile-photo"),
-        el("span", { class: "tile-body" }, el("span", { class: "tile-eyebrow" }, new Date(dayOf(t.date_from)).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" })), el("span", { class: "tile-title" }, t.title), el("span", { class: "tile-meta" }, planLine(t) || "Trip notes")))));
-      parts.push(el("section", { class: "home-sec home-coll" }, el("div", { class: "coll-head" }, el("p", { class: "coll-eyebrow" }, "Look back"), el("h3", {}, "Your past trips")), row));
-    }
+      el("span", { class: "idea-foot" }, el("span", { class: "idea-meta" }, tripMeta(t) || "With Arlo", planLine(t) ? " · " : "", planLine(t)), el("span", { class: "idea-open", "aria-hidden": "true" }, "Explore")))));
+    const door = document.querySelector('[data-door="explore"]');
+    if (!ideas.length && door) parts.push(el("section", { class: "home-sec" }, el("button", { type: "button", class: "link idea-card discover-card", onclick: () => { door.click(); (document.getElementById("trip-start") || box).scrollIntoView({ block: "start" }); } },
+      el("span", { class: "idea-top" }, el("span", { class: "idea-eyebrow" }, "Exploring ideas"), el("span", { class: "idea-title" }, "Help me find somewhere")),
+      el("span", { class: "idea-foot" }, el("span", { class: "idea-meta" }, "Arlo suggests places by season, budget and feel"), el("span", { class: "idea-open", "aria-hidden": "true" }, "Explore")))));
+    const tileOf = (t, eyebrow) => el("li", {}, el("button", { type: "button", class: "link trip-tile", onclick: () => openTrip(t.id) },
+      placePhoto(t, "tile-photo"),
+      el("span", { class: "tile-body" }, el("span", { class: "tile-eyebrow" }, eyebrow), el("span", { class: "tile-title" }, t.title), el("span", { class: "tile-meta" }, planLine(t) || "Trip notes"))));
+    const coll = (eyebrow, title, list, empty) => el("section", { class: "home-sec home-coll" }, el("div", { class: "coll-head" }, el("p", { class: "coll-eyebrow" }, eyebrow), el("h3", {}, title)),
+      list.length ? el("ul", { class: "tile-row", "aria-label": title }, ...list) : el("p", { class: "coll-empty muted" }, empty));
+    // Past trips always have their place, even before there are any (his screenshot 21:08: the section was missing).
+    parts.push(coll("Look back", "Your past trips", past.map((t) => tileOf(t, new Date(dayOf(t.date_from)).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }))),
+      "Trips you've finished come here, with their notes and photos."));
     box.replaceChildren(...parts);
     if (!trips.length) box.append(el("p", { class: "empty muted" }, CFG.STEWARD_LIVE === true ? "No trips yet. Tell Arlo about one below." : "No trips yet. Add your first below: a title is enough to start, and dates help the planner."));
   }
@@ -1235,7 +1252,7 @@
       el("p", { class: "muted small" }, "General, not yet checked. Choosing sets the direction; nothing is booked."));
     if (p.type === "traveler") li.append(el("p", { class: "muted small" }, "Only add people who've agreed to be on the pilot, as the notice asks."));
     if (p.type === "pick") li.append(el("p", { class: "muted small" }, "Nothing is booked. Each part shows Tentative on the itinerary until its booking is on the trip."));
-    if (p.type === "book") li.append(el("p", { class: "muted small book-note" }, "Nothing is booked for you: you book and pay on the seller's page. It shows Tentative on the itinerary until the booking is on the trip."));
+    if (p.type === "book") li.append(el("p", { class: "muted small book-note" }, "Nothing is booked for you: you book and pay on the seller's page."));
     if (p.type === "share") li.append(el("p", { class: "muted small" }, "The planner reads the trip in the store and every read is logged on the Trip tab. You can stop sharing there any time."));
     // A hotel or ticket card keeps its links once answered or closed (his test 12 Dec 13:15: "removes the booking options in
     // the chat once selected. Should maintain there as well"); only the add and not-now buttons go.
@@ -1824,10 +1841,16 @@
   const STR_NAME = /\b(apartments?|aparthotels?|flats?|residences?|airbnb|holiday (?:rentals?|homes?)|vacation rentals?|serviced)\b/i;
   // An SJ train past SJ's sale window (about six months; Deutsche Bahn's SJ guide, read 11 Dec 2026): the same status line,
   // with the estimated opening day and a reminder (his ask 12 Dec 13:31).
+  // SJ's sales window (D-584): what SJ's own search showed on 15 Dec 2026 — 10 Jun 2027 on sale, 14 Jun not yet — so 177
+  // days. A day inside it reads "On sale at SJ" (his yes 14 Dec 20:42); a later one "Not on sale yet" with the day it opens.
   function sjState(g) {
     const m = String((g && g.book && g.book.url) || "").match(/^https:\/\/www\.sj\.se\/en\/search-journey\/choose-journey\/[^/]+\/[^/]+\/(\d{4}-\d{2}-\d{2})$/); if (!m) return "";
-    const lim = new Date(); lim.setMonth(lim.getMonth() + 6); if (new Date(m[1] + "T12:00:00Z") <= lim) return "";
-    const on = new Date(m[1] + "T12:00:00Z"); on.setUTCMonth(on.getUTCMonth() - 6);
+    // Counted from today in Stockholm, as SJ opens sales by Swedish date (evening in New York is already the next day there).
+    const sto = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" });
+    const day = new Date(m[1] + "T12:00:00Z"), lim = new Date(Date.parse(sto + "T00:00:00Z") + SJ_DAYS * 864e5);
+    if (m[1] < sto) return "";
+    if (m[1] <= lim.toISOString().slice(0, 10)) return el("div", { class: "small leg-more price-status s-ok" }, el("span", { class: "status-badge" }, "On sale at SJ"), el("span", { class: "est" }, "Open SJ for times and fares for your party"));
+    const on = new Date(day.getTime() - SJ_DAYS * 864e5);
     const st = { kind: "wait", text: "Not on sale yet", on: on.toISOString().slice(0, 10) };
     return el("div", { class: "small leg-more price-status s-wait" }, el("span", { class: "status-badge" }, st.text), el("span", { class: "est" }, "Est. on sale: " + fmtDate(st.on)), remindButton(st, g.title, g.book.url));
   }
@@ -2049,7 +2072,7 @@
           g.book && g.book.url && tripCanWrite ? el("button", { type: "button", class: "link booked-btn", onclick: () => prefillBooking(g) }, "I've booked this") : "",
           // Take a hotel back off (his test 11 Dec 16:42: he asked Arlo to wipe the hotel choices and nothing changed).
           tripCanWrite && ((g.hotelIds && g.hotelIds.length) || (g.unchecked && g._id)) ? el("button", { type: "button", class: "link remove-btn", onclick: (e) => removeItems(g.hotelIds && g.hotelIds.length ? g.hotelIds : [g._id], e.target) }, g.hotel ? "Remove " + g.hotel : "Remove") : ""),
-        ...(g.price || g.status || (g.alts && g.alts.length) ? statusLine(stateOfLeg(g), g, g.alts || [], (g.hotel || g.title) + (g.hotel ? " (" + g.title + ")" : ""), g.book && g.book.url ? fitted(g.book.url, g) : "") : [sjState(g)]),
+        ...(g.price || g.status || (g.alts && g.alts.length) ? statusLine(stateOfLeg(g), g, g.alts || [], (g.hotel || g.title) + (g.hotel ? " (" + g.title + ")" : ""), g.book && g.book.url ? fitted(g.book.url, g) : "") : [sjState(g.book && g.book.url ? { ...g, book: { ...g.book, url: fitted(g.book.url, g) } } : g)]),
         g.book && g.book.url && handNote(fitted(g.book.url, g), g) ? el("p", { class: "muted small hand-note" }, handNote(fitted(g.book.url, g), g)) : "")), { _leg: g }));
     }
     box.append(ul, pagerBar(ul)); closeSheet(); paintAlts();
@@ -2228,7 +2251,7 @@
       const gone = vis(".booked-mark") ? "booked" : vis(".started-mark") ? "started" : "";
       for (const b of [body, moved]) if (b) { b.classList.toggle("is-booked", gone === "booked"); b.classList.toggle("is-started", gone === "started"); }
       const kind = vis(".booked-mark") ? "ok" : vis(".started-mark") ? "started" : badge ? ((ps.className.match(/\bs-(ok|wait|out|none)\b/) || [])[1] || "none") : "tent";
-      const text = kind === "ok" && vis(".booked-mark") ? "Booked" : kind === "started" ? "Booking started" : badge ? badge.textContent + (est ? " · " + est.textContent.replace(/^Est\. on sale: /, "est. ") : "") : "Tentative";
+      const text = kind === "ok" && vis(".booked-mark") ? "Booked" : kind === "started" ? "Booking started" : badge ? badge.textContent + (est && kind === "wait" ? " · " + est.textContent.replace(/^Est\. on sale: /, "est. ") : "") : "Tentative";
       // A watch shows on the card too, so he can see Amara is checking for him (his ask 14 Dec 20:30).
       const watching = kind !== "ok" && [...li.querySelectorAll(".watch-on strong")].some((x) => /^Amara is watching/.test(x.textContent));
       btn.before(el("div", { class: "fold-pill-row" }, el("span", { class: "fold-pill p-" + kind }, text), watching ? el("span", { class: "fold-pill p-watch" }, "Amara is watching") : ""));
