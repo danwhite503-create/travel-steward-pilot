@@ -886,3 +886,63 @@ a.photo-credit{color:#fff;text-decoration:underline}
   .talk-dock{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));z-index:6;background:var(--surface);margin:0 -16px;padding:8px 16px;border-top:1px solid var(--rule)}
   .quick-bar{margin:0 -16px;padding:2px 16px}
 }
+/* Trips home (his choices 14 Dec 19:04–19:13): Today feed, next trip biggest, blue idea cards, past trips as tiles.
+   One spacing scale throughout: 24px between sections, 14px between cards in a row, 16–20px inside cards. */
+.home-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:4px 0 20px}
+.home-head h2{margin:0;font:700 2.5rem/1 var(--board)}
+.home-date{margin:0 0 4px;font-size:.82rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.home-new{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;border:0;background:var(--ink);color:var(--bg);font:700 .9rem var(--sans);cursor:pointer;white-space:nowrap}
+.home-new span{font-size:1.2rem;line-height:1}
+.trips-home{display:flex;flex-direction:column;gap:24px;margin-bottom:28px}
+.home-sec{margin:0}
+.trips-home ul{list-style:none;margin:0;padding:0}
+.trips-home button.link{display:flex;flex-direction:column;width:100%;text-align:left;text-decoration:none;font:inherit;color:inherit;padding:0;border:0;cursor:pointer}
+/* Up next: the biggest card; more than one swipes, with the next peeking in */
+.trips-home ul.home-up{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 2px 14px;margin:0 -2px}
+.home-up::-webkit-scrollbar{display:none}
+.home-up>li{flex:0 0 100%;scroll-snap-align:center;min-width:0}
+.home-up.many>li{flex-basis:88%}
+.trips-home button.hero-card{position:relative;border-radius:22px;overflow:hidden;background:#16181d;color:#f6f1e5;box-shadow:0 12px 30px rgba(22,24,29,.18)}
+.hero-photo{display:block;position:relative;height:230px;background:#3a3d45}
+.hero-photo.ph-empty{height:230px}
+.hero-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.hero-photo::after{content:"";position:absolute;inset:0 0 40% 0;background:linear-gradient(rgba(22,24,29,.6),rgba(22,24,29,0))}
+.hero-top{position:absolute;left:20px;right:20px;top:18px;display:flex;flex-direction:column;gap:6px;z-index:1}
+.hero-eyebrow{font-size:.82rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#f2c230}
+.hero-title{font:700 2.25rem/1 var(--board);color:#fff}
+.hero-foot{display:flex;align-items:center;gap:14px;padding:16px 20px 18px}
+.hero-lines{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0}
+.hero-meta{font-size:.95rem;font-weight:600;color:#fff}
+.hero-status:empty{display:none}
+.hero-open,.idea-open{flex:none;padding:10px 18px;border-radius:999px;background:#f6f1e5;color:#16181d;font:700 .88rem var(--sans)}
+.hero-card .photo-credit,.trip-tile .photo-credit{z-index:2}
+/* Ideas: AB3's blue card */
+.trips-home button.idea-card{border-radius:22px;overflow:hidden;background:#1b3f8f;color:#f6f1e5;box-shadow:0 10px 26px rgba(22,24,29,.16)}
+.idea-top{display:flex;flex-direction:column;justify-content:flex-start;gap:6px;min-height:150px;box-sizing:border-box;padding:18px 20px;background:#2457c5}
+.idea-eyebrow{font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#cfe0ff}
+.idea-title{font:700 1.9rem/1 var(--board);color:#fff}
+.idea-foot{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 20px 16px}
+.idea-meta{font-size:.9rem;line-height:1.4;color:#e3ecfb}
+/* Past trips: a collection card holding a row of tiles */
+.home-coll{border-radius:22px;background:var(--surface);border:1px solid var(--rule);box-shadow:0 6px 18px rgba(22,24,29,.06);padding:18px 0 20px}
+.coll-head{padding:0 18px 14px}
+.coll-eyebrow{margin:0 0 2px;font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.coll-head h3{margin:0;font:700 1.4rem/1.1 var(--board)}
+.trips-home ul.tile-row{scroll-padding-inline:18px;display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 18px 8px}
+.tile-row::-webkit-scrollbar{display:none}
+.tile-row>li{flex:0 0 170px;scroll-snap-align:start}
+.trips-home button.trip-tile{height:100%;border-radius:18px;overflow:hidden;background:var(--bg);border:1px solid var(--rule);box-shadow:0 4px 12px rgba(22,24,29,.06)}
+.tile-photo{display:block;position:relative;height:104px;background:#ddd4c1}
+.tile-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.tile-body{display:flex;flex-direction:column;gap:4px;padding:12px 14px 14px}
+.tile-eyebrow{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.tile-title{font-weight:600;font-size:.95rem;line-height:1.25}
+.tile-meta{font-size:.82rem;color:var(--muted)}
+.trips-home .plan-chip{align-self:flex-start}
+.trips-home button.link:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+@media (max-width:720px){.home-head h2{font-size:2.25rem}}
+/* Every row that swipes keeps its first card inset from the edge it snaps to (his ask 14 Dec 19:13: well spaced) */
+.alt-row{scroll-padding-inline:14px}
+.leg-body.sectioned>.alt-row{scroll-padding-inline:18px}
+.pick-scroll{scroll-padding-inline:2px}
+#itinerary .itin{scroll-padding-inline:16px}

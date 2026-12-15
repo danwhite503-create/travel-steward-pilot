@@ -734,19 +734,86 @@
     for (const r of (pl.data || [])) plans[r.trip_id] = { id: r.id, payload: r.payload || {}, at: r.created_at };
     ready.datedTrip = trips.some((t) => t.owner === user.id && t.date_from && t.date_to);
     ready.brief = trips.some((t) => t.owner === user.id && briefs[t.id]); paintReady();
-    const ul = $("#trip-list"); ul.replaceChildren();
-    for (const t of trips) {
-      const p = (briefs[t.id] || {}).payload || {};
-      ul.append(el("li", {}, el("div", { class: "ticket " + livery(t.id, p.country) },
-        el("button", { type: "button", class: "link", onclick: () => openTrip(t.id) }, t.title),
-        stations(p),
-        plans[t.id] ? (isStale(t, plans[t.id].payload, plans[t.id].at) && ["checked", "refused"].includes(planState(plans[t.id].payload))
-          ? el("span", { class: "plan-chip stale" }, "Plan out of date")
-          : el("span", { class: "plan-chip" + CHIP[planState(plans[t.id].payload || {})][1] }, CHIP[planState(plans[t.id].payload || {})][0])) : "",
-        route(t.date_from, t.date_to, [({ oneway: "one way, no return", multi: "multi-city", open: "open-ended" })[p.shape || (p.one_way ? "oneway" : "")] || "", t.owner !== user.id ? "shared with you" : ""].filter(Boolean).join(", ")))));
-    }
-    if (!trips.length) ul.append(el("li", { class: "empty" }, CFG.STEWARD_LIVE === true ? "No trips yet. Tell Arlo about one below." : "No trips yet. Add your first below: a title is enough to start, and dates help the planner."));
+    paintHome();
   }
+  // The Trips home (his choices 14 Dec 19:04–19:13, from the mockups: AB4's Today feed, AB1's tiles, AB5's type, the next
+  // trip biggest, AB3's blue idea card): upcoming trips as large photo cards to swipe, ideas (no dates) as blue cards, and
+  // past trips as a row of tiles. Each card is one button that opens the trip, and keeps the plan's status line.
+  const DAY = 864e5;
+  const todayUTC = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
+  const dayOf = (s) => (s ? Date.parse(s + "T00:00:00Z") : NaN);
+  function tripPlace(t) {
+    const parts = String(t.title || "").split(/\s*(?:→|->|–| to )\s*/);
+    const last = parts.length > 1 ? parts[parts.length - 1].trim() : "";
+    return /^[\p{L} .'-]{2,40}$/u.test(last) ? last : "";
+  }
+  function planLine(t) {
+    if (!plans[t.id]) return "";
+    const pl = plans[t.id];
+    return isStale(t, pl.payload, pl.at) && ["checked", "refused"].includes(planState(pl.payload)) ? el("span", { class: "plan-chip stale" }, "Plan out of date")
+      : el("span", { class: "plan-chip" + CHIP[planState(pl.payload || {})][1] }, CHIP[planState(pl.payload || {})][0]);
+  }
+  function tripMeta(t) {
+    const p = (briefs[t.id] || {}).payload || {};
+    const who = Array.isArray(p.who) ? p.who.length : 0;
+    return [t.date_from ? fmtRange(t.date_from, t.date_to) : "", who ? who + (who === 1 ? " traveller" : " travellers") : "",
+      ({ oneway: "one way", multi: "multi-city", open: "open-ended" })[p.shape || (p.one_way ? "oneway" : "")] || "", t.owner !== user.id ? "shared with you" : ""].filter(Boolean).join(" · ");
+  }
+  const fmtRange = (a, b) => {
+    const o = { day: "numeric", month: "short", timeZone: "UTC" }, da = new Date(dayOf(a)), db = b ? new Date(dayOf(b)) : null;
+    const y = (d) => d.getUTCFullYear();
+    if (!db) return da.toLocaleDateString("en-GB", { ...o, year: "numeric" });
+    return da.toLocaleDateString("en-GB", y(da) === y(db) ? o : { ...o, year: "numeric" }) + " – " + db.toLocaleDateString("en-GB", { ...o, year: "numeric" });
+  };
+  function placePhoto(t, cls) {
+    const place = tripPlace(t), slot = el("span", { class: cls + " ph-empty", "aria-hidden": "true" });
+    if (!place) return slot;
+    slot._fill = async () => {
+      const r = await photosFor({ place, trip_id: t.id }); const x = r.photos && r.photos[0]; if (!x) return;
+      slot.replaceChildren(el("img", { src: x.url, alt: place, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" }), photoCredit(x, r.source));
+      slot.classList.remove("ph-empty");
+    };
+    if (photoSeen) photoSeen.observe(slot); else slot._fill();
+    return slot;
+  }
+  function paintHome() {
+    const box = $("#trip-list"); if (!box) return;
+    const hd = $("#home-date"); if (hd) hd.textContent = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+    const now = todayUTC();
+    const up = trips.filter((t) => t.date_from && (dayOf(t.date_to || t.date_from) >= now)).sort((a, b) => dayOf(a.date_from) - dayOf(b.date_from));
+    const ideas = trips.filter((t) => !t.date_from);
+    const past = trips.filter((t) => t.date_from && dayOf(t.date_to || t.date_from) < now).sort((a, b) => dayOf(b.date_from) - dayOf(a.date_from));
+    const parts = [];
+    if (up.length) {
+      const row = el("ul", { class: "home-up" + (up.length > 1 ? " many" : ""), "aria-label": "Up next" });
+      up.forEach((t, i) => {
+        const days = Math.round((dayOf(t.date_from) - now) / DAY);
+        const when = days > 1 ? "in " + days + " days" : days === 1 ? "tomorrow" : days === 0 ? "today" : "under way";
+        row.append(el("li", {}, el("button", { type: "button", class: "link hero-card", onclick: () => openTrip(t.id) },
+          placePhoto(t, "hero-photo"),
+          el("span", { class: "hero-top" }, el("span", { class: "hero-eyebrow" }, (i ? "Then" : "Up next") + " · " + when), el("span", { class: "hero-title" }, t.title)),
+          el("span", { class: "hero-foot" }, el("span", { class: "hero-lines" }, el("span", { class: "hero-meta" }, tripMeta(t)), el("span", { class: "hero-status" }, planLine(t))), el("span", { class: "hero-open", "aria-hidden": "true" }, "Open")))));
+      });
+      parts.push(el("section", { class: "home-sec" }, row));
+    }
+    for (const t of ideas) parts.push(el("section", { class: "home-sec" }, el("button", { type: "button", class: "link idea-card", onclick: () => openTrip(t.id) },
+      el("span", { class: "idea-top" }, el("span", { class: "idea-eyebrow" }, "Idea · no dates yet"), el("span", { class: "idea-title" }, t.title)),
+      el("span", { class: "idea-foot" }, el("span", { class: "idea-meta" }, [tripMeta(t) || "With Arlo"].join(""), planLine(t) ? " · " : "", planLine(t)), el("span", { class: "idea-open", "aria-hidden": "true" }, "Explore")))));
+    if (past.length) {
+      const row = el("ul", { class: "tile-row", "aria-label": "Past trips" });
+      for (const t of past) row.append(el("li", {}, el("button", { type: "button", class: "link trip-tile", onclick: () => openTrip(t.id) },
+        placePhoto(t, "tile-photo"),
+        el("span", { class: "tile-body" }, el("span", { class: "tile-eyebrow" }, new Date(dayOf(t.date_from)).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" })), el("span", { class: "tile-title" }, t.title), el("span", { class: "tile-meta" }, planLine(t) || "Trip notes")))));
+      parts.push(el("section", { class: "home-sec home-coll" }, el("div", { class: "coll-head" }, el("p", { class: "coll-eyebrow" }, "Look back"), el("h3", {}, "Your past trips")), row));
+    }
+    box.replaceChildren(...parts);
+    if (!trips.length) box.append(el("p", { class: "empty muted" }, CFG.STEWARD_LIVE === true ? "No trips yet. Tell Arlo about one below." : "No trips yet. Add your first below: a title is enough to start, and dates help the planner."));
+  }
+  {   // New trip: the start form below (Arlo, or the plain form without the live steward)
+    const nb = $("#home-new");
+    if (nb) nb.addEventListener("click", () => { const f = !$("#trip-start").hidden ? $("#trip-start") : $("#trip-new"); f.scrollIntoView({ behavior: "smooth", block: "start" }); const x = f.querySelector("textarea, input"); if (x) setTimeout(() => x.focus(), 300); });
+  }
+
   // Starter tiles (his choice C, 10 Nov 12:16 ET): ideas for the time of year, three at a time, shuffled on each visit
   // and on "More ideas"; and a budget row. Written ahead on the page, kept to the trip rules (trains first, a day's
   // carbon limit), so nothing is sent anywhere until he writes to Arlo; Arlo's own replies then tailor the choices.
@@ -1642,7 +1709,8 @@
   const photoAsk = new Map();
   function photosFor(q) {
     const k = JSON.stringify(q).toLowerCase();
-    if (!photoAsk.has(k)) photoAsk.set(k, current ? sb.functions.invoke("steward-chat", { body: { trip_id: current.id, photos: q } })
+    const tid = q.trip_id || (current && current.id), body = { ...q }; delete body.trip_id;   // the Trips home asks for a trip that isn't open
+    if (!photoAsk.has(k)) photoAsk.set(k, tid ? sb.functions.invoke("steward-chat", { body: { trip_id: tid, photos: body } })
       .then(({ data, error }) => (!error && data && Array.isArray(data.photos) ? { source: String(data.source || ""), name: String(data.name || ""), of: data.of === "area" ? "area" : "", photos: data.photos.filter((x) => x && PHOTO_HOST.test(x.url)).slice(0, 8) } : { photos: [] }))
       .catch(() => ({ photos: [] })) : Promise.resolve({ photos: [] }));
     return photoAsk.get(k);

@@ -7,15 +7,15 @@
 <meta name="referrer" content="no-referrer">
 <title>Trip pilot</title>
 <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261214l">
+<link rel="stylesheet" href="style.css?v=20261214m">
 <script src="config.js"></script>
 <script src="vendor/supabase-js-2.45.4/supabase.js"></script>
 <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
-<script src="avatar.js?v=20261214l" defer></script>
-<script src="team.js?v=20261214l" defer></script>
-<script src="cities.js?v=20261214l" defer></script>
-<script src="citylayers.js?v=20261214l" defer></script>
-<script src="app.js?v=20261214l" defer></script>
+<script src="avatar.js?v=20261214m" defer></script>
+<script src="team.js?v=20261214m" defer></script>
+<script src="cities.js?v=20261214m" defer></script>
+<script src="citylayers.js?v=20261214m" defer></script>
+<script src="app.js?v=20261214m" defer></script>
 </head>
 <body>
 <div id="draft-banner" class="banner" hidden>Draft: this notice hasn't been approved yet, so sign-up is off.</div>
@@ -92,8 +92,8 @@
 
     <div data-panel="trips">
       <div id="trip-list-wrap">
-        <h2>Your trips</h2>
-        <ul id="trip-list" class="list trips"></ul>
+        <div class="home-head"><div><p class="home-date" id="home-date"></p><h2>Today</h2></div><button type="button" id="home-new" class="home-new"><span aria-hidden="true">+</span> New trip</button></div>
+        <div id="trip-list" class="trips-home"></div>
         <form id="trip-start" class="panel talk start" hidden>
           <div class="start-head"><span class="avatar-slot" id="start-avatar" aria-hidden="true"></span><div><h3>Start a trip with Arlo</h3>
           <p class="muted small">Pick a way in, or just tell him. He sets up the trip, then asks one thing at a time.</p></div></div>
