@@ -250,6 +250,7 @@
   for (const b of $$("[data-tab]")) b.addEventListener("click", () => {
     for (const x of $$("[data-tab]")) x.setAttribute("aria-selected", String(x === b));
     for (const p of $$("[data-panel]")) p.hidden = p.dataset.panel !== b.dataset.tab;
+    if (b.dataset.tab === "profile" && user) paintPoints();   // the You tab's wallet stays current with edits made in a trip
   });
 
   // A bar at the foot of the screen on a phone (his ask 14 Dec 13:01, from the mockup; Apple-style, five places at most):
@@ -461,8 +462,9 @@
     const stage = $("#trip-stage"); if (stage) P.trip.prepend(stage);
     P.places.append(el("section", { class: "panel", id: "places", "aria-label": "Places to eat, drink and see" }));
     P.wallet.append(el("section", { class: "panel", id: "wallet-people", "aria-label": "Passports" }),
-      el("section", { class: "panel", id: "wallet-bookings", "aria-label": "Bookings" }),
-      el("section", { class: "panel", id: "wallet-points", "aria-label": "Your points" }));
+      el("section", { class: "panel", id: "wallet-bookings", "aria-label": "Bookings" }));
+    // Loyalty lives on the You tab (his ask 15 Dec 15:13): a trip's Wallet keeps its bookings and passports, and a
+    // booking with a programme you hold links to it there.
     // The team comes first in reading order, as it shows on a phone; on a computer CSS moves it to the right (review L11).
     const body = el("div", { class: "trip-body" }, rail, el("div", { class: "trip-main" }, nav, ...panels));
     at.after(body);
@@ -535,6 +537,7 @@
     box.replaceChildren(el("h3", {}, "Bookings"));
     if (error) { box.append(el("p", { class: "muted small" }, missingTable(error) ? "Bookings come here once the next version of the notice is approved: vendor, dates, amount and status, never booking references or ticket numbers." : explain(error))); return; }
     const rows = data || [];
+    await loadMyPoints();
     markBookedLegs(new Set(rows.filter((b) => b.status !== "cancelled").flatMap((b) => String(b.title || "").split(" + ").map((t) => t.trim().toLowerCase()))));
     const ul = el("ul", { class: "list bookings book-list" });
     for (const b of rows) {
@@ -543,7 +546,10 @@
         el("span", { class: "tag" }, BOOK_KIND[b.kind] || "Other"),
         el("div", { class: "grow" }, el("div", { class: "who" }, String(b.title)),
           el("div", { class: "muted small" }, [String(b.vendor), when, money(b.amount, b.currency).trim(), b.pay && PAY_WORD[b.pay], b.status !== "booked" && b.status].filter(Boolean).join(" · ")),
-          b.note ? el("div", { class: "muted small" }, String(b.note)) : ""));
+          b.note ? el("div", { class: "muted small" }, String(b.note)) : "",
+          (() => { const p = programmeFor(b); if (!p) return "";
+            return el("div", { class: "book-loyal" }, el("span", {}, "Your " + p.programme + (p.tier ? " · " + p.tier : "") + (p.balance != null ? " · " + Number(p.balance).toLocaleString("en-US") + " " + p.unit : "")),
+              el("button", { type: "button", class: "link small", onclick: () => openProgramme(p.programme) }, "Open in You")); })()));
       if (tripCanWrite) li.append(el("button", { type: "button", class: "link small", "aria-label": "Remove " + b.title, onclick: async () => {
         if (!(await confirmBox("Remove this booking from the trip? This doesn't cancel it with the seller."))) return;
         const r = await sb.from("bookings").delete().eq("id", b.id); r.error ? flash(explain(r.error), "bad") : paintBookings();
@@ -911,8 +917,42 @@
     card: [["Chase Ultimate Rewards", "points"], ["Amex Membership Rewards", "points"], ["Capital One Miles", "miles"], ["Citi ThankYou Points", "points"], ["Bilt Rewards", "points"]]
   };
   const STALE_DAYS = 90;
-  async function paintPoints() {
-    const box = $("#wallet-points"); if (!box) return;
+  // Loyalty is evergreen (his ask 15 Dec 15:02): the same list on the You tab and in each trip's Wallet.
+  async function paintPoints() { const b = $("#you-points"); if (b) await paintPointsInto(b); }
+  // A booking's seller matched to a programme by brand name (names as of Dec 2026; a match by name, not a check that
+  // the stay or fare earns). Only the viewer's own programmes are ever read (row security), so it says "Your …".
+  const PROG_BRANDS = [
+    ["Marriott Bonvoy", /marriott|westin|sheraton|ritz-carlton|st\.? regis|le m[eé]ridien|courtyard|moxy|aloft|autograph collection|tribute portfolio|luxury collection|\bw hotel/i],
+    ["World of Hyatt", /hyatt|andaz|alila|thompson hotel/i],
+    ["Hilton Honors", /hilton|conrad|waldorf|doubletree|hampton inn|canopy by|curio collection|tapestry collection/i],
+    ["IHG One Rewards", /\bihg\b|intercontinental|kimpton|holiday inn|crowne plaza|six senses|hotel indigo|voco/i],
+    ["ALL Accor", /accor|sofitel|novotel|\bibis\b|pullman|mgallery|fairmont|raffles|mercure|swiss[oô]tel/i],
+    ["Delta SkyMiles", /\bdelta\b/i], ["United MileagePlus", /\bunited airlines\b|\bunited\b/i], ["American AAdvantage", /american airlines/i],
+    ["Atmos Rewards (Alaska, Hawaiian)", /alaska airlines|hawaiian airlines/i], ["JetBlue TrueBlue", /jetblue/i], ["SAS EuroBonus", /\bsas\b|scandinavian airlines/i],
+    ["Flying Blue (Air France-KLM)", /air france|\bklm\b/i], ["British Airways Club", /british airways/i],
+    ["SJ Prio", /\bsj\b/i], ["Amtrak Guest Rewards", /amtrak/i], ["DB BahnBonus", /deutsche bahn|\bdb\b/i]
+  ];
+  let myPoints = [];
+  async function loadMyPoints() {
+    const r = await sb.from("points").select("id, programme, tier, balance, unit, kind").order("programme");
+    if (r.error && r.error.code === "42703") { const r2 = await sb.from("points").select("id, programme, balance, unit").order("programme"); myPoints = r2.data || []; }
+    else myPoints = r.data || [];
+  }
+  function programmeFor(b) {
+    const text = [b.vendor, b.title].filter(Boolean).join(" ");
+    for (const [name, re] of PROG_BRANDS) {
+      if (!re.test(text)) continue;
+      const p = myPoints.find((x) => String(x.programme).toLowerCase() === name.toLowerCase()); if (p) return p;
+    }
+    return myPoints.find((x) => String(x.programme).length > 3 && text.toLowerCase().includes(String(x.programme).toLowerCase())) || null;   // a programme named in full
+  }
+  async function openProgramme(name) {
+    const tab = $("[data-tab=profile]"); if (!tab) return;
+    tab.click(); await paintPoints();
+    const card = [...$$("#you-points li.point-card")].find((li) => (li.querySelector(".who") || {}).textContent === name);
+    if (card) { card.scrollIntoView({ block: "center", behavior: "smooth" }); card.classList.add("flash-hl"); setTimeout(() => card.classList.remove("flash-hl"), 2400); }
+  }
+  async function paintPointsInto(box) {
     let { data, error } = await sb.from("points").select("id, programme, balance, unit, as_of, kind, tier").order("programme");
     let full = true;
     if (error && error.code === "42703") { full = false; ({ data, error } = await sb.from("points").select("id, programme, balance, unit, as_of").order("programme")); }
@@ -983,7 +1023,7 @@
         else flash(added + (added === 1 ? " programme" : " programmes") + " added. Add balances when you have them.", "ok");
         paintPoints();
       });
-      parts.push(addMore("Choose your programmes", pick, "progs", !rows.length));
+      parts.push(addMore("Choose your programmes", pick, "progs" + box.id, !rows.length));
     }
     const f = el("form", { class: "stack points-add", autocomplete: "off" },
       el("label", { class: "field" }, "Programme", el("input", { name: "programme", maxlength: "80", required: "", placeholder: "e.g. an airline's miles" })),
@@ -1006,7 +1046,7 @@
       if (r.error) return flash(explain(r.error), "bad");
       paintPoints();
     });
-    parts.push(addMore(full ? "Add another programme" : "Add a balance", f, "points", !full && !rows.length));
+    parts.push(addMore(full ? "Add another programme" : "Add a balance", f, "points" + box.id, !full && !rows.length));
     box.replaceChildren(...parts);
   }
   setupTripTabs();
@@ -1018,7 +1058,27 @@
     const f = $("#profile-form");
     f.display_name.value = (data && data.display_name) || "";
     f.home_city.value = (data && data.home_city) || ""; homeCity = f.home_city.value.trim();
-    ready.name = !!f.display_name.value.trim(); ready.city = !!f.home_city.value.trim(); paintReady(); paintYou();
+    ready.name = !!f.display_name.value.trim(); ready.city = !!f.home_city.value.trim(); paintReady(); paintYou(); paintPoints();
+  }
+  // The You tab's wallet (his ask 15 Dec 15:02, "the evergreen elements of your wallet"): every traveler's passport as a
+  // Wallet card, measured against today (a trip's Wallet measures against its own dates), and the loyalty programmes.
+  function paintYouPasses() {
+    const box = $("#you-passes"); if (!box) return;
+    const rows = travelerRows || [];
+    if (!rows.length) { box.replaceChildren(el("p", { class: "muted small" }, "Add travelers on the Travelers tab, with passport expiry dates, and their passports show here.")); return; }
+    const today = new Date().toISOString().slice(0, 10), soon = new Date(Date.now() + 182 * 864e5).toISOString().slice(0, 10);
+    const ul = el("ul", { class: "list pass-list" });
+    rows.forEach((t, i) => {
+      const exp = t.passport_expires;
+      const [kind, word] = !exp ? ["none", "Expiry not added"] : exp < today ? ["out", "Expired"] : exp < soon ? ["wait", "Under 6 months left · check before you book"] : ["ok", "Valid"];
+      ul.append(el("li", { class: "pass-card pc-" + (i % 4) },
+        el("span", { class: "pass-band", "aria-hidden": "true" }),
+        el("span", { class: "pass-label" }, (t.nationality ? t.nationality + " " : "") + "Passport"),
+        el("span", { class: "who pass-name" }, [t.first_name, t.last_name].filter(Boolean).join(" ")),
+        el("span", { class: "muted grow pass-meta" }, exp ? "Expires " + fmtDate(exp).replace(/^[A-Za-z]{3}, /, "") : "Add the expiry date on the Travelers tab"),
+        el("span", { class: "fold-pill pass-pill p-" + kind }, word)));
+    });
+    box.replaceChildren(ul);
   }
   // The You tab's header card (redesign, his screenshot 15 Dec 14:52): the badge beside the name and home city.
   function paintYou() {
@@ -1041,7 +1101,7 @@
     if (error) return flash(explain(error), "bad");
     const ul = $("#traveller-list"); ul.replaceChildren();
     const rows = data || [];
-    travelerRows = rows;
+    travelerRows = rows; paintYouPasses();
     ready.travelers = rows.length; ready.traveler = rows.length > 0; paintReady();
     // In the redesign (his screenshot 15 Dec 14:33): one grouped list, an initial in a line colour, the passport as a pill.
     const today = new Date().toISOString().slice(0, 10), soon = new Date(Date.now() + 182 * 864e5).toISOString().slice(0, 10);
