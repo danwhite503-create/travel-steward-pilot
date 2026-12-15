@@ -1346,7 +1346,7 @@ details.add-more>.place-file{margin:0;padding:0 16px 16px}
 .trav-list>li.empty{padding:16px;color:var(--muted)}
 details.add-more>.trav-form{margin:0;padding:0 16px 16px}
 .trav-form .row{flex-wrap:wrap}
-.trav-form .field{min-width:0;flex:1 1 140px}
+.trav-form .row .field{min-width:0;flex:1 1 140px}
 .trav-form input{width:100%;min-width:0;box-sizing:border-box}
 .trav-form input[type=date]{-webkit-appearance:none;appearance:none;min-height:44px}
 .trav-form button[type=submit]{border-radius:999px;min-height:48px;align-self:flex-start;padding:0 28px}
@@ -1428,7 +1428,7 @@ h4.pt-kind{display:flex;align-items:center;gap:8px}
 .pt-carousel .point-upd input{color:var(--ink)}
 .prog-add select{width:100%}
 .prog-add .row{flex-wrap:wrap}
-.prog-add .field{flex:1 1 140px;min-width:0}
+.prog-add .row .field{flex:1 1 140px;min-width:0}
 .prog-add input{width:100%;box-sizing:border-box}
 details.add-more>.prog-add{margin:0;padding:0 16px 16px}
 .prog-add button[type=submit]{border-radius:999px;min-height:48px;align-self:flex-start;padding:0 28px}
@@ -1459,3 +1459,28 @@ details.add-more>.prog-add{margin:0;padding:0 16px 16px}
 .pt-carousel .point-card.br-capone{--kc:linear-gradient(135deg,#003456,#004977);--bacc:#d03027}
 .pt-carousel .point-card.br-citi{--kc:linear-gradient(135deg,#00305c,#004685);--bacc:#ee1c25}
 .pt-carousel .point-card.br-bilt{--kc:linear-gradient(135deg,#000000,#262626);--bacc:#d9d9d9}
+
+/* Bookings as cards like the rest of the app (his screenshot 15 Dec 17:50); "+" on every Add, turning to × when open. */
+details.add-more>summary::before{content:"+";transition:transform .2s}
+details.add-more[open]>summary::before{content:"+";transform:rotate(45deg)}
+@media (prefers-reduced-motion:reduce){details.add-more>summary::before{transition:none}}
+.book-list>li.book-card{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:18px 16px 14px;border-radius:20px}
+.book-list>li.book-card::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:var(--bkc,var(--gray))}
+.book-card.bk-stay{--bkc:var(--green)}.book-card.bk-rail{--bkc:var(--blue)}.book-card.bk-air{--bkc:var(--red)}.book-card.bk-event{--bkc:var(--purple)}.book-card.bk-dining{--bkc:var(--orange)}.book-card.bk-coach,.book-card.bk-ferry{--bkc:var(--blue)}
+.book-card.bk-event .tag{background:var(--purple);color:#fff}.book-card.bk-dining .tag{background:var(--orange);color:#16181d}
+.bk-top{display:flex;align-items:center;gap:8px}
+.book-card .who{font:700 1.4rem/1.1 var(--board)}
+.bk-vendor{font-weight:600;margin-top:2px}
+.bk-when{color:var(--muted);font-size:.92rem}
+.bk-money strong{font:700 1.15rem/1 var(--board)}
+.book-card>button.link[aria-label^="Remove"]{align-self:flex-end;color:var(--muted)}
+.book-card.cancelled{opacity:.65}
+.book-list>li.empty{border:0;border-radius:20px;background:var(--surface);box-shadow:0 1px 0 var(--rule);padding:18px 16px;color:var(--muted)}
+details.add-more>.book-add .row{flex-wrap:wrap}
+details.add-more>.book-add .row .field{flex:1 1 140px;min-width:0}
+details.add-more>.book-add input,details.add-more>.book-add select{width:100%;min-width:0;box-sizing:border-box}
+details.add-more>.book-add input[type=date]{-webkit-appearance:none;appearance:none;min-height:44px}
+details.add-more>.book-add button[type=submit]{border-radius:999px;min-height:48px;align-self:flex-start;padding:0 28px}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .book-list>li.book-card,:root:not([data-theme=light]) .book-list>li.empty{background:#1f2533;box-shadow:0 0 0 1px #353c4f}}
+:root[data-theme=dark] .book-list>li.book-card,:root[data-theme=dark] .book-list>li.empty{background:#1f2533;box-shadow:0 0 0 1px #353c4f}
+.bk-top .bk-remove{margin-left:auto;color:var(--muted);min-height:36px}

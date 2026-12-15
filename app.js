@@ -531,34 +531,45 @@
   const PAY_WORD = { paid: "paid", due: "due later", at_property: "pay at the property" };
   const missingTable = (e) => e && (e.code === "42P01" || e.code === "PGRST205" || /does not exist|Could not find the table/i.test(String(e.message || "")));
   const money = (a, c) => (a == null ? "" : (c || "") + " " + Number(a).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  let bookPaint = 0;
   async function paintBookings() {
     const box = $("#wallet-bookings"); if (!box || !current) return;
-    const { data, error } = await sb.from("bookings").select("id, kind, vendor, title, date_from, date_to, amount, currency, status, pay, note, created_by").eq("trip_id", current.id).order("date_from");
-    box.replaceChildren(el("h3", {}, "Bookings"));
-    if (error) { box.append(el("p", { class: "muted small" }, missingTable(error) ? "Bookings come here once the next version of the notice is approved: vendor, dates, amount and status, never booking references or ticket numbers." : explain(error))); return; }
+    // Two paints can overlap (the Wallet tab and a booking both ask); only the latest is drawn, all at once (his
+    // screenshot 15 Dec 17:50 showed the empty line twice).
+    const mine = ++bookPaint, trip = current;
+    const { data, error } = await sb.from("bookings").select("id, kind, vendor, title, date_from, date_to, amount, currency, status, pay, note, created_by").eq("trip_id", trip.id).order("date_from");
+    const out = [el("h3", {}, "Bookings")];
+    const draw = () => { if (mine === bookPaint && trip === current) box.replaceChildren(...out); };
+    if (error) { out.push(el("p", { class: "muted small" }, missingTable(error) ? "Bookings come here once the next version of the notice is approved: vendor, dates, amount and status, never booking references or ticket numbers." : explain(error))); return draw(); }
     const rows = data || [];
     await loadMyPoints();
+    if (mine !== bookPaint) return;
     markBookedLegs(new Set(rows.filter((b) => b.status !== "cancelled").flatMap((b) => String(b.title || "").split(" + ").map((t) => t.trim().toLowerCase()))));
     const ul = el("ul", { class: "list bookings book-list" });
+    // Each booking a card like the rest of the app (his screenshot 15 Dec 17:50): the kind in its line colour, the title
+    // large, the seller, the dates, then the amount and when it's paid.
     for (const b of rows) {
       const when = [b.date_from && fmtDate(b.date_from), b.date_to && b.date_to !== b.date_from && fmtDate(b.date_to)].filter(Boolean).join(" – ");
+      const cost = money(b.amount, b.currency).trim();
       const li = el("li", { class: "book-card bk-" + (BOOK_KIND[b.kind] ? b.kind : "other") + (b.status === "cancelled" ? " cancelled" : "") },
-        el("span", { class: "tag" }, BOOK_KIND[b.kind] || "Other"),
+        el("div", { class: "bk-top" }, el("span", { class: "tag" }, BOOK_KIND[b.kind] || "Other"), b.status && b.status !== "booked" ? el("span", { class: "fold-pill p-none" }, String(b.status)) : "",
+          tripCanWrite ? el("button", { type: "button", class: "link small bk-remove", "aria-label": "Remove " + b.title, onclick: async () => {
+            if (!(await confirmBox("Remove this booking from the trip? This doesn't cancel it with the seller."))) return;
+            const r = await sb.from("bookings").delete().eq("id", b.id); r.error ? flash(explain(r.error), "bad") : paintBookings();
+          } }, "Remove") : ""),
         el("div", { class: "grow" }, el("div", { class: "who" }, String(b.title)),
-          el("div", { class: "muted small" }, [String(b.vendor), when, money(b.amount, b.currency).trim(), b.pay && PAY_WORD[b.pay], b.status !== "booked" && b.status].filter(Boolean).join(" · ")),
+          el("div", { class: "bk-vendor" }, String(b.vendor)),
+          when ? el("div", { class: "bk-when" }, when) : "",
+          cost || b.pay ? el("div", { class: "bk-money" }, cost ? el("strong", {}, cost) : "", b.pay ? el("span", { class: "muted small" }, (cost ? " · " : "") + PAY_WORD[b.pay]) : "") : "",
           b.note ? el("div", { class: "muted small" }, String(b.note)) : "",
           (() => { const p = programmeFor(b); if (!p) return "";
             return el("div", { class: "book-loyal" }, el("span", {}, "Your " + p.programme + (p.tier ? " · " + p.tier : "") + (p.balance != null ? " · " + Number(p.balance).toLocaleString("en-US") + " " + p.unit : "")),
               el("button", { type: "button", class: "link small", onclick: () => openProgramme(p.programme) }, "Open in You")); })()));
-      if (tripCanWrite) li.append(el("button", { type: "button", class: "link small", "aria-label": "Remove " + b.title, onclick: async () => {
-        if (!(await confirmBox("Remove this booking from the trip? This doesn't cancel it with the seller."))) return;
-        const r = await sb.from("bookings").delete().eq("id", b.id); r.error ? flash(explain(r.error), "bad") : paintBookings();
-      } }, "Remove"));
       ul.append(li);
     }
     if (!rows.length) ul.append(el("li", { class: "empty" }, "Nothing booked yet. Add what you've booked so the whole trip is in one place."));
-    box.append(ul);
-    if (!tripCanWrite) return;
+    out.push(ul);
+    if (!tripCanWrite) return draw();
     const f = el("form", { class: "stack book-add", autocomplete: "off" },
       el("div", { class: "row" },
         el("label", { class: "field" }, "What", el("select", { name: "kind" }, ...Object.entries(BOOK_KIND).map(([k, v]) => el("option", { value: k }, v)))),
@@ -581,7 +592,8 @@
       if (r.error) return flash(explain(r.error), "bad");
       flash("Booking added.", "ok"); paintBookings();
     });
-    box.append(addMore("Add a booking", f, "book", !rows.length));
+    out.push(addMore("Add a booking", f, "book", !rows.length));
+    draw();
   }
   // From a plan leg to the booking form (steps 4-5): the leg's kind, seller, title and date, nothing typed for him.
   const LEG_KIND = { rail: "rail", air: "air", stay: "stay", events: "event", dining: "dining" };
