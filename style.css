@@ -1017,3 +1017,61 @@ a.photo-credit{color:#fff;text-decoration:underline}
   .points-add.row>label:first-child{grid-column:1 / -1}
   .points-add.row>button{grid-column:1 / -1}
 }
+
+/* ---- His review 14 Dec 19:56, steps 1–3 ---- */
+/* 1. No blank grey boxes: a plain panel in a line colour, naming the place */
+.ph-none.ph-red{background:var(--red)}.ph-none.ph-blue{background:var(--blue)}.ph-none.ph-green{background:var(--green)}.ph-none.ph-ink{background:#2b3040}
+.tile-photo.ph-none,.hero-photo.ph-none,.trip-hero-photo.ph-none{display:flex;align-items:flex-end;padding:10px 12px;box-sizing:border-box;color:#fff}
+.tile-photo .ph-none-name{font:700 1.15rem/1.05 var(--board);color:#fff}
+.hero-photo.ph-none .ph-none-name,.trip-hero-photo.ph-none .ph-none-name{display:none}
+/* 2. Photo-led, lighter cards: white card under the photo, black kept for the main button */
+.trips-home button.hero-card{background:var(--surface);color:var(--ink);border:1px solid var(--rule);box-shadow:0 10px 26px rgba(22,24,29,.12)}
+.trips-home .hero-meta{color:var(--ink)}
+.trips-home .hero-open{background:var(--ink);color:var(--bg)}
+.trips-home .hero-card .plan-chip{color:var(--ink)}
+.hero-photo::after{inset:0 0 35% 0;background:linear-gradient(rgba(15,18,24,.7),rgba(15,18,24,0))}
+.trip-hero{margin:8px 0 0}
+.trip-hero-photo{display:block;position:relative;height:180px;border-radius:20px 20px 0 0;overflow:hidden;background:#3a3d45}
+.trip-hero-photo.ph-empty{height:0}
+.trip-hero-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.trip-hero:has(.trip-hero-photo:not(.ph-empty))+#trip-ticket{border-top-left-radius:0;border-top-right-radius:0;margin-top:0}
+.trip-sum{background:var(--surface);color:var(--ink);border:1px solid var(--rule)}
+.trip-sum .ts-n{color:var(--red)}
+.pack-progress{background:var(--surface);color:var(--ink);border:1px solid var(--rule)}
+.pp-n{color:var(--green)}
+.pp-bar{background:var(--rule)}
+.pass-list>li.pass-card{background:var(--surface);color:var(--ink);border:1px solid var(--rule);box-shadow:0 6px 16px rgba(22,24,29,.08)}
+.pass-label{color:var(--muted)}
+.pass-card .pass-name{color:var(--ink)}
+.pass-card .pass-meta{color:var(--muted)}
+.pass-card .fold-pill.p-none{color:var(--muted);border-color:var(--rule)}
+/* Dark mode: cards lift off the ground with a lighter surface and a hairline, as shadows don't show on dark */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .trips-home button.hero-card,:root:not([data-theme="light"]) .home-coll,:root:not([data-theme="light"]) .trips-home button.trip-tile{background:#1f2533;border-color:#353c4f}}
+:root[data-theme="dark"] .trips-home button.hero-card,:root[data-theme="dark"] .home-coll,:root[data-theme="dark"] .trips-home button.trip-tile{background:#1f2533;border-color:#353c4f}
+/* 3. Less above the content on a phone: the team's faces only with the chat; a slimmer row */
+@media (max-width:720px){
+  #trip-detail[data-tab]:not([data-tab="chat"]) .team-rail{display:none}
+  .team-rail .mate .face{width:34px;height:34px}
+  .team-rail{padding:2px 2px 4px}
+  #panel-trip>#trip-stage{margin:0 0 12px}
+}
+/* ---- Step 4 of his review (14 Dec 20:09): one button system ----
+   Filled: the main action (ink, or green for booking direct). Outlined: other actions. Quiet: small actions, no underline
+   (underlines are kept for real links to other sites). Remove is quiet and red. All capsules, 44 px to tap where they stand
+   alone. */
+button.link,.linkish{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:8px 12px;border-radius:999px;text-decoration:none;font-weight:600;font-size:var(--step--1);color:var(--ink);background:none;border:0;cursor:pointer}
+button.link:not(.hero-card):not(.idea-card):not(.trip-tile):hover,.linkish:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+button.link:focus-visible,.linkish:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+p .linkish,.loop-cap .linkish,.small .linkish{min-height:0;padding:2px 6px;margin:-2px 0}
+#trip-back{padding-left:6px;margin-left:-6px}
+.list li .link{font-size:var(--step--1);color:var(--muted)}
+button.remove-btn,button.link[aria-label^="Remove"],.list li button.link[aria-label^="Remove"]{color:var(--danger)}
+/* Outlined */
+.talk .chip,.chip,button.booked-btn,.details-btn,.alt-swap,.quick-bar .chip{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font:600 var(--step--1) var(--sans);text-decoration:none;cursor:pointer}
+.talk .chip:hover,.chip:hover,button.booked-btn:hover,.details-btn:hover,.alt-swap:hover{background:var(--ink);color:var(--bg)}
+/* Filled */
+.talk .chip.yes,.chip.yes,.itin .leg-foot a.book,.sheet-body .leg-foot a.book,.home-new,.hero-open,.idea-open,button[type=submit]{border-radius:999px}
+.talk .chip.yes,.chip.yes{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.itin .leg-foot a.book,.sheet-body .leg-foot a.book,.itin .leg-foot a.book-direct,.sheet-body .leg-foot a.book-direct{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;box-sizing:border-box}
+#itinerary .itin li .details-btn{border-radius:999px}
+.alt-swap{border-radius:999px}

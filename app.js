@@ -394,6 +394,8 @@
           el("p", { class: "muted small", id: "trip-map-note" })),
         itin, work, fold("plan-fold", "Plan options", [plan]), fold("trip-more", "Brief, notes and sharing", rest));
     }
+    // Less above the content (his review 14 Dec 19:56): the trip loop's station strip sits at the top of the Trip tab.
+    const stage = $("#trip-stage"); if (stage) P.trip.prepend(stage);
     P.wallet.append(el("section", { class: "panel", id: "wallet-people", "aria-label": "Passports" }),
       el("section", { class: "panel", id: "wallet-bookings", "aria-label": "Bookings" }),
       el("section", { class: "panel", id: "wallet-points", "aria-label": "Your points" }));
@@ -407,6 +409,7 @@
   }
   function showTab(k) {
     if (!tabsOn) return;
+    const det = $("#trip-detail"); if (det) det.dataset.tab = k;   // the team's faces show with the chat only, on a phone
     for (const t of TAB_KEYS) {
       const on = t === k;
       $("#panel-" + t).hidden = !on;
@@ -777,11 +780,19 @@
     if (!db) return da.toLocaleDateString("en-GB", { ...o, year: "numeric" });
     return da.toLocaleDateString("en-GB", y(da) === y(db) ? o : { ...o, year: "numeric" }) + " – " + db.toLocaleDateString("en-GB", { ...o, year: "numeric" });
   };
-  function placePhoto(t, cls) {
+  // No photo (his review 14 Dec 19:56): a plain panel in a line colour naming the place, never a blank grey box.
+  const PANEL = ["ph-red", "ph-blue", "ph-green", "ph-ink"];
+  function plainPanel(slot, t, text) {
+    let h = 0; for (const c of String(t.id || t.title)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    slot.className = slot.className.replace(/\bph-empty\b/, "").trim() + " ph-none " + PANEL[h % PANEL.length];
+    slot.replaceChildren(el("span", { class: "ph-none-name" }, text)); slot.setAttribute("aria-hidden", "true");
+  }
+  function placePhoto(t, cls, label = true, panel = true) {
     const place = tripPlace(t), slot = el("span", { class: cls + " ph-empty", "aria-hidden": "true" });
-    if (!place) return slot;
+    const fallback = () => { if (panel) plainPanel(slot, t, label ? (place || String(t.title || "")) : ""); };   // the trip page's banner just stays out of the way
+    if (!place) { fallback(); return slot; }
     slot._fill = async () => {
-      const r = await photosFor({ place, trip_id: t.id }); const x = r.photos && r.photos[0]; if (!x) return;
+      const r = await photosFor({ place, trip_id: t.id }); const x = r.photos && r.photos[0]; if (!x) { fallback(); return; }
       slot.replaceChildren(el("img", { src: x.url, alt: place, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" }), photoCredit(x, r.source));
       slot.classList.remove("ph-empty");
     };
@@ -802,7 +813,7 @@
         const days = Math.round((dayOf(t.date_from) - now) / DAY);
         const when = days > 1 ? "in " + days + " days" : days === 1 ? "tomorrow" : days === 0 ? "today" : "under way";
         row.append(el("li", {}, el("button", { type: "button", class: "link hero-card", onclick: () => openTrip(t.id) },
-          placePhoto(t, "hero-photo"),
+          placePhoto(t, "hero-photo", false),
           el("span", { class: "hero-top" }, el("span", { class: "hero-eyebrow" }, (i ? "Then" : "Up next") + " · " + when), el("span", { class: "hero-title" }, t.title)),
           el("span", { class: "hero-foot" }, el("span", { class: "hero-lines" }, el("span", { class: "hero-meta" }, tripMeta(t)), el("span", { class: "hero-status" }, planLine(t))), el("span", { class: "hero-open", "aria-hidden": "true" }, "Open")))));
       });
@@ -996,6 +1007,10 @@
   }
   function paintTicket() {
     const bp = (briefs[current.id] || {}).payload || {};
+    // The destination across the top of the trip's own page (his review 14 Dec 19:56), as on its home card.
+    let hero = $("#trip-hero");
+    if (!hero) { hero = el("div", { id: "trip-hero", class: "trip-hero" }); $("#trip-ticket").before(hero); }
+    hero.replaceChildren(placePhoto(current, "trip-hero-photo", false, false));
     $("#trip-title").textContent = current.title;
     $("#trip-ticket").className = "ticket " + livery(current.id, bp.country);
     $("#trip-stations").replaceWith(Object.assign(stations(bp), { id: "trip-stations" }));
