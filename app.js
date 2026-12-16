@@ -464,12 +464,25 @@
     P.places.append(el("section", { class: "panel", id: "places", "aria-label": "Places to eat, drink and see" }));
     P.wallet.append(el("section", { class: "panel", id: "wallet-people", "aria-label": "Passports" }),
       el("section", { class: "panel", id: "wallet-bookings", "aria-label": "Bookings" }));
+    // What's still to do (his screenshot 15 Dec 19:19): the two warnings in one card under the trip's header, shown
+    // only while one of them is.
+    {
+      const stale = $("#plan-stale"), docs = $("#trip-docs");
+      if (stale && docs) {
+        const todo = el("section", { id: "trip-todo", class: "todo-card", "aria-label": "To do on this trip" },
+          el("div", { class: "todo-head" }, el("span", { class: "todo-icon", "aria-hidden": "true" }), el("h3", {}, "To do on this trip")));
+        stale.before(todo); todo.append(stale, docs); at = todo;   // the tabs go after the card, not inside it
+      }
+    }
+    // The chat as its own card, and under it what the team can be given (his screenshot 15 Dec 19:19).
+    P.chat.append(shareCard());
     // Loyalty lives on the You tab (his ask 15 Dec 15:13): a trip's Wallet keeps its bookings and passports, and a
     // booking with a programme you hold links to it there.
     // The team comes first in reading order, as it shows on a phone; on a computer CSS moves it to the right (review L11).
     const body = el("div", { class: "trip-body" }, rail, el("div", { class: "trip-main" }, nav, ...panels));
     at.after(body);
     $("#talk h3").textContent = "Talk to your team";
+    $("#talk h3").classList.add("talk-title");
     $("#talk-intro").textContent = "One chat with the whole team. Arlo leads and brings in whoever a question is for; they fill the Trip, Wallet & passport and Suitcase tabs as you go. Places, prices and times are suggestions until the team checks them.";
     $("#talk-text").placeholder = "Ask or tell the team…";
     showTab("chat");
@@ -789,42 +802,100 @@
       for (const p of rows.filter((x) => x.status === "skip")) await sb.from("places").update({ status: "want" }).eq("id", p.id);
       paintPlaces(); } }, "Show again")));
     if (user) {   // a person's own list: anyone on the trip can save to theirs
-      const city = el("select", { name: "city" }, ...(cities.length ? cities : ["This trip"]).map((c) => el("option", { value: c }, c)));
-      if (cities.length) city.value = cities[cities.length - 1];
-      const f = el("form", { class: "stack place-add", autocomplete: "off" },
-        el("label", { class: "field" }, "Name or link", el("input", { name: "name", maxlength: "500", required: "", placeholder: "e.g. a restaurant, a bar, a museum, or its website" })),
-        el("div", { class: "row" }, el("label", { class: "field" }, "Kind", el("select", { name: "kind" }, ...Object.entries(PLACE_KIND).map(([k, v]) => el("option", { value: k }, v)))), el("label", { class: "field" }, "City", city)),
-        el("label", { class: "field" }, "Area", el("input", { name: "area", maxlength: "80", placeholder: "optional, e.g. Vesterbro" })),
-        el("label", { class: "field" }, "Why", el("input", { name: "note", maxlength: "300", placeholder: "optional: who told you, what to order" })),
-        el("p", { class: "muted small" }, "Yours alone, saved to the city. Photos, screenshots and PDFs come next."),
-        el("button", { type: "submit" }, "Save"));
-      f.elements.namedItem("kind").value = placesKind;
-      f.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const v = (n) => f.elements.namedItem(n).value.trim();
-        let name = v("name"), url = null;
-        if (/^https?:\/\//i.test(name)) {
-          url = safeLink(name.replace(/^http:/i, "https:"));
-          if (!url) return flash("That link can't be saved. Paste the place's https address.", "bad");
-          // A first guess at the name from the link: the last meaningful part of the path, else the site's name. He can rename it.
-          try {
-            const u = new URL(url), segs = u.pathname.split("/").filter((x) => x && !/^([a-z]{2}(-[a-z]{2})?|index(\.\w+)?|home|en-us|about)$/i.test(x));
-            const host = u.hostname.replace(/^www\./, "").replace(/\.[a-z.]+$/i, "");
-            name = decodeURIComponent((segs.pop() || host).replace(/\.[a-z]+$/i, "")).replace(/[-_+]+/g, " ").trim().slice(0, 120) || u.hostname;
-          } catch (_) { /* keep */ }
-        }
-        if (!name || !cities.length) return flash(cities.length ? "Add a name or a link." : "Give the trip a city in its title first, like Stockholm → Copenhagen.", "bad");
-        for (const n of ["note", "area"]) { const nk = neverKept(v(n)); if (nk) return flash("Not saved: this looks like " + nk + ", which the pilot never keeps.", "bad"); }
-        const r = await sb.from("places").insert({ city: v("city"), name: name.slice(0, 120), kind: v("kind"), area: v("area") || null, note: v("note") || null, url, status: "want", source: url ? "link" : "you", trip_id: current.id }).select("id").single();
-        if (r.error) return flash(r.error.code === "23505" ? name + " is already on your " + v("city") + " list." : explain(r.error), "bad");
-        placesKind = v("kind"); flash("Saved to your " + v("city") + " list.", "ok"); await paintPlaces();
-        if (v("kind") === "see" && museumsOn() && r.data && r.data.id) checkMuseum(r.data.id, trip);   // checked at add, then weekly
-      });
-      parts.push(addMore("Add a place", f, "places", !rows.length));
+      // Adding (his screenshot 15 Dec 19:18): one search-style box for a name, a link, or a whole list dropped or pasted
+      // in; each line becomes a card to check before anything is saved to the city.
+      const f = placeAdder(cities, rows, trip);
+      parts.push(addMore("Add places", f, "places", !rows.length));
       // Reading a file sends it to Anthropic, which notice v7 doesn't name: on from notice v8 (a draft for his approval).
       if (String(CFG.NOTICE_VERSION || "") >= "pilot-2026-12-v8") parts.push(addMore("From a photo, screenshot or PDF", fileReader(cities, trip), "places-file", false));
     }
     box.replaceChildren(...parts);
+  }
+  // One item from a line: a link (its host and path give a first guess at the name), or a name, with list bullets,
+  // numbers and trailing notes after " - " or " — " taken off. He can rename any card before saving.
+  function placeFromLine(line) {
+    let t = String(line).replace(/^\s*(?:[-*•·▪◦]|\d{1,3}[.)])\s*/, "").trim();
+    if (!t) return null;
+    const m = t.match(/https?:\/\/[^\s<>"]+/i);
+    if (m) {
+      const url = safeLink(m[0].replace(/^http:/i, "https:").replace(/[),.;]+$/, ""));
+      let name = t.replace(m[0], "").replace(/^[\s:–—-]+|[\s:–—-]+$/g, "").trim();
+      if (!name && url) try {
+        const u = new URL(url), segs = u.pathname.split("/").filter((x) => x && !/^([a-z]{2}(-[a-z]{2})?|index(\.\w+)?|home|en-us|about)$/i.test(x));
+        name = decodeURIComponent((segs.pop() || u.hostname.replace(/^www\./, "").replace(/\.[a-z.]+$/i, "")).replace(/\.[a-z]+$/i, "")).replace(/[-_+]+/g, " ").trim();
+      } catch (_) { /* keep */ }
+      return url ? { name: (name || "A place").slice(0, 120), url, host: new URL(url).hostname.replace(/^www\./, "") } : null;
+    }
+    const [name, ...rest] = t.split(/\s+[–—-]\s+/);
+    return { name: name.trim().slice(0, 120), note: rest.join(" – ").trim().slice(0, 300) || null };
+  }
+  let adderSeed = "";   // what's left in the box after a save (duplicates, errors), so it isn't lost on the repaint
+  function placeAdder(cities, rows, trip) {
+    const have = new Set(rows.map((p) => String(p.city).toLowerCase() + "|" + String(p.name).toLowerCase()));
+    const box = el("textarea", { name: "q", rows: "1", maxlength: "6000", class: "place-q", placeholder: "Search a name, paste a link, or drop in a list", "aria-label": "Places to add: a name, a link, or a list, one per line" });
+    const kindSel = el("div", { class: "seg-row place-kinds", role: "radiogroup", "aria-label": "Kind" });
+    let kind = placesKind;
+    const paintKinds = () => kindSel.replaceChildren(...Object.entries(PLACE_KIND).map(([k, v]) => el("button", { type: "button", class: "seg", role: "radio", "aria-checked": String(k === kind), onclick: () => { kind = k; paintKinds(); cards.forEach((c) => c.setKind(k)); } }, v)));
+    paintKinds();
+    const citySel = el("select", { name: "city", "aria-label": "City" }, ...(cities.length ? cities : ["This trip"]).map((c) => el("option", { value: c }, c)));
+    if (cities.length) citySel.value = cities[cities.length - 1];
+    const list = el("ul", { class: "add-cards" }), count = el("p", { class: "muted small add-count", "aria-live": "polite" });
+    const save = el("button", { type: "submit", hidden: "" }, "Add");
+    let cards = [];
+    const draw = () => {
+      const items = String(box.value).split(/\r?\n/).flatMap((l) => (l.match(/https?:\/\//g) || []).length > 1 ? l.split(/\s+(?=https?:\/\/)/) : [l]).map(placeFromLine).filter(Boolean).slice(0, 30);
+      cards = items.map((it) => {
+        const name = el("input", { value: it.name, maxlength: "120", "aria-label": "Name", class: "ac-name" });
+        const ks = el("select", { "aria-label": "Kind for " + it.name, class: "ac-kind" }, ...Object.entries(PLACE_KIND).map(([k, v]) => el("option", { value: k }, v)));
+        ks.value = kind;
+        const area = el("input", { maxlength: "80", placeholder: "Area (optional)", "aria-label": "Area", class: "ac-area" });
+        const li = el("li", { class: "add-card pk-" + kind },
+          el("div", { class: "ac-top" }, el("span", { class: "ac-icon", "aria-hidden": "true" }, it.url ? "↗" : "⌕"), name,
+            el("button", { type: "button", class: "ac-x", "aria-label": "Leave out " + it.name, onclick: () => { li.remove(); cards = cards.filter((c) => c.li !== li); tally(); } }, "×")),
+          el("div", { class: "ac-meta" }, it.host ? el("span", { class: "ac-host" }, it.host) : el("span", { class: "ac-host" }, "Name only · the address is matched later"), it.note ? el("span", { class: "ac-note" }, it.note) : ""),
+          el("div", { class: "ac-row" }, ks, area),
+          el("p", { class: "ac-dup", hidden: "" }, "Already on your list"));
+        ks.addEventListener("change", () => { li.className = "add-card pk-" + ks.value; });
+        const c = { li, it, name, ks, area, setKind: (k) => { ks.value = k; li.className = "add-card pk-" + k; } };
+        const dup = () => { li.querySelector(".ac-dup").hidden = !have.has(citySel.value.toLowerCase() + "|" + name.value.trim().toLowerCase()); };
+        name.addEventListener("input", dup); c.dup = dup; dup();
+        return c;
+      });
+      list.replaceChildren(...cards.map((c) => c.li)); tally();
+    };
+    const tally = () => {
+      const n = cards.length;
+      count.textContent = n > 1 ? n + " places to add. Check each card, then add them all." : n === 1 ? "Check the card, then add it." : "";
+      save.hidden = !n; save.textContent = n > 1 ? "Add " + n + " places" : "Add place";
+      box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight + 2, 240) + "px";   // grows with what's typed (CSSOM, allowed by the page's rules)
+    };
+    let tm = null;
+    box.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(draw, 150); });
+    citySel.addEventListener("change", () => cards.forEach((c) => c.dup()));
+    // A list dragged onto the box (text, or links from another page) reads like a paste.
+    box.addEventListener("drop", (e) => { const t = e.dataTransfer && (e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain")); if (!t) return; e.preventDefault(); box.value = (box.value ? box.value + "\n" : "") + t; draw(); });
+    if (adderSeed) { box.value = adderSeed; adderSeed = ""; setTimeout(draw, 0); }
+    const f = el("form", { class: "stack place-adder", autocomplete: "off" },
+      el("div", { class: "place-search" }, el("span", { class: "ps-icon", "aria-hidden": "true" }), box),
+      el("div", { class: "row place-defaults" }, kindSel, el("label", { class: "field ps-city" }, "City", citySel)),
+      count, list,
+      el("p", { class: "muted small" }, "Yours alone, saved to the city. One place per line; links and names both work."),
+      save);
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!cities.length) return flash("Give the trip a city in its title first, like Stockholm → Copenhagen.", "bad");
+      let n = 0, dup = 0, err = null;
+      for (const c of cards.slice()) {
+        const name = c.name.value.trim(); if (!name) continue;
+        const nk = neverKept(name + " " + c.area.value + " " + (c.it.note || "")); if (nk) { err = { message: "this looks like " + nk + ", which the pilot never keeps" }; continue; }
+        const r = await sb.from("places").insert({ city: citySel.value, name: name.slice(0, 120), kind: c.ks.value, area: c.area.value.trim() || null, note: c.it.note || null, url: c.it.url || null, status: "want", source: c.it.url ? "link" : "you", trip_id: trip.id }).select("id").single();
+        if (!r.error) { n++; c.li.remove(); cards = cards.filter((x) => x !== c); if (c.ks.value === "see" && museumsOn() && r.data && r.data.id) checkMuseum(r.data.id, trip); }
+        else if (r.error.code === "23505") { dup++; c.li.querySelector(".ac-dup").hidden = false; } else { err = r.error; }
+      }
+      flash([n ? n + (n === 1 ? " place" : " places") + " saved to your " + citySel.value + " list." : "", dup ? dup + " already on your list." : "", err ? "Not saved: " + (err.message || explain(err)) : ""].filter(Boolean).join(" "), err ? "bad" : "ok");
+      if (n) { placesKind = kind; adderSeed = cards.map((c) => c.it.url ? c.it.url : c.name.value).join("\n"); addOpen.places = !!adderSeed; await paintPlaces(); }
+    });
+    return f;
   }
   // The map: every place on the trip's cities' lists (all kinds), and the trip's stays as stars. Apple's map is framed
   // (map.html) and told only names, addresses and cities; nothing it finds comes back to the app or is kept.
@@ -1767,12 +1838,48 @@
     box.className = "loop-stage stage-" + n; box.hidden = false;
     $("#trip-detail").dataset.stage = String(n);
   }
+  // What the team can be given, each with where it goes (the notice says how each is used).
+  function shareCard() {
+    const SHARE_ICON = {   // inside, since the chat tab is built before this part of the script has run
+      talk: '<path d="M4 5h16v11H9l-5 4z"/>', photo: '<rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l2-3h4l2 3"/>',
+      link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+      doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>', people: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.5c2.8-.6 5.5 1.5 5.5 5"/>',
+      star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>', ticket: '<path d="M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V4H3z" transform="translate(0 2)"/>'
+    };
+    const go = (tab) => () => { const b = $("[data-tab=" + tab + "]"); if (b) b.click(); };
+    const row = (icon, title, body, label, onclick) => el("li", { class: "share-row" },
+      (() => { const i = el("span", { class: "share-icon", "aria-hidden": "true" }); i.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + SHARE_ICON[icon] + "</svg>"; return i; })(),
+      el("span", { class: "share-text" }, el("strong", {}, title), el("span", { class: "muted small" }, body)),
+      label ? el("button", { type: "button", class: "chip share-go", onclick }, label) : "");
+    return el("section", { class: "share-card", id: "share-card", "aria-label": "What you can give the team" },
+      el("p", { class: "coll-eyebrow" }, "Give the team more to work with"), el("h3", {}, "What you can share"),
+      el("ul", { class: "share-list" },
+        row("talk", "Type or speak", "Plans, questions and changes. The team keeps the trip's brief up to date as you go.", "", null),
+        row("photo", "A photo of a board or sign", "With the camera button. Read for that message, not kept.", "", null),
+        row("link", "Links and lists of places", "Names, links or a whole list, saved to the city.", "Places", () => showTab("places")),
+        row("doc", "Screenshots and PDFs", "A list, a menu, a guide: the team reads it once for the places in it.", "Places", () => showTab("places")),
+        row("people", "Who's coming", "First names, nationality and who each is to you. Contact details stay with you.", "Travelers", go("travellers")),
+        row("star", "Your preferences", "How you like to travel: rail, rooms, food, pace.", "Preferences", go("prefs")),
+        row("ticket", "What you've booked", "Seller, dates and amount, so the plan works around it.", "Wallet", () => showTab("wallet"))));
+  }
+  // The trip's eyebrow, as on its home card.
+  function tripWhen(t) {
+    if (!t.date_from) return "Idea · no dates yet";
+    const DAYMS = 864e5, now = new Date(); now.setHours(0, 0, 0, 0);
+    const from = new Date(t.date_from + "T00:00:00"), to = new Date((t.date_to || t.date_from) + "T00:00:00");
+    if (to < now) return "Past trip";
+    const days = Math.round((from - now) / DAYMS);
+    return days > 1 ? "Up next · in " + days + " days" : days === 1 ? "Up next · tomorrow" : days === 0 ? "Today" : "Under way";
+  }
   function paintTicket() {
     const bp = (briefs[current.id] || {}).payload || {};
     // The destination across the top of the trip's own page (his review 14 Dec 19:56), as on its home card.
     let hero = $("#trip-hero");
     if (!hero) { hero = el("div", { id: "trip-hero", class: "trip-hero" }); $("#trip-ticket").before(hero); }
-    hero.replaceChildren(placePhoto(current, "trip-hero-photo", false, false));
+    // As the home card (his screenshot 15 Dec 19:19): photos, or the placeholder journeys, under the trip's name.
+    hero.className = "trip-hero trip-head";
+    hero.replaceChildren(placePhoto(current, "hero-photo", false, true, 3),
+      el("span", { class: "hero-top" }, el("span", { class: "hero-eyebrow" }, tripWhen(current)), el("span", { class: "hero-title", "aria-hidden": "true" }, current.title)));
     $("#trip-title").textContent = current.title;
     $("#trip-ticket").className = "ticket " + livery(current.id, bp.country);
     $("#trip-stations").replaceWith(Object.assign(stations(bp), { id: "trip-stations" }));
