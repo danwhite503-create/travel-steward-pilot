@@ -328,6 +328,24 @@
       for (const b of bar.querySelectorAll("button")) b.setAttribute("aria-current", String(b.dataset.go === on.tab || (b.dataset.go === "more" && (on.tab === "prefs" || on.tab === "data")) ? "page" : "false"));
     };
     new MutationObserver(mark).observe(top, { subtree: true, attributes: true, attributeFilter: ["aria-selected"] });
+    // Swipe between the main places too (his ask 16 Dec 15:28): Trips, Team, Travelers, You, as on the bar. Not inside an
+    // open trip (its own tabs swipe), nor from anything that scrolls or pans sideways, or a box being typed in.
+    const order = items.map(([k]) => k).filter((k) => tab(k));
+    const noSwipe = (n) => { for (let x = n; x && x !== document.body; x = x.parentElement) {
+      if (x.matches && x.matches("#trip-detail, input, textarea, select, iframe, .leaflet-container, .story-wrap, [data-noswipe], .more-sheet")) return true;
+      const st = getComputedStyle(x); if (/(auto|scroll)/.test(st.overflowX) && x.scrollWidth > x.clientWidth + 2) return true; }
+      return false; };
+    let hs = null;
+    for (const pn of $$("[data-panel]")) {
+      pn.addEventListener("touchstart", (e) => { hs = e.touches.length === 1 && !noSwipe(e.target) ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null; }, { passive: true });
+      pn.addEventListener("touchend", (e) => {
+        if (!hs) return; const t = e.changedTouches[0], dx = t.clientX - hs.x, dy = t.clientY - hs.y, ms = Date.now() - hs.t; hs = null;
+        if (Math.abs(dx) < 70 || Math.abs(dx) < 1.8 * Math.abs(dy) || ms > 700) return;
+        const i = order.indexOf(pn.dataset.panel), j = i + (dx < 0 ? 1 : -1);
+        if (i < 0 || j < 0 || j >= order.length) return;
+        sheet.hidden = true; tab(order[j]).click(); window.scrollTo({ top: 0 });
+      }, { passive: true });
+    }
     document.addEventListener("click", (e) => { if (!sheet.hidden && !e.target.closest(".more-sheet, [data-go=more]")) { sheet.hidden = true; more.setAttribute("aria-expanded", "false"); } });
     app.append(sheet, bar); mark();
   })();
