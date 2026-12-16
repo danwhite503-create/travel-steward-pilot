@@ -1659,3 +1659,27 @@ details.glance-card[open] .todo-chev{transform:rotate(225deg);margin-top:4px}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .trip-sub-dates{color:#f2c230}:root:not([data-theme=light]) details.glance-card{background:#1f2533;box-shadow:0 0 0 1px #353c4f}}
 :root[data-theme=dark] .trip-sub-dates{color:#f2c230}
 :root[data-theme=dark] details.glance-card{background:#1f2533;box-shadow:0 0 0 1px #353c4f}
+/* To do and at a glance in one card (his screenshot 15 Dec 21:14): count in bold over what the items are, the booking
+   count on the right; open, the items, then four facts, each a figure over its label. */
+details.status-card>summary{align-items:center}
+.todo-lines{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.status-card .todo-count{font-weight:700;font-size:1rem;line-height:1.2}
+.status-card .todo-what{flex:none;font-size:.85rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status-card .glance-peek{flex:none;font-size:.78rem;font-weight:700;padding:4px 9px;border-radius:999px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--rule)}
+.status-card .glance-peek:empty{display:none}
+details.status-card.all-clear{background:var(--surface);box-shadow:0 1px 0 var(--rule),0 6px 18px rgba(22,24,29,.06)}
+.status-card.all-clear .todo-icon{background:var(--green)}
+.status-card.all-clear .todo-icon::after{content:"✓";color:#fff}
+.glance-sec{margin:0 14px;padding:12px 0 14px;border-top:1px solid var(--rule)}
+.glance-sec .glance-body{padding:0}
+.g-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.g-tile{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:14px;background:var(--bg);min-width:0}
+.g-label{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.g-value{font:700 1.2rem/1.15 var(--board);color:var(--ink);overflow-wrap:anywhere}
+.g-sub{font-size:.8rem;color:var(--muted)}
+.glance-sec .glance-body>button{margin:10px 0 0;min-height:36px}
+.glance-route[hidden]{display:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .g-tile{background:#161b26}:root:not([data-theme=light]) details.status-card.all-clear{background:#1f2533;box-shadow:0 0 0 1px #353c4f}:root:not([data-theme=light]) .status-card .glance-peek{background:#161b26}}
+:root[data-theme=dark] .g-tile{background:#161b26}
+:root[data-theme=dark] details.status-card.all-clear{background:#1f2533;box-shadow:0 0 0 1px #353c4f}
+:root[data-theme=dark] .status-card .glance-peek{background:#161b26}

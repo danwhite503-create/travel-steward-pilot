@@ -409,7 +409,7 @@
   const LIVE_TEAM = ["steward", "stay", "rail", "air", "dining", "events", "around", "suitcase"];   // his message 14 Nov 11:21
   const TAB_KEYS = ["chat", "trip", "places", "wallet", "suitcase"];
   const TAB_LABEL = { chat: "Chat", trip: "Trip", places: "Places", wallet: "Wallet & passport", suitcase: "Suitcase" };
-  let tabsOn = false;
+  let tabsOn = false, todoRefresh = () => {}, glanceLine = "";
   function setupTripTabs() {
     if (tabsOn || CFG.STEWARD_LIVE !== true) return;
     const detail = $("#trip-detail"), anchor = $("#trip-edit");
@@ -461,12 +461,12 @@
     // The trip loop's strip pinned with the tabs, so it shows on every tab (his pick of T1, 15 Dec 20:56).
     const stage = $("#trip-stage");
     const sticky = el("div", { class: "trip-sticky", id: "trip-sticky" }, ...(stage ? [stage] : []), nav);
-    // The trip's details in one collapsible card under the to-do bar, on every tab (his pick of T1): at a glance,
-    // then the route and the dates that used to sit on the ticket.
-    const glance = el("details", { id: "trip-summary", class: "glance-card", "aria-label": "Trip details" },
-      el("summary", {}, el("span", { class: "glance-title" }, "At a glance"), el("span", { class: "glance-peek", id: "glance-peek" }), el("span", { class: "todo-chev", "aria-hidden": "true" })),
+    // The trip at a glance joins the to-do card (his screenshot 15 Dec 21:14, "need to be merged"): a few facts, each a
+    // figure over its label. The route and the old date line stay in the page for the ticket's code, out of view: the
+    // title card already shows the dates.
+    const glance = el("section", { id: "trip-summary", class: "glance-sec", "aria-label": "At a glance" },
       el("div", { id: "glance-body", class: "glance-body" }),
-      el("div", { class: "glance-route" }, $("#trip-stations"), $("#trip-dates")));
+      el("div", { class: "glance-route", hidden: "" }, $("#trip-stations"), $("#trip-dates")));
     detail.classList.add("tabbed");
     P.places.append(el("section", { class: "panel", id: "places", "aria-label": "Places to eat, drink and see" }));
     P.wallet.append(el("section", { class: "panel", id: "wallet-people", "aria-label": "Passports" }),
@@ -478,16 +478,20 @@
       if (stale && docs) {
         // A slim status bar above the tabs, so it shows on every tab (his screenshot 15 Dec 19:43): how many things are
         // to do and what they are, in a line; tap for the details.
+        // One card for what's to do and the trip at a glance (his screenshot 15 Dec 21:14): the count in bold, what the
+        // items are under it, the booking count on the right; open, the items, then the facts.
         const count = el("span", { class: "todo-count" }), what = el("span", { class: "todo-what" });
-        const todo = el("details", { id: "trip-todo", class: "todo-bar" },
-          el("summary", {}, el("span", { class: "todo-icon", "aria-hidden": "true" }), count, what, el("span", { class: "todo-chev", "aria-hidden": "true" })));
-        stale.before(todo); todo.append(stale, docs); at = todo;   // the tabs go after the bar, not inside it
+        const todo = el("details", { id: "trip-todo", class: "todo-bar status-card" },
+          el("summary", {}, el("span", { class: "todo-icon", "aria-hidden": "true" }), el("span", { class: "todo-lines" }, count, what),
+            el("span", { class: "glance-peek", id: "glance-peek" }), el("span", { class: "todo-chev", "aria-hidden": "true" })));
+        stale.before(todo); todo.append(stale, docs, glance); at = todo;   // the tabs go after the card, not inside it
         const sum = () => {
           const on = [stale, docs].filter((x) => !x.hidden);
-          count.textContent = on.length + " to do";
-          what.textContent = on.map((x) => { const h = x.querySelector("h4, h3, strong"); return h ? h.textContent.trim() : x.getAttribute("aria-label") || ""; }).filter(Boolean).join(" · ");
-          todo.hidden = !on.length;
+          todo.classList.toggle("all-clear", !on.length);
+          count.textContent = on.length ? on.length + " to do" : "Nothing to do";
+          what.textContent = on.length ? on.map((x) => { const h = x.querySelector("h4, h3, strong"); return h ? h.textContent.trim() : x.getAttribute("aria-label") || ""; }).filter(Boolean).join(" · ") : glanceLine;
         };
+        todoRefresh = sum;
         new MutationObserver(sum).observe(stale, { attributes: true, childList: true, subtree: true });
         new MutationObserver(sum).observe(docs, { attributes: true, childList: true, subtree: true });
         sum();
@@ -499,7 +503,7 @@
     // booking with a programme you hold links to it there.
     // The team comes first in reading order, as it shows on a phone; on a computer CSS moves it to the right (review L11).
     // The team sits in the chat card, under its title (his screenshot 15 Dec 19:43).
-    const body = el("div", { class: "trip-body" }, el("div", { class: "trip-main" }, sticky, glance, ...panels));
+    const body = el("div", { class: "trip-body" }, el("div", { class: "trip-main" }, sticky, ...panels));
     { const talk = P.chat.querySelector("#talk"), h = talk && talk.querySelector("h3"); if (h) h.after(rail); else P.chat.prepend(rail); }
     at.after(body);
     { const todo = $("#trip-todo"); if (todo) sticky.after(todo); }   // the to-do bar under the pinned tabs, then the details
@@ -2919,19 +2923,22 @@
     const dates = current.date_from ? fmtDate(current.date_from) + (current.date_to ? " to " + fmtDate(current.date_to) : ", return open") : "Dates not set";
     const ask = el("button", { type: "button", class: "secondary small" }, "Ask the team to change something");
     ask.addEventListener("click", () => { showTab("chat"); const t = $("#talk-text"); if (!t.disabled) { t.value = t.value || "Arlo, "; t.focus(); } });
-    // One row a fact, label left and value right, as a grouped list (his pick of T1, 15 Dec 20:56).
-    const row = (k, v) => el("div", { class: "glance-row" }, el("dt", {}, k), el("dd", {}, v));
-    const booking = titles.length ? [nBooked + " booked", nStarted ? nStarted + " started" : "", nTent + " tentative"].filter(Boolean).join(" · ") : "Nothing picked yet";
+    // Each fact a figure over its label (his screenshot 15 Dec 21:14: primary and secondary): four tiles, two by two.
+    const tile = (label, value, sub) => el("div", { class: "g-tile" }, el("span", { class: "g-label" }, label), el("span", { class: "g-value" }, value), sub ? el("span", { class: "g-sub" }, sub) : "");
+    const where = Array.isArray(bp.places) && bp.places.length ? bp.places.join(" → ") : "Not set yet";
+    const n = nights(current.date_from, current.date_to);
+    const team = shareLive ? "Has the trip" : currentPlan && Array.isArray(currentPlan.options) && currentPlan.options.length ? "Plan written" : "Not sent yet";   // his test 11 Dec 14:11: a plan on the trip read "Not sent yet"
     box.replaceChildren(
-      el("dl", { class: "glance" },
-        row("When", dates),
-        row("Who", party === 1 ? "You" : "You and " + (party - 1) + " more"),
-        row("Where", Array.isArray(bp.places) && bp.places.length ? bp.places.join(" → ") : "Not set yet"),
-        row("Bookings", booking),
-        row("Planning team", shareLive ? "Has the trip" : currentPlan && Array.isArray(currentPlan.options) && currentPlan.options.length ? "Plan written" : "Not sent yet")),   // his test 11 Dec 14:11: a plan on the trip read "Not sent yet"
+      el("div", { class: "g-grid" },
+        tile("Bookings", titles.length ? nBooked + " of " + titles.length : "None yet", titles.length ? [nStarted ? nStarted + " started" : "", nTent ? nTent + " tentative" : ""].filter(Boolean).join(" · ") || "All booked" : "Nothing picked yet"),
+        tile("Travellers", String(party), party === 1 ? "Just you" : "You and " + (party - 1) + " more"),
+        tile("Route", where, n ? n + (n === 1 ? " night" : " nights") : dates),
+        tile("Planning team", team, "")),
       ask);
     const peek = $("#glance-peek");
-    if (peek) peek.textContent = titles.length ? nBooked + " of " + titles.length + " booked" : party === 1 ? "Just you" : party + " travellers";
+    if (peek) peek.textContent = titles.length ? nBooked + " of " + titles.length + " booked" : "";
+    glanceLine = [titles.length ? nBooked + " of " + titles.length + " booked" : "Nothing picked yet", party === 1 ? "just you" : party + " travellers", team.toLowerCase()].join(" · ");
+    todoRefresh();
   }
   const LEG_TAG = { rail: "Train", air: "Flight", stay: "Stay", dining: "Table", events: "Event", around: "Around" };
   function paintItinerary(pick, items) {
