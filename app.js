@@ -2914,12 +2914,41 @@
       if (!ph.length) { if (!strip && opts.tile) { slot.replaceChildren(el("span", { class: "ph-none-name" }, opts.tile)); slot.className = "leg-photo ph-none " + (q.train ? "ph-rail" : "ph-stay"); slot.removeAttribute("aria-hidden"); } return; }
       const what = q.train ? "A typical " + (r.name || "operator") + " train (yours may differ)" : r.of === "area" ? r.name + ", the area around the hotel" : q.hotel;
       const fig = (x, i) => el("figure", { class: "ph" }, el("img", { src: x.url, alt: what + (strip ? " (photo " + (i + 1) + ")" : ""), loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" }), x.credit || !i ? photoCredit(x, r.source) : "");
-      slot.replaceChildren(...(strip ? ph : ph.slice(0, 1)).map(fig), ...(q.train ? [el("span", { class: "photo-note" }, "Typical " + (r.name || "") + " train")] : r.of === "area" ? [el("span", { class: "photo-note" }, r.name + " · the area")] : []));
+      if (strip) {
+        slot.replaceChildren(...ph.map(fig), ...(q.train ? [el("span", { class: "photo-note" }, "Typical " + (r.name || "") + " train")] : r.of === "area" ? [el("span", { class: "photo-note" }, r.name + " · the area")] : []));
+      } else {
+        // A polaroid (his MTA Rewind cues, 16 Dec 16:33): a white frame, a slight tilt, the place written underneath and the
+        // credit in the frame's corner; a tap opens it full screen.
+        const x = ph[0], cap = q.train ? "Typical " + (r.name || "") + " train" : r.of === "area" ? r.name + " · the area" : (q.hotel || "");
+        const img = el("img", { src: x.url, alt: what, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" });
+        const open = el("button", { type: "button", class: "ph-open", "aria-label": "Enlarge the photo: " + what }, img);
+        open.addEventListener("click", (e) => { e.stopPropagation(); openPolaroid(x, what, cap, r.source, open); });
+        slot.replaceChildren(el("figure", { class: "ph" }, open, el("figcaption", { class: "ph-foot" }, el("span", { class: "ph-cap" }, cap), photoCredit(x, r.source))));
+        slot.classList.add("polaroid");
+      }
       slot.classList.remove("ph-empty"); slot.removeAttribute("aria-hidden");
     };
     if (photoSeen) photoSeen.observe(slot); else slot._fill();
     return slot;
   }
+  // The polaroid, full screen: the same frame, larger and level, over a dimmed page. Closes with ×, Escape, a tap outside
+  // it or a swipe down; focus returns to the photo it came from.
+  function openPolaroid(x, alt, cap, source, from) {
+    const close = () => { box.classList.add("out"); document.removeEventListener("keydown", key); setTimeout(() => { box.remove(); if (from && from.focus) from.focus(); }, reduceMotion() ? 0 : 160); };
+    const key = (e) => { if (e.key === "Escape") close(); else if (e.key === "Tab") { e.preventDefault(); shut.focus(); } };
+    const shut = el("button", { type: "button", class: "pz-close", "aria-label": "Close the photo" }, "×");
+    const card = el("figure", { class: "pz-card" }, el("img", { src: x.url, alt, decoding: "async", referrerpolicy: "no-referrer" }),
+      el("figcaption", { class: "ph-foot" }, el("span", { class: "ph-cap" }, cap), photoCredit(x, source)));
+    const box = el("div", { class: "pz", role: "dialog", "aria-modal": "true", "aria-label": cap || alt }, shut, card);
+    box.addEventListener("click", (e) => { if (e.target === box) close(); });
+    shut.addEventListener("click", close);
+    let y0 = null;
+    box.addEventListener("touchstart", (e) => { y0 = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
+    box.addEventListener("touchend", (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 90) close(); y0 = null; }, { passive: true });
+    document.addEventListener("keydown", key);
+    document.body.append(box); shut.focus();
+  }
+  const reduceMotion = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   function findSiteButton(g) {
     const b = el("button", { type: "button", class: "link find-site" }, "Find its website");
     const key = String(g.hotel || g.title || "").toLowerCase();

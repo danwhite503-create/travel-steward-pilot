@@ -1860,3 +1860,29 @@ details.todo-bar>section ul{list-style:none;padding-left:0}
 /* The bar eases with Safari's toolbar as it grows and shrinks, rather than jumping (his recording 16 Dec 16:00) */
 .bottom-bar{transition:bottom .22s cubic-bezier(.2,.8,.2,1)}
 @media (prefers-reduced-motion: reduce){.bottom-bar{transition:none}}
+
+/* Polaroids (his MTA Rewind cues, 16 Dec 16:33): the card's photo in a white frame, tilted a little, the place written
+   underneath and the credit in the frame's corner; a tap opens it full screen. The frame stays paper-white in dark mode. */
+.leg-photo.polaroid{margin:2px 4px 14px;border-radius:3px;overflow:visible;aspect-ratio:auto;background:#fbfaf7;padding:8px 8px 0;box-shadow:0 1px 2px rgba(0,0,0,.12),0 6px 16px rgba(0,0,0,.14);transform:rotate(-1.1deg);max-height:none}
+.kind-list>li:nth-child(even) .leg-photo.polaroid,.itin>li:nth-child(even) .leg-photo.polaroid{transform:rotate(.9deg)}
+.alt-card .leg-photo.polaroid{margin:0 2px 8px;width:auto;transform:rotate(-.6deg)}
+.leg-photo.polaroid .ph{height:auto}
+.ph-open,.ph-open:hover,.ph-open:active{display:block;width:100%;min-height:0;padding:0;margin:0;border:0;border-radius:0;box-shadow:none;background:#e9e6df;cursor:zoom-in;aspect-ratio:4/3;overflow:hidden;transform:none}
+.ph-open img{width:100%;height:100%;object-fit:cover;display:block}
+.ph-foot{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-height:34px;padding:7px 4px 8px 2px;color:#2a2a2a}
+.ph-cap{font:italic 1.02rem/1.2 Georgia,"Iowan Old Style","Times New Roman",serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ph-foot .photo-credit{position:static;flex:0 1 auto;background:none;color:#7a776f;padding:0;font-size:.6rem;font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
+.ph-foot a.photo-credit,.ph-foot a.photo-credit:visited{color:#7a776f}
+@media (min-width:721px){.itin>li.card>.leg-body>.leg-photo.polaroid{max-height:none;max-width:420px}.itin>li.card>.leg-body>.leg-photo.polaroid .ph-open{aspect-ratio:16/9}}
+.leg-photo.ph-none{border-radius:3px;margin:2px 4px 14px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 6px 16px rgba(0,0,0,.14);border:8px solid #fbfaf7;border-bottom-width:30px;transform:rotate(-1.1deg)}
+.pz{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));background:rgba(12,12,14,.72);animation:pz-in .18s ease-out}
+.pz.out{animation:pz-out .16s ease-in forwards}
+.pz-card{margin:0;background:#fbfaf7;padding:12px 12px 0;border-radius:3px;box-shadow:0 20px 50px rgba(0,0,0,.45);max-width:min(92vw,720px);transform:rotate(-.8deg);animation:pz-card .22s cubic-bezier(.2,.8,.2,1)}
+.pz-card img{display:block;width:min(86vw,680px);max-height:72vh;height:auto;object-fit:contain;margin:0 auto;background:#e9e6df}
+.pz-card .ph-foot{min-height:48px;padding:10px 2px 12px}
+.pz-card .ph-cap{font-size:1.35rem}
+.pz-close{position:absolute;top:max(12px,env(safe-area-inset-top));right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#16181d;font-size:1.5rem;line-height:1;cursor:pointer}
+@keyframes pz-in{from{opacity:0}}
+@keyframes pz-out{to{opacity:0}}
+@keyframes pz-card{from{transform:scale(.88) rotate(-3deg);opacity:.4}}
+@media (prefers-reduced-motion: reduce){.pz,.pz.out,.pz-card{animation:none}.leg-photo.polaroid,.leg-photo.ph-none,.pz-card{transform:none}}
