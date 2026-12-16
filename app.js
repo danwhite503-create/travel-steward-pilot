@@ -469,9 +469,21 @@
     {
       const stale = $("#plan-stale"), docs = $("#trip-docs");
       if (stale && docs) {
-        const todo = el("section", { id: "trip-todo", class: "todo-card", "aria-label": "To do on this trip" },
-          el("div", { class: "todo-head" }, el("span", { class: "todo-icon", "aria-hidden": "true" }), el("h3", {}, "To do on this trip")));
-        stale.before(todo); todo.append(stale, docs); at = todo;   // the tabs go after the card, not inside it
+        // A slim status bar above the tabs, so it shows on every tab (his screenshot 15 Dec 19:43): how many things are
+        // to do and what they are, in a line; tap for the details.
+        const count = el("span", { class: "todo-count" }), what = el("span", { class: "todo-what" });
+        const todo = el("details", { id: "trip-todo", class: "todo-bar" },
+          el("summary", {}, el("span", { class: "todo-icon", "aria-hidden": "true" }), count, what, el("span", { class: "todo-chev", "aria-hidden": "true" })));
+        stale.before(todo); todo.append(stale, docs); at = todo;   // the tabs go after the bar, not inside it
+        const sum = () => {
+          const on = [stale, docs].filter((x) => !x.hidden);
+          count.textContent = on.length + " to do";
+          what.textContent = on.map((x) => { const h = x.querySelector("h4, h3, strong"); return h ? h.textContent.trim() : x.getAttribute("aria-label") || ""; }).filter(Boolean).join(" · ");
+          todo.hidden = !on.length;
+        };
+        new MutationObserver(sum).observe(stale, { attributes: true, childList: true, subtree: true });
+        new MutationObserver(sum).observe(docs, { attributes: true, childList: true, subtree: true });
+        sum();
       }
     }
     // The chat as its own card, and under it what the team can be given (his screenshot 15 Dec 19:19).
@@ -479,7 +491,9 @@
     // Loyalty lives on the You tab (his ask 15 Dec 15:13): a trip's Wallet keeps its bookings and passports, and a
     // booking with a programme you hold links to it there.
     // The team comes first in reading order, as it shows on a phone; on a computer CSS moves it to the right (review L11).
-    const body = el("div", { class: "trip-body" }, rail, el("div", { class: "trip-main" }, nav, ...panels));
+    // The team sits in the chat card, under its title (his screenshot 15 Dec 19:43).
+    const body = el("div", { class: "trip-body" }, el("div", { class: "trip-main" }, nav, ...panels));
+    { const talk = P.chat.querySelector("#talk"), h = talk && talk.querySelector("h3"); if (h) h.after(rail); else P.chat.prepend(rail); }
     at.after(body);
     $("#talk h3").textContent = "Talk to your team";
     $("#talk h3").classList.add("talk-title");
@@ -2098,7 +2112,7 @@
     const T = window.TravelTeam, tm = T && T.TEAM.find((x) => x.key === (((p.type === "choice" || p.type === "book") && p.by) || m.agent || "steward"));   // a choice or book card is Arlo's in the store, from p.by
     const who = tm ? tm.name + " · " + (tm.key === "steward" ? "Steward" : tm.role) : "Arlo · Steward";
     const badge = p.type === "choice" || p.type === "pick" ? "to decide" : p.type === "share" ? "to send" : p.type === "book" ? "to book" : p.type === "traveler" && p.on_trip !== false ? "who's going" : "to save";
-    const li = el("li", { class: "msg agent proposal" + (p.type === "choice" ? " choice" : ""), ...(p.type === "book" && typeof p.part === "string" && p.part ? { "data-part": p.part.slice(0, 120).toLowerCase(), "data-leg": String(p.leg || "").toLowerCase(), "data-name": String(p.leg || "").slice(0, 120) } : {}) }, el("div", { class: "msg-who" }, who + " ", el("span", { class: "badge-prop" }, badge), p.outside ? el("span", { class: "badge-outside", title: String(p.outside) }, "outside your search") : ""), richBody(m.body, p.type === "book" && p.from === "team"));
+    const li = el("li", { class: "msg agent proposal" + (p.type === "choice" ? " choice" : "") + (typeof m.agent === "string" && /^[a-z]+$/.test(m.agent) ? " by-" + m.agent : ""), ...(p.type === "book" && typeof p.part === "string" && p.part ? { "data-part": p.part.slice(0, 120).toLowerCase(), "data-leg": String(p.leg || "").toLowerCase(), "data-name": String(p.leg || "").slice(0, 120) } : {}) }, el("div", { class: "msg-who" }, who + " ", el("span", { class: "badge-prop" }, badge), p.outside ? el("span", { class: "badge-outside", title: String(p.outside) }, "outside your search") : ""), richBody(m.body, p.type === "book" && p.from === "team"));
     li._msg = m;
     if (p.type === "choice") li.append(el("ol", { class: "choice-opts" }, ...(p.options || []).map((o) => el("li", {}, el("strong", {}, o.label), " ", el("span", { class: "muted" }, o.tradeoff)))),
       el("p", { class: "muted small" }, "General, not yet checked. Choosing sets the direction; nothing is booked."));
