@@ -828,14 +828,15 @@
     const amt = f.elements.namedItem("amount"); if (amt) amt.focus();
     f.scrollIntoView({ block: "start" });
   }
+  function markLeg(li, titles) {
+    const done = titles.has(li.dataset.legTitle.trim().toLowerCase());   // a booking titled "A + B" covers A and B (see markBooked)
+    const m = li.querySelector(".booked-mark"), b = li.querySelector(".booked-btn"), pl = li.querySelector(".planned-mark"), sm = li.querySelector(".started-mark");
+    const started = !done && startedLegs.has(li.dataset.legTitle.trim().toLowerCase());
+    if (m) m.hidden = !done; if (b) b.hidden = done; if (pl) pl.hidden = done || started; if (sm) sm.hidden = !started;
+  }
   // A leg shows Booked once a booking on the trip carries its title (added from the leg, or typed the same).
   function markBookedLegs(titles) {
-    for (const li of document.querySelectorAll("li[data-leg-title]")) {
-      const done = titles.has(li.dataset.legTitle.trim().toLowerCase());   // a booking titled "A + B" covers A and B (see markBooked)
-      const m = li.querySelector(".booked-mark"), b = li.querySelector(".booked-btn"), pl = li.querySelector(".planned-mark"), sm = li.querySelector(".started-mark");
-      const started = !done && startedLegs.has(li.dataset.legTitle.trim().toLowerCase());
-      if (m) m.hidden = !done; if (b) b.hidden = done; if (pl) pl.hidden = done || started; if (sm) sm.hidden = !started;
-    }
+    for (const li of document.querySelectorAll("li[data-leg-title]")) markLeg(li, titles);
     bookedTitles = titles; paintMap(); paintSummary(); paintFolds(); paintKinds(kindLegs);
   }
   // A form folds behind "+ Add …" (redesign, his screenshot 14 Dec 21:11): open while there's nothing yet, then as he left it.
@@ -2893,7 +2894,7 @@
     return el("div", { class: "small leg-more price-status s-wait" }, el("span", { class: "status-badge" }, st.text), el("span", { class: "est" }, "Est. on sale: " + fmtDate(st.on)), remindButton(st, g.title, g.book.url));
   }
   function paintAlts() {
-    for (const li of document.querySelectorAll("#itinerary li[data-leg-title]")) {
+    for (const li of document.querySelectorAll("#itinerary li[data-leg-title], .kind-list li[data-leg-title]")) {
       const part = li.dataset.legTitle.toLowerCase(), chosen = (partChosen.get(part) || "").toLowerCase();
       li.querySelectorAll(".leg-alts").forEach((x) => x.remove());
       const seen = new Set(), alts = []; let mine = null;
@@ -3039,15 +3040,16 @@
       if (def.segs.length > 1) kids.push(el("div", { class: "kind-segs", role: "group", "aria-label": TAB_LABEL[k] }, ...def.segs.map((sg, j) =>
         el("button", { type: "button", class: "kind-seg" + (j === si ? " on" : ""), "aria-pressed": j === si ? "true" : "false", onclick: () => { kindSeg[k] = j; paintKinds(legs); } }, sg.label + (counts[j] ? " · " + counts[j] : "")))));
       if (!parts.length) kids.push(el("p", { class: "muted kind-none" }, def.none));
-      const ul = el("ul", { class: "kind-list" });
+      const ul = el("ol", { class: "legs itin kind-list" });
       for (const g of parts) {
-        const key = String(g.title).toLowerCase(), st = bookedTitles.has(key) ? "Booked" : startedLegs.has(key) ? "Booking started" : "Tentative";
-        const d = legDate(g);
-        ul.append(el("li", { class: "card kind-card", "data-leg-title": g.title },
-          el("div", { class: "kind-top" }, el("span", { class: "tag" }, LEG_TAG[g.by] || "Other"), g.day ? el("span", { class: "day" }, "Day " + g.day + (d ? " · " + fmtDate(d) : "")) : "", el("span", { class: "kind-state state-" + st.split(" ")[0].toLowerCase() }, st)),
-          el("strong", { class: "kind-title" }, g.hotel || g.title), g.hotel ? el("span", { class: "muted small" }, g.title) : "",
-          el("div", { class: "kind-foot" }, g.book && g.book.url && st !== "Booked" ? extLink(fitted(g.book.url, g), g.book.label || "Book on the seller's site", "book") : "",
-            el("button", { type: "button", class: "link small", onclick: () => { showTab("trip"); const li = [...document.querySelectorAll("#itinerary li")].find((x) => x.dataset.legTitle === g.title); if (li) { setFold(li, false); li.scrollIntoView({ behavior: "smooth", block: "center" }); } } }, "On the itinerary"))));
+        const li = legCard(g); li.classList.add("kind-card");
+        const foot = li.querySelector(".leg-foot");
+        if (foot) foot.append(el("button", { type: "button", class: "link small", onclick: () => { showTab("trip"); const it = [...document.querySelectorAll("#itinerary li")].find((x) => x.dataset.legTitle === g.title); if (it) { setFold(it, false); it.scrollIntoView({ behavior: "smooth", block: "center" }); } } }, "On the itinerary"));
+        markLeg(li, bookedTitles);
+        const body = li.querySelector(".leg-body"), vis = (q) => { const x = li.querySelector(q); return x && !x.hidden; };
+        if (body) { body.classList.toggle("is-booked", vis(".booked-mark")); body.classList.toggle("is-started", vis(".started-mark")); }
+        if (vis(".booked-mark")) li.querySelectorAll("a.book, a.book-direct").forEach((a) => a.remove());   // booked: no Book link
+        ul.append(li);
       }
       if (parts.length) kids.push(ul);
       const team = seg.team.map((t) => T && T.TEAM.find((x) => x.key === t)).filter(Boolean);
@@ -3057,6 +3059,7 @@
       })));
       P.replaceChildren(...kids);
     }
+    if (typeof paintAlts === "function" && lastThread) paintAlts();
   }
   // The storybook map (D-591), over the plain map: drawn from the same parts' places; a city circle flies the map below
   // to that city. Re-drawn only when the places or the trip's name change.
@@ -3142,6 +3145,22 @@
     todoRefresh();
   }
   const LEG_TAG = { rail: "Train", air: "Flight", stay: "Stay", dining: "Table", events: "Event", around: "Around" };
+  // One part's card: the itinerary's, and the same card on the tabs by kind (his screenshot 16 Dec 13:24: "These should
+  // mirror the cards for hotels on other tabs").
+  function legCard(g) {
+    const d = legDate(g);
+    return Object.assign(el("li", { "data-leg-title": g.title, class: "card" }, face(SPECIALIST[g.by] || "steward", "leg-face"), el("div", { class: "leg-body" },   // the plan's grid: face, then the part (phone check 16 Nov)
+        photoSlot(photoQuery(g), false, { tile: g.by === "stay" ? String(g.title || "").replace(/, \d+ nights?$/, "") : (g.by === "rail" || g.by === "train") ? String(g.title || "").replace(/^Train · /, "") : "" }),
+        el("div", { class: "leg-top" }, el("span", { class: "tag" }, LEG_TAG[g.by] || "Other"), g.day ? el("span", { class: "day" }, "Day " + g.day + (d ? " · " + fmtDate(d) : "")) : "", el("span", { class: "leg-title" }, g.title), g.hotel ? el("span", { class: "leg-hotel" }, g.hotel) : "", g.unchecked ? el("span", { class: "muted small" }, " · not yet checked") : ""),
+        el("div", { class: "leg-foot" }, el("span", { class: "planned-mark" }, "Tentative"), el("span", { class: "started-mark", hidden: "" }, "Booking started"), el("span", { class: "booked-mark", hidden: "" }, "Booked"),
+          g.book && g.book.url ? extLink(fitted(g.book.url, g), g.book.label || "Book on the seller's site", "book") : "",
+          g.hotel ? siteLink(siteOfLeg(g)) : "", socialLinks(g.social),
+          g.book && g.book.url && tripCanWrite ? el("button", { type: "button", class: "link booked-btn", onclick: () => prefillBooking(g) }, "I've booked this") : "",
+          // Take a hotel back off (his test 11 Dec 16:42: he asked Arlo to wipe the hotel choices and nothing changed).
+          tripCanWrite && ((g.hotelIds && g.hotelIds.length) || (g.unchecked && g._id)) ? el("button", { type: "button", class: "link remove-btn", onclick: (e) => removeItems(g.hotelIds && g.hotelIds.length ? g.hotelIds : [g._id], e.target) }, g.hotel ? "Remove " + g.hotel : "Remove") : ""),
+        ...(g.price || g.status || (g.alts && g.alts.length) ? statusLine(stateOfLeg(g), g, g.alts || [], (g.hotel || g.title) + (g.hotel ? " (" + g.title + ")" : ""), g.book && g.book.url ? fitted(g.book.url, g) : "") : [sjState(g.book && g.book.url ? { ...g, book: { ...g.book, url: fitted(g.book.url, g) } } : g)]),
+        g.book && g.book.url && handNote(fitted(g.book.url, g), g) ? el("p", { class: "muted small hand-note" }, handNote(fitted(g.book.url, g), g)) : "")), { _leg: g });
+  }
   function paintItinerary(pick, items) {
     const box = $("#itinerary"); if (!box) return; box.replaceChildren();
     // A hotel added for one of the plan's stays fills that stay (the latest one wins); it isn't listed again on its own.
@@ -3173,20 +3192,7 @@
     const allBtn = el("button", { type: "button", class: "link small fold-all" }, "Open all");
     allBtn.addEventListener("click", () => { const open = allBtn.textContent === "Open all"; for (const li of ul.children) setFold(li, !open); });
     box.append(filterBar(), el("p", { class: "trip-sum", "aria-live": "polite" }), dayStrip(legs), el("div", { class: "fold-bar" }, allBtn));
-    for (const g of legs) {
-      const d = legDate(g);
-      ul.append(Object.assign(el("li", { "data-leg-title": g.title, class: "card" }, face(SPECIALIST[g.by] || "steward", "leg-face"), el("div", { class: "leg-body" },   // the plan's grid: face, then the part (phone check 16 Nov)
-        photoSlot(photoQuery(g), false, { tile: g.by === "stay" ? String(g.title || "").replace(/, \d+ nights?$/, "") : (g.by === "rail" || g.by === "train") ? String(g.title || "").replace(/^Train · /, "") : "" }),
-        el("div", { class: "leg-top" }, el("span", { class: "tag" }, LEG_TAG[g.by] || "Other"), g.day ? el("span", { class: "day" }, "Day " + g.day + (d ? " · " + fmtDate(d) : "")) : "", el("span", { class: "leg-title" }, g.title), g.hotel ? el("span", { class: "leg-hotel" }, g.hotel) : "", g.unchecked ? el("span", { class: "muted small" }, " · not yet checked") : ""),
-        el("div", { class: "leg-foot" }, el("span", { class: "planned-mark" }, "Tentative"), el("span", { class: "started-mark", hidden: "" }, "Booking started"), el("span", { class: "booked-mark", hidden: "" }, "Booked"),
-          g.book && g.book.url ? extLink(fitted(g.book.url, g), g.book.label || "Book on the seller's site", "book") : "",
-          g.hotel ? siteLink(siteOfLeg(g)) : "", socialLinks(g.social),
-          g.book && g.book.url && tripCanWrite ? el("button", { type: "button", class: "link booked-btn", onclick: () => prefillBooking(g) }, "I've booked this") : "",
-          // Take a hotel back off (his test 11 Dec 16:42: he asked Arlo to wipe the hotel choices and nothing changed).
-          tripCanWrite && ((g.hotelIds && g.hotelIds.length) || (g.unchecked && g._id)) ? el("button", { type: "button", class: "link remove-btn", onclick: (e) => removeItems(g.hotelIds && g.hotelIds.length ? g.hotelIds : [g._id], e.target) }, g.hotel ? "Remove " + g.hotel : "Remove") : ""),
-        ...(g.price || g.status || (g.alts && g.alts.length) ? statusLine(stateOfLeg(g), g, g.alts || [], (g.hotel || g.title) + (g.hotel ? " (" + g.title + ")" : ""), g.book && g.book.url ? fitted(g.book.url, g) : "") : [sjState(g.book && g.book.url ? { ...g, book: { ...g.book, url: fitted(g.book.url, g) } } : g)]),
-        g.book && g.book.url && handNote(fitted(g.book.url, g), g) ? el("p", { class: "muted small hand-note" }, handNote(fitted(g.book.url, g), g)) : "")), { _leg: g }));
-    }
+    for (const g of legs) ul.append(legCard(g));
     box.append(ul, pagerBar(ul)); closeSheet(); paintAlts();
     for (const li of ul.children) foldCard(li);
     paintFolds();
