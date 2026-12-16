@@ -1683,3 +1683,30 @@ details.status-card.all-clear{background:var(--surface);box-shadow:0 1px 0 var(-
 :root[data-theme=dark] .g-tile{background:#161b26}
 :root[data-theme=dark] details.status-card.all-clear{background:#1f2533;box-shadow:0 0 0 1px #353c4f}
 :root[data-theme=dark] .status-card .glance-peek{background:#161b26}
+/* To-do items: the headline and the action; the why behind an info button, smaller and lighter (his ask 15 Dec 21:46). */
+.info-btn{display:inline-grid;place-items:center;width:22px;height:22px;min-height:0;margin:0 0 0 8px;padding:0;border-radius:50%;border:1.5px solid var(--muted);background:transparent;color:var(--muted);font:italic 700 .8rem/1 Georgia,serif;vertical-align:2px;cursor:pointer;position:relative}
+.info-btn::before{content:"";position:absolute;inset:-11px}
+.info-btn[aria-expanded=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+details.todo-bar>section>p{display:none}
+details.todo-bar>section.more>p{display:block;font-size:.84rem;line-height:1.4;color:var(--muted);margin:4px 0 8px}
+details.todo-bar>section h4{margin:0 0 6px;font-size:1rem}
+details.todo-bar>section ul{margin:0 0 4px;padding-left:18px;font-size:.92rem}
+details.todo-bar>section button.secondary,details.todo-bar>section>button{min-height:36px;padding:6px 14px;font-size:.88rem}
+/* The team in two groups (his ask 15 Dec 21:46): working in colour and larger, on call smaller and faded. */
+.team-rail{gap:14px}
+.rail-group{display:flex;align-items:flex-end;gap:4px;flex:none;position:relative;padding-top:16px}
+.rail-group[hidden]{display:none}
+.rail-label{position:absolute;left:4px;top:0;font-size:.66rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.rail-group.idle{padding-left:14px;border-left:1px solid var(--rule)}
+.rail-group.idle .rail-label{left:18px}
+.team-rail .mate.working{opacity:1}
+.team-rail .mate.working .face{width:52px;height:52px}
+.team-rail .mate:not(.working){opacity:.5;min-width:44px}
+.team-rail .mate:not(.working) .face{width:30px;height:30px;filter:grayscale(1)}
+.team-rail .mate:not(.working) .mate-name{font-size:11px;font-weight:500}
+.team-rail .mate.working.speaking .face{width:58px;height:58px}
+@media (max-width:700px){.team-rail .mate.working .face{width:48px;height:48px}.team-rail .mate:not(.working) .face{width:28px;height:28px}}
+@media (min-width:900px){.rail-group{flex-direction:column;align-items:stretch;padding-top:20px}.rail-group.idle{padding-left:0;border-left:0;border-top:1px solid var(--rule);margin-top:6px}.rail-group.idle .rail-label{left:4px;top:6px}.rail-group.idle{padding-top:26px}}
+#talk .team-rail .mate.working .face{width:48px;height:48px}
+#talk .team-rail .mate.working.speaking .face{width:54px;height:54px}
+#talk .team-rail .mate:not(.working) .face{width:28px;height:28px}

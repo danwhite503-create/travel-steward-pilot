@@ -406,7 +406,8 @@
   // With the live steward on, a trip opens on tabs: Chat · Trip · Wallet & passport · Suitcase. The chat stays one
   // thread; the team sits beside it (a strip on a phone, a column on a computer) and whoever spoke last comes forward.
   // The other parts of the trip page are moved into the tabs, not rebuilt, so every existing control keeps working.
-  const LIVE_TEAM = ["steward", "stay", "rail", "air", "dining", "events", "around", "suitcase"];   // his message 14 Nov 11:21
+  const LIVE_TEAM = ["steward", "critic", "stay", "rail", "air", "dining", "events", "around", "suitcase"];   // his message 14 Nov 11:21; Margit, the inspector, 15 Dec 21:46
+  const ALWAYS_ON = new Set(["steward", "critic"]);   // Arlo runs the trip and Margit checks every plan: always working (his ask 15 Dec 21:46)
   const TAB_KEYS = ["chat", "trip", "places", "wallet", "suitcase"];
   const TAB_LABEL = { chat: "Chat", trip: "Trip", places: "Places", wallet: "Wallet & passport", suitcase: "Suitcase" };
   let tabsOn = false, todoRefresh = () => {}, glanceLine = "";
@@ -433,10 +434,16 @@
       rail.append(el("button", { type: "button", class: "mate", "data-agent": key, title: "Ask " + m.name + " (" + m.role + ")",
         onclick: () => { showTab("chat"); const t = $("#talk-text"); if (t.disabled) return; const names = LIVE_TEAM.map((k) => (T.TEAM.find((x) => x.key === k) || {}).name).filter(Boolean);
           const rest = t.value.replace(new RegExp("^(" + names.join("|") + "), ?"), "");   // one name at the front, never a pile (review L12)
-          t.value = key === "steward" ? rest : m.name + ", " + rest; t.focus(); } },
+          t.value = ALWAYS_ON.has(key) ? rest : m.name + ", " + rest; t.focus(); } },
         face, el("span", { class: "mate-name" }, m.name), el("span", { class: "mate-role" }, key === "steward" ? "Steward" : m.role)));
     }
-    rail.append(el("p", { class: "muted small rail-note" }, "Carbon, booking and the inspector work behind the scenes on the plan."));
+    // Two groups (his ask 15 Dec 21:46): who's working on this trip, in colour and larger, and who's on call, smaller and
+    // faded. Arlo and Margit are always working; the others join once they've spoken on the trip.
+    const W = el("div", { class: "rail-group working", id: "rail-working" }, el("span", { class: "rail-label" }, "Working")),
+      I = el("div", { class: "rail-group idle", id: "rail-idle" }, el("span", { class: "rail-label" }, "On call"));
+    for (const b of [...rail.querySelectorAll(".mate")]) { (ALWAYS_ON.has(b.dataset.agent) ? W : I).append(b); b.classList.toggle("working", ALWAYS_ON.has(b.dataset.agent)); }
+    rail.prepend(W, I);
+    rail.append(el("p", { class: "muted small rail-note" }, "Carbon and booking work behind the scenes on the plan."));
     // Everything after the edit form moves: the chat to Chat, the suitcase to Suitcase, documents to Wallet, the rest to Trip.
     const moving = []; for (let n = anchor.nextElementSibling; n; n = n.nextElementSibling) moving.push(n);
     // The two warnings (plan out of date, missing passport dates) stay above the tabs, so no tab hides them.
@@ -485,11 +492,20 @@
           el("summary", {}, el("span", { class: "todo-icon", "aria-hidden": "true" }), el("span", { class: "todo-lines" }, count, what),
             el("span", { class: "glance-peek", id: "glance-peek" }), el("span", { class: "todo-chev", "aria-hidden": "true" })));
         stale.before(todo); todo.append(stale, docs, glance); at = todo;   // the tabs go after the card, not inside it
+        // Each item shows its headline and its action; the why folds behind an info button, in smaller, lighter text
+        // (his screenshot 15 Dec 21:46). The sections are redrawn by their own code, so the button is added back each time.
+        const infoFor = (x) => {
+          const h = x.querySelector("h4"); if (!h || h.querySelector(".info-btn") || !x.querySelector(":scope > p")) return;
+          const b = el("button", { type: "button", class: "info-btn", "aria-expanded": "false", "aria-label": "More about this", title: "More about this" }, "i");
+          b.addEventListener("click", (e) => { e.preventDefault(); const on = x.classList.toggle("more"); b.setAttribute("aria-expanded", on ? "true" : "false"); });
+          h.append(b); x.classList.remove("more");
+        };
         const sum = () => {
           const on = [stale, docs].filter((x) => !x.hidden);
+          for (const x of on) infoFor(x);
           todo.classList.toggle("all-clear", !on.length);
           count.textContent = on.length ? on.length + " to do" : "Nothing to do";
-          what.textContent = on.length ? on.map((x) => { const h = x.querySelector("h4, h3, strong"); return h ? h.textContent.trim() : x.getAttribute("aria-label") || ""; }).filter(Boolean).join(" · ") : glanceLine;
+          what.textContent = on.length ? on.map((x) => { const h = x.querySelector("h4, h3, strong"); return h ? (h.firstChild && h.firstChild.nodeType === 3 ? h.firstChild.textContent : h.textContent).trim() : x.getAttribute("aria-label") || ""; }).filter(Boolean).join(" · ") : glanceLine;
         };
         todoRefresh = sum;
         new MutationObserver(sum).observe(stale, { attributes: true, childList: true, subtree: true });
@@ -530,8 +546,13 @@
     if (!tabsOn) return;
     const last = [...(rows || [])].reverse().find((m) => m.kind !== "user" && m.kind !== "handoff" && m.agent);
     const lead = thinking ? "steward" : last ? last.agent : "steward";
+    const busy = new Set([...ALWAYS_ON, lead, ...(rows || []).filter((m) => m.kind !== "user" && m.kind !== "handoff" && m.agent).map((m) => m.agent)]);
+    const W = $("#rail-working"), I = $("#rail-idle");
+    if (W && I) for (const key of LIVE_TEAM) { const b = $('#team-rail .mate[data-agent="' + key + '"]'); if (b) (busy.has(key) ? W : I).append(b); }
+    if (I) I.hidden = !I.querySelector(".mate");
     for (const b of document.querySelectorAll("#team-rail .mate")) {
       const on = b.dataset.agent === lead;
+      b.classList.toggle("working", busy.has(b.dataset.agent));
       b.classList.toggle("speaking", on); b.classList.toggle("thinking", on && !!thinking);
       b.setAttribute("aria-current", on ? "true" : "false");
     }
