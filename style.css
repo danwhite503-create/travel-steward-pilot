@@ -1840,3 +1840,7 @@ details.todo-bar>section ul{list-style:none;padding-left:0}
 /* An anchor event in the trip header (16 Dec) */
 .trip-anchor{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.16);color:#f6c945;font-weight:700;font-size:var(--step--1)}
 .trip-sub .trip-anchor{flex-basis:100%;width:max-content;max-width:100%}
+
+/* A dated event's when and tickets (16 Dec) */
+.event-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:6px 0}.event-when{font-weight:700}
+.fold-pill.ev-ok{background:#d9efdc}.fold-pill.ev-wait{background:#f6e7b4}.fold-pill.ev-out{background:#f3d2cc}.fold-pill.ev-none{background:var(--rule)}

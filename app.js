@@ -480,7 +480,7 @@
     transport: { segs: [{ label: "Between cities", bys: ["rail", "air", "coach", "ferry", "bus", "train"], team: ["rail", "air"] }, { label: "Getting around", bys: ["around"], team: ["around"] }], none: "Nothing on the itinerary here yet." },
     food: { segs: [{ label: "", bys: ["dining"], team: ["dining"] }], none: "No tables on the itinerary yet." },
     // Sights & events (his pick 16 Dec 14:3x): what's on during the trip's days, and sights with his saved See list.
-    culture: { segs: [{ label: "What's on", bys: ["events"], team: ["events"], whatsOn: true }, { label: "Sights", bys: [], team: ["events"], places: true }], none: "Nothing on the itinerary here yet." }
+    culture: { segs: [{ label: "What's on", bys: ["events"], team: ["events"], whatsOn: true, keep: (g) => !!cleanEvent(g.event) }, { label: "Sights", bys: ["events"], team: ["events"], places: true, keep: (g) => !cleanEvent(g.event) }], none: "Nothing on the itinerary here yet." }
   };
   const kindSeg = {};
   let tabsOn = false, todoRefresh = () => {}, glanceLine = "";
@@ -2113,6 +2113,7 @@
     if (datesMoved) await loadItems();
   });
   async function openTrip(id) {
+    for (const k of Object.keys(kindSeg)) delete kindSeg[k];   // each trip opens on a tab's first segment (What's on, Between cities)
     if (!current || current.id !== id) tapped.clear();   // a tap on another trip's card is never sent with this trip's (found in testing 11 Dec)
     current = trips.find((t) => t.id === id);
     if (!current) return;
@@ -2275,7 +2276,7 @@
     const alts = withSite([p.alt, p.alt2].filter((a) => a && safeLink(a.url)).map((a) => ({ url: safeLink(a.url), label: String(a.label || "Compare").slice(0, 80) })), p);
     const price = p.from === "team" ? pickPrice({ payload: p, body: body || "" }) : "", status = p.from === "team" ? priceState(p, body || "") : null;
     const social = socialOf(p.social);
-    return { title: p.leg, by: p.by, day: Number.isInteger(p.day) ? p.day : null, book: url ? { url, label: p.label || "" } : null, ...(part ? { part } : {}), ...(social.length ? { social } : {}), ...(alts.length ? { alts } : {}), ...(price ? { price } : {}), ...(status ? { status } : {}), ...(Number.isInteger(p.rooms) && p.rooms > 1 ? { rooms: p.rooms } : {}) };
+    return { title: p.leg, by: p.by, day: Number.isInteger(p.day) ? p.day : null, ...(cleanEvent(p.event) ? { event: cleanEvent(p.event) } : {}), book: url ? { url, label: p.label || "" } : null, ...(part ? { part } : {}), ...(social.length ? { social } : {}), ...(alts.length ? { alts } : {}), ...(price ? { price } : {}), ...(status ? { status } : {}), ...(Number.isInteger(p.rooms) && p.rooms > 1 ? { rooms: p.rooms } : {}) };
   }
   async function doCard(p, opt) {
     if (p.type === "traveler") return addTraveler(p);
@@ -2723,6 +2724,7 @@
     const payload = { v: 1, type: "item", topic: part ? ("Stay: " + part).slice(0, 80) : "Item: " + title.slice(0, 74), chosen: title, leg: { title, by: String(leg.by || ""), day: leg.day || null, ...(part ? { part } : {}), book: leg.book && safeLink(leg.book.url) ? { url: safeLink(leg.book.url), label: String(leg.book.label || "").slice(0, 80) } : null,
       ...(Array.isArray(leg.alts) && leg.alts.length ? { alts: leg.alts.slice(0, 3).filter((a) => safeLink(a.url)).map((a) => ({ url: safeLink(a.url), label: String(a.label || "").slice(0, 80) })) } : {}),
       ...(typeof leg.price === "string" && leg.price ? { price: leg.price.slice(0, 80) } : {}),
+      ...(cleanEvent(leg.event) ? { event: cleanEvent(leg.event) } : {}),
       ...(Number.isInteger(leg.rooms) && leg.rooms > 1 && leg.rooms <= 6 ? { rooms: leg.rooms } : {}),
       ...(leg.status && ["ok", "wait", "out", "none"].includes(leg.status.kind) ? { status: { kind: leg.status.kind, text: String(leg.status.text || "").slice(0, 80), ...(leg.status.why ? { why: String(leg.status.why).slice(0, 240) } : {}), ...(/^\d{4}-\d{2}-\d{2}$/.test(leg.status.on || "") ? { on: leg.status.on } : {}) } } : {}) },
       checked: false, by: leg.by || "steward", decided_at: new Date().toISOString() };
@@ -3089,8 +3091,10 @@
     for (const [k, def] of Object.entries(KIND_TABS)) {
       const P = $("#panel-" + k); if (!P) continue;
       const si = Math.min(kindSeg[k] || 0, def.segs.length - 1), seg = def.segs[si];
-      const parts = (legs || []).filter((g) => seg.bys.includes(String(g.by || "").toLowerCase()));
-      const counts = def.segs.map((sg) => (legs || []).filter((g) => sg.bys.includes(String(g.by || "").toLowerCase())).length);
+      const fits = (sg, g) => sg.bys.includes(String(g.by || "").toLowerCase()) && (!sg.keep || sg.keep(g));
+      const parts = (legs || []).filter((g) => fits(seg, g));
+      if (seg.whatsOn) parts.sort((a, b) => String(cleanEvent(a.event).start).localeCompare(String(cleanEvent(b.event).start)));
+      const counts = def.segs.map((sg) => (legs || []).filter((g) => fits(sg, g)).length);
       const kids = [el("h3", {}, TAB_LABEL[k])];
       if (def.segs.length > 1) kids.push(el("div", { class: "kind-segs", role: "group", "aria-label": TAB_LABEL[k] }, ...def.segs.map((sg, j) =>
         el("button", { type: "button", class: "kind-seg" + (j === si ? " on" : ""), "aria-pressed": j === si ? "true" : "false", onclick: () => { kindSeg[k] = j; paintKinds(legs); } }, sg.label + (counts[j] ? " · " + counts[j] : "")))));
@@ -3206,11 +3210,28 @@
   const LEG_TAG = { rail: "Train", air: "Flight", stay: "Stay", dining: "Table", events: "Event", around: "Around" };
   // One part's card: the itinerary's, and the same card on the tabs by kind (his screenshot 16 Dec 13:24: "These should
   // mirror the cards for hotels on other tabs").
+  // A dated event's when and tickets (his pick 16 Dec), as the team or the plan wrote them; anything else isn't one.
+  function cleanEvent(e) {
+    const T = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/;
+    if (!e || typeof e !== "object" || !T.test(String(e.start || ""))) return null;
+    const tickets = ["on_sale", "not_yet", "sold_out", "free", "unknown"].includes(e.tickets) ? e.tickets : "unknown";
+    return { start: e.start, ...(T.test(String(e.end || "")) && String(e.end) >= String(e.start) ? { end: e.end } : {}), tickets,
+      ...(tickets === "not_yet" && /^\d{4}-\d{2}-\d{2}$/.test(String(e.on_sale_from || "")) ? { on_sale_from: e.on_sale_from } : {}) };
+  }
+  function eventRow(g) {
+    const ev = cleanEvent(g.event); if (!ev) return "";
+    const when = fmtDate(ev.start.slice(0, 10)) + (ev.start.length > 10 ? " · " + ev.start.slice(11, 16) : "") + (ev.end ? " – " + (ev.end.slice(0, 10) !== ev.start.slice(0, 10) ? fmtDate(ev.end.slice(0, 10)) + (ev.end.length > 10 ? " " : "") : "") + (ev.end.length > 10 ? ev.end.slice(11, 16) : "") : "");
+    const tk = { on_sale: ["ok", "Tickets on sale"], not_yet: ["wait", ev.on_sale_from ? "On sale from " + fmtDate(ev.on_sale_from) : "Not on sale yet"], sold_out: ["out", "Sold out"], free: ["ok", "Free"], unknown: ["none", "Tickets: check the listing"] }[ev.tickets];
+    const url = g.book && safeLink(g.book.url) ? safeLink(g.book.url) : "";
+    return el("div", { class: "small event-row" }, el("span", { class: "event-when" }, when + " (local)"), el("span", { class: "fold-pill ev-" + tk[0] }, tk[1]),
+      ev.tickets === "not_yet" ? remindButton({ kind: "wait", text: tk[1], on: ev.on_sale_from || "" }, g.title, url, true) : "");
+  }
   function legCard(g) {
     const d = legDate(g);
     return Object.assign(el("li", { "data-leg-title": g.title, class: "card" }, face(SPECIALIST[g.by] || "steward", "leg-face"), el("div", { class: "leg-body" },   // the plan's grid: face, then the part (phone check 16 Nov)
         photoSlot(photoQuery(g), false, { tile: g.by === "stay" ? String(g.title || "").replace(/, \d+ nights?$/, "") : (g.by === "rail" || g.by === "train") ? String(g.title || "").replace(/^Train · /, "") : "" }),
         el("div", { class: "leg-top" }, el("span", { class: "tag" }, LEG_TAG[g.by] || "Other"), g.day ? el("span", { class: "day" }, "Day " + g.day + (d ? " · " + fmtDate(d) : "")) : "", el("span", { class: "leg-title" }, g.title), g.hotel ? el("span", { class: "leg-hotel" }, g.hotel) : "", g.unchecked ? el("span", { class: "muted small" }, " · not yet checked") : ""),
+        eventRow(g),
         el("div", { class: "leg-foot" }, el("span", { class: "planned-mark" }, "Tentative"), el("span", { class: "started-mark", hidden: "" }, "Booking started"), el("span", { class: "booked-mark", hidden: "" }, "Booked"),
           g.book && g.book.url ? extLink(fitted(g.book.url, g), g.book.label || "Book on the seller's site", "book") : "",
           g.hotel ? siteLink(siteOfLeg(g)) : "", socialLinks(g.social),
