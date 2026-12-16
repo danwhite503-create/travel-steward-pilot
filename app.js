@@ -568,7 +568,8 @@
     const body = el("div", { class: "trip-body" }, el("div", { class: "trip-main" }, sticky, ...panels));
     { const talk = P.chat.querySelector("#talk"), h = talk && talk.querySelector("h3"); if (h) h.after(rail); else P.chat.prepend(rail); }
     at.after(body);
-    { const todo = $("#trip-todo"); if (todo) sticky.after(todo); }   // the to-do bar under the pinned tabs, then the details
+    // The to-do card above the strip and the tabs (his screenshot 16 Dec 00:24, "elevated above the tabs").
+    { const todo = $("#trip-todo"); if (todo) sticky.before(todo); }
     $("#talk h3").textContent = "Talk to your team";
     $("#talk h3").classList.add("talk-title");
     $("#talk-intro").textContent = "One chat with the whole team. Arlo leads and brings in whoever a question is for; they fill the Trip, Wallet & passport and Suitcase tabs as you go. Places, prices and times are suggestions until the team checks them.";
@@ -2098,6 +2099,10 @@
       ol.append(li);
     });
     foldParts(); groupPicks(ol); foldLong(ol); paintQuick(quick);
+    // The chat condensed (his screenshot 16 Dec 00:18): the latest exchange stays, from his last message on; what came
+    // before folds behind a journey map of the trip's decisions, one stop each, and a button that unfolds the whole chat.
+    const lastMine = rows.map((m) => m.kind).lastIndexOf("user");
+    const earlierIds = new Set(lastMine > 0 ? rows.slice(0, lastMine).map((m) => m.id) : []);
     // Questions with the planning team show at the foot of the chat until answered (his test 15 Nov 13:36 ET: an answer that
     // isn't there yet looked like nothing happened).
     const ck = await sb.from("trip_items").select("kind, payload, created_at").eq("trip_id", current.id).in("kind", ["note", "decision"]).order("created_at");
@@ -2112,6 +2117,7 @@
     // Share once per trip (his choice 15 Nov 14:24 ET): once something is decided and the trip isn't with the planning
     // team yet, one prompt sits at the foot of the chat; after the share every later decision reaches the team on its own.
     const decidedAny = (ck.error ? [] : ck.data || []).some((it) => it.kind === "decision");
+    paintJourney(ol, rows, earlierIds, (ck.error ? [] : ck.data || []).filter((it) => it.kind === "decision"));
     if (decidedAny && !shareLive && current.owner === user.id) {
       const btn = el("button", { type: "button", class: "chip yes" }, "Send to the team");
       btn.addEventListener("click", async () => {
@@ -2131,6 +2137,33 @@
       const exploring = current.title === "Exploring ideas" && CFG.STEWARD_LIVE === true && lastRow && lastRow.kind !== "user" && !(Array.isArray(lastRow.chips) && lastRow.chips.length);
       ex.hidden = !exploring; if (exploring) paintExploreTiles();
     }
+  }
+  // The journey map at the head of the chat (his screenshot 16 Dec 00:18): like a rail line running down the page, a stop
+  // for each decision (what was chosen, by whom, when), from the trip's start to now; under it, the button that unfolds
+  // the earlier messages. Earlier messages are hidden, not removed, so every card in them still works once unfolded.
+  let journeyOpen = new Set();
+  function paintJourney(ol, rows, earlierIds, decisions) {
+    // Pick rows, handoff lines and cards don't all carry a message id: everything above his last message folds.
+    const keepFrom = [...ol.children].find((li) => li.dataset && li.dataset.id && !earlierIds.has(li.dataset.id) && rows.some((m) => m.id === li.dataset.id));
+    const above = []; for (const li of ol.children) { if (li === keepFrom) break; above.push(li); }
+    // A card still waiting for his tap never folds away (it's a decision not yet made).
+    const waiting = (li) => [li, ...li.querySelectorAll(".proposal")].some((x) => x._msg && openCards.has(x._msg.id) && !cardDone.has(x._msg.id));
+    const fold = earlierIds.size ? above.filter((li) => !waiting(li)) : [];
+    const open = journeyOpen.has(current.id);
+    for (const li of fold) li.classList.toggle("earlier", !open);
+    if (!fold.length && !decisions.length) return;
+    const T = window.TravelTeam, who = (k) => { const m = T && T.TEAM.find((x) => x.key === k); return m ? m.name : "You"; };
+    const day = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
+    const stops = [{ cls: "j-start", label: "Trip started", sub: rows[0] ? day(rows[0].created_at) : "" },
+      ...decisions.map((d) => { const p = d.payload || {}; return { cls: "j-dec by-" + (p.by || "steward"), label: (p.topic ? String(p.topic).replace(/^(Item|Stay): /, "") + ": " : "") + (p.chosen || "decided"), sub: who(p.by) + (p.decided_at || d.created_at ? " · " + day(p.decided_at || d.created_at) : "") }; }),
+      { cls: "j-now", label: "Now", sub: "the latest below" }];
+    const btn = fold.length ? el("button", { type: "button", class: "secondary small j-toggle", "aria-expanded": open ? "true" : "false" }, open ? "Fold the earlier chat" : "Show the whole chat (" + fold.filter((li) => li.classList.contains("msg") || li.classList.contains("proposal")).length + " earlier)") : "";
+    if (btn) btn.addEventListener("click", () => { if (journeyOpen.has(current.id)) journeyOpen.delete(current.id); else journeyOpen.add(current.id); loadThread(); });
+    const map = el("li", { class: "journey", "aria-label": "The trip so far" },
+      el("div", { class: "j-head" }, el("span", { class: "j-title" }, "The journey so far"), el("span", { class: "j-count" }, decisions.length + (decisions.length === 1 ? " decision" : " decisions"))),
+      el("ol", { class: "j-line" }, ...stops.map((x) => el("li", { class: "j-stop " + x.cls }, el("span", { class: "j-dot", "aria-hidden": "true" }), el("span", { class: "j-text" }, el("strong", {}, x.label), el("span", { class: "j-sub" }, x.sub))))),
+      btn);
+    ol.prepend(map);
   }
   // Arlo's proposals (D-558): a card that writes nothing until the owner taps it; then the page writes the record with
   // the owner's own sign-in (row security applies) and tells Arlo in the thread, so the chat carries on.
