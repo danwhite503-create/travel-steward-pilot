@@ -455,13 +455,14 @@
   const ALWAYS_ON = new Set(["steward", "critic"]);   // Arlo runs the trip and Margit checks every plan: always working (his ask 15 Dec 21:46)
   // Tabs by kind (his ask 15 Dec; "Move sequentially through all of these", 16 Dec 10:43): the plan's parts sorted into
   // Lodging, Transport (between cities / getting around), Food & drink and Culture & sites, each with its teammates.
-  const TAB_KEYS = ["chat", "trip", "stays", "transport", "food", "culture", "places", "wallet", "suitcase"];
-  const TAB_LABEL = { chat: "Chat", trip: "Trip", stays: "Lodging", transport: "Transport", food: "Food & drink", culture: "Culture & sites", places: "Places", wallet: "Wallet & passport", suitcase: "Suitcase" };
+  const TAB_KEYS = ["chat", "trip", "stays", "transport", "food", "culture", "wallet", "suitcase"];   // Places folded into Food & drink and Culture & sites (his screenshot 16 Dec 14:30)
+  const TAB_LABEL = { chat: "Chat", trip: "Trip", stays: "Lodging", transport: "Transport", food: "Food & drink", culture: "Sights & events", places: "Places", wallet: "Wallet & passport", suitcase: "Suitcase" };
   const KIND_TABS = {
     stays: { segs: [{ label: "", bys: ["stay"], team: ["stay"] }], none: "No place to stay on the itinerary yet." },
     transport: { segs: [{ label: "Between cities", bys: ["rail", "air", "coach", "ferry", "bus", "train"], team: ["rail", "air"] }, { label: "Getting around", bys: ["around"], team: ["around"] }], none: "Nothing on the itinerary here yet." },
     food: { segs: [{ label: "", bys: ["dining"], team: ["dining"] }], none: "No tables on the itinerary yet." },
-    culture: { segs: [{ label: "", bys: ["events"], team: ["events"] }], none: "No sights or events on the itinerary yet." }
+    // Sights & events (his pick 16 Dec 14:3x): what's on during the trip's days, and sights with his saved See list.
+    culture: { segs: [{ label: "What's on", bys: ["events"], team: ["events"], whatsOn: true }, { label: "Sights", bys: [], team: ["events"], places: true }], none: "Nothing on the itinerary here yet." }
   };
   const kindSeg = {};
   let tabsOn = false, todoRefresh = () => {}, glanceLine = "";
@@ -530,7 +531,9 @@
       el("div", { id: "glance-body", class: "glance-body" }),
       el("div", { class: "glance-route", hidden: "" }, $("#trip-stations"), $("#trip-dates")));
     detail.classList.add("tabbed");
-    P.places.append(el("section", { class: "panel", id: "places", "aria-label": "Places to eat, drink and see" }));
+    placeSecs.food = el("section", { class: "panel places-sec", id: "places", "aria-label": "Places to eat and drink" });
+    placeSecs.culture = el("section", { class: "panel places-sec", id: "places-see", "aria-label": "Places to see" });
+    P.food.append(placeSecs.food); P.culture.append(placeSecs.culture);
     P.wallet.append(el("section", { class: "panel", id: "wallet-people", "aria-label": "Passports" }),
       el("section", { class: "panel", id: "wallet-bookings", "aria-label": "Bookings" }));
     // What's still to do (his screenshot 15 Dec 19:19): the two warnings in one card under the trip's header, shown
@@ -852,19 +855,30 @@
   // next visit. The trip shows the lists of the cities in its title. Eat, Drink and See; want to try, been, or not for me.
   const PLACE_KIND = { eat: "Eat", drink: "Drink", see: "See" };
   const PLACE_SOURCE = { you: "Added by you", link: "From a link", chat: "From the chat", photo: "From a photo", pdf: "From a PDF", apple_maps: "From Apple Maps" };
-  let placesKind = "eat", placesView = "list";
+  let adderKind = "eat"; const placesViewBy = { food: "list", culture: "list" };
+  // Saved places live on the tabs by kind: Eat and Drink on Food & drink, See on Sights & events (its Sights segment).
+  const PLACE_HOSTS = { food: { id: "places", kinds: ["eat", "drink"] }, culture: { id: "places-see", kinds: ["see"] } };
+  const placesKindBy = { food: "eat", culture: "see" };
+  const placeSecs = {};
+  const hostOf = (kind) => kind === "see" ? "culture" : "food";
+  async function paintPlaces() { await paintPlacesIn("food"); await paintPlacesIn("culture"); }
   // The Places map (D-585 stage 4, Apple MapKit JS): on once his MapKit token is in config.js and notice v9 is in force,
   // since the map sends each place's name and address to Apple to find it.
   const mapOn = () => !!CFG.MAPKIT_TOKEN && String(CFG.NOTICE_VERSION || "") >= "pilot-2026-12-v9";
   function tripCities(t) {
+    // The brief's places first (his screenshot 16 Dec 14:30: a trip named "TEST H" offered "TEST H" as the city); the
+    // trip's name only when the brief has none.
+    const bp = (t && briefs[t.id] || {}).payload || {}, named = bp && (Array.isArray(bp.stops) && bp.stops.length || Array.isArray(bp.places) && bp.places.length) ? stopsOf(bp).map((x) => String(x.name || "").trim()).filter(Boolean) : [];
+    if (named.length) return [...new Set(named)];
     const out = [];
     for (const p of String((t && t.title) || "").split(/\s*(?:→|->|–| to )\s*/)) { const c = p.trim(); if (/^[\p{L} .'-]{2,40}$/u.test(c) && !out.some((x) => x.toLowerCase() === c.toLowerCase())) out.push(c); }
     return out;
   }
-  async function paintPlaces() {
-    const box = $("#places"); if (!box || !current) return;
+  async function paintPlacesIn(hk) {
+    const H = PLACE_HOSTS[hk], box = placeSecs[hk] || $("#" + H.id); if (!box || !current) return;   // painted even while its segment is off-screen
+    let placesKind = placesKindBy[hk]; if (!H.kinds.includes(placesKind)) placesKind = H.kinds[0];
     const cities = tripCities(current), trip = current;
-    const head = el("div", { class: "places-head" }, el("p", { class: "coll-eyebrow" }, (cities.join(" · ") || "This trip") + " · saved to the city"), el("h3", {}, "Want to try"));
+    const head = el("div", { class: "places-head" }, el("p", { class: "coll-eyebrow" }, (cities.join(" · ") || "This trip") + " · saved to the city"), el("h3", {}, hk === "culture" ? "Sights to see" : "Want to try"));
     const cols = "id, city, name, kind, status, area, address, url, note, source, trip_id, created_at";
     let { data, error } = await sb.from("places").select(cols + ", exhibit, next_check").order("name");
     if (error && error.code === "42703") ({ data, error } = await sb.from("places").select(cols).order("name"));   // the store before v0.2.3
@@ -873,9 +887,9 @@
     const lc = cities.map((c) => c.toLowerCase());
     const rows = (data || []).filter((p) => lc.includes(String(p.city).toLowerCase()));
     const shown = rows.filter((p) => p.status !== "skip"), hidden = rows.length - shown.length;
-    const seg = el("div", { class: "seg-row places-seg", role: "tablist", "aria-label": "Kind of place" }, ...Object.entries(PLACE_KIND).map(([k, v]) => {
+    const seg = H.kinds.length < 2 ? "" : el("div", { class: "seg-row places-seg", role: "tablist", "aria-label": "Kind of place" }, ...Object.entries(PLACE_KIND).filter(([k]) => H.kinds.includes(k)).map(([k, v]) => {
       const n = shown.filter((p) => p.kind === k).length;
-      return el("button", { type: "button", role: "tab", class: "seg", "aria-selected": String(k === placesKind), onclick: () => { placesKind = k; paintPlaces(); } }, v + (n ? " · " + n : ""));
+      return el("button", { type: "button", role: "tab", class: "seg", "aria-selected": String(k === placesKind), onclick: () => { placesKindBy[hk] = k; paintPlaces(); } }, v + (n ? " · " + n : ""));
     }));
     const list = el("ul", { class: "place-list" });
     const mine = shown.filter((p) => p.kind === placesKind).sort((a, b) => (a.status === "been") - (b.status === "been") || String(a.city).localeCompare(String(b.city)) || String(a.name).localeCompare(String(b.name)));
@@ -900,19 +914,21 @@
     const parts = [head, seg];
     if (mapOn()) {
       parts.push(el("div", { class: "seg-row places-view", role: "tablist", "aria-label": "Show as" }, ...[["list", "List"], ["map", "Map"]].map(([k, v]) =>
-        el("button", { type: "button", role: "tab", class: "seg", "aria-selected": String(k === placesView), onclick: () => { placesView = k; paintPlaces(); } }, v))));
+        el("button", { type: "button", role: "tab", class: "seg", "aria-selected": String(k === placesViewBy[hk]), onclick: () => { placesViewBy[hk] = k; paintPlaces(); } }, v))));
     }
-    if (mapOn() && placesView === "map") parts.push(await placesMap(shown, cities, trip)); else parts.push(list);
-    if (hidden) parts.push(el("p", { class: "muted small" }, hidden + (hidden === 1 ? " place" : " places") + " marked not for me. ", el("button", { type: "button", class: "link small", onclick: async () => {
-      for (const p of rows.filter((x) => x.status === "skip")) await sb.from("places").update({ status: "want" }).eq("id", p.id);
+    if (mapOn() && placesViewBy[hk] === "map") parts.push(await placesMap(shown.filter((p) => H.kinds.includes(p.kind)), cities, trip)); else parts.push(list);
+    const hiddenHere = rows.filter((p) => p.status === "skip" && H.kinds.includes(p.kind)).length;
+    if (hiddenHere) parts.push(el("p", { class: "muted small" }, hiddenHere + (hiddenHere === 1 ? " place" : " places") + " marked not for me. ", el("button", { type: "button", class: "link small", onclick: async () => {
+      for (const p of rows.filter((x) => x.status === "skip" && H.kinds.includes(x.kind))) await sb.from("places").update({ status: "want" }).eq("id", p.id);
       paintPlaces(); } }, "Show again")));
     if (user) {   // a person's own list: anyone on the trip can save to theirs
       // Adding (his screenshot 15 Dec 19:18): one search-style box for a name, a link, or a whole list dropped or pasted
       // in; each line becomes a card to check before anything is saved to the city.
+      adderKind = placesKind;
       const f = placeAdder(cities, rows, trip);
-      parts.push(addMore("Add places", f, "places", !rows.length));
+      parts.push(addMore(hk === "culture" ? "Add sights" : "Add places", f, "places-" + hk, !rows.some((p) => H.kinds.includes(p.kind))));
       // Reading a file sends it to Anthropic, which notice v7 doesn't name: on from notice v8 (a draft for his approval).
-      if (String(CFG.NOTICE_VERSION || "") >= "pilot-2026-12-v8") parts.push(addMore("From a photo, screenshot or PDF", fileReader(cities, trip), "places-file", false));
+      if (String(CFG.NOTICE_VERSION || "") >= "pilot-2026-12-v8") parts.push(addMore("From a photo, screenshot or PDF", fileReader(cities, trip), "places-file-" + hk, false));
     }
     box.replaceChildren(...parts);
   }
@@ -939,7 +955,7 @@
     const have = new Set(rows.map((p) => String(p.city).toLowerCase() + "|" + String(p.name).toLowerCase()));
     const box = el("textarea", { name: "q", rows: "1", maxlength: "6000", class: "place-q", placeholder: "Search a name, paste a link, or drop in a list", "aria-label": "Places to add: a name, a link, or a list, one per line" });
     const kindSel = el("div", { class: "seg-row place-kinds", role: "radiogroup", "aria-label": "Kind" });
-    let kind = placesKind;
+    let kind = adderKind;
     const paintKinds = () => kindSel.replaceChildren(...Object.entries(PLACE_KIND).map(([k, v]) => el("button", { type: "button", class: "seg", role: "radio", "aria-checked": String(k === kind), onclick: () => { kind = k; paintKinds(); cards.forEach((c) => c.setKind(k)); } }, v)));
     paintKinds();
     const citySel = el("select", { name: "city", "aria-label": "City" }, ...(cities.length ? cities : ["This trip"]).map((c) => el("option", { value: c }, c)));
@@ -998,7 +1014,7 @@
         else if (r.error.code === "23505") { dup++; c.li.querySelector(".ac-dup").hidden = false; } else { err = r.error; }
       }
       flash([n ? n + (n === 1 ? " place" : " places") + " saved to your " + citySel.value + " list." : "", dup ? dup + " already on your list." : "", err ? "Not saved: " + (err.message || explain(err)) : ""].filter(Boolean).join(" "), err ? "bad" : "ok");
-      if (n) { placesKind = kind; adderSeed = cards.map((c) => c.it.url ? c.it.url : c.name.value).join("\n"); addOpen.places = !!adderSeed; await paintPlaces(); }
+      if (n) { placesKindBy[hostOf(kind)] = kind; adderSeed = cards.map((c) => c.it.url ? c.it.url : c.name.value).join("\n"); addOpen["places-" + hostOf(kind)] = !!adderSeed; await paintPlaces(); }
     });
     return f;
   }
@@ -1986,8 +2002,8 @@
       el("ul", { class: "share-list" },
         row("talk", "Type or speak", "Plans, questions and changes. The team keeps the trip's brief up to date as you go.", "", null),
         row("photo", "A photo of a board or sign", "With the camera button. Read for that message, not kept.", "", null),
-        row("link", "Links and lists of places", "Names, links or a whole list, saved to the city.", "Places", () => showTab("places")),
-        row("doc", "Screenshots and PDFs", "A list, a menu, a guide: the team reads it once for the places in it.", "Places", () => showTab("places")),
+        row("link", "Links and lists of places", "Names, links or a whole list, saved to the city.", "Food & drink", () => showTab("food")),
+        row("doc", "Screenshots and PDFs", "A list, a menu, a guide: the team reads it once for the places in it.", "Food & drink", () => showTab("food")),
         row("people", "Who's coming", "First names, nationality and who each is to you. Contact details stay with you.", "Travelers", go("travellers")),
         row("star", "Your preferences", "How you like to travel: rail, rooms, food, pace.", "Preferences", go("prefs")),
         row("ticket", "What you've booked", "Seller, dates and amount, so the plan works around it.", "Wallet", () => showTab("wallet"))));
@@ -2029,7 +2045,10 @@
     let sub = $("#trip-sub");
     if (!sub) { sub = el("div", { id: "trip-sub", class: "trip-sub" }); $("#trip-ticket").prepend(sub); }
     sub.hidden = !tabsOn;
-    sub.replaceChildren(el("span", { class: "trip-sub-dates" }, tripDates(current)), el("span", { class: "trip-sub-meta" }, tripSubMeta(current, bp)));
+    // A trip built around an event (a wedding, a regatta, a match) shows it in the header (his pick 16 Dec: anchor events pin
+    // to the trip header), from the brief's event.
+    const anchor = bp.event && bp.event.name ? el("span", { class: "trip-anchor" }, "★ " + String(bp.event.name) + (bp.event.date ? " · " + fmtDate(bp.event.date) : "")) : "";
+    sub.replaceChildren(el("span", { class: "trip-sub-dates" }, tripDates(current)), el("span", { class: "trip-sub-meta" }, tripSubMeta(current, bp)), anchor);
     $("#trip-ticket").className = "ticket " + livery(current.id, bp.country);
     $("#trip-stations").replaceWith(Object.assign(stations(bp), { id: "trip-stations" }));
     // One way: the trip's end date is the last day there, not a return (review L6).
@@ -2337,7 +2356,7 @@
       if (want) want.addEventListener("click", async () => {
         want.disabled = true; const r = await wantToTry(p, m.body);
         if (r.error) { want.disabled = false; note.textContent = missingTable(r.error) ? "Places lists come with the next version of the notice." : explain(r.error); return; }
-        want.textContent = r.already ? "On your " + r.already + " list" : "Saved to Places ✓";
+        want.textContent = r.already ? "On your " + r.already + " list" : "Saved to " + (p.by === "dining" ? "Food & drink" : "Sights & events") + " ✓";
       });
       const row = el("div", { class: "chips" }, add, go, alt, alt2, siteChip, want, no), after = el("div", { class: "chips" }, done, later);
       const srcs = (Array.isArray(p.src) ? p.src : []).map(safeLink).filter(Boolean);
@@ -3039,7 +3058,11 @@
       const kids = [el("h3", {}, TAB_LABEL[k])];
       if (def.segs.length > 1) kids.push(el("div", { class: "kind-segs", role: "group", "aria-label": TAB_LABEL[k] }, ...def.segs.map((sg, j) =>
         el("button", { type: "button", class: "kind-seg" + (j === si ? " on" : ""), "aria-pressed": j === si ? "true" : "false", onclick: () => { kindSeg[k] = j; paintKinds(legs); } }, sg.label + (counts[j] ? " · " + counts[j] : "")))));
-      if (!parts.length) kids.push(el("p", { class: "muted kind-none" }, def.none));
+      if (!parts.length && seg.whatsOn) {
+        const cities = tripCities(current).join(", "), when = current.date_from ? fmtDate(current.date_from) + (current.date_to ? "–" + fmtDate(current.date_to) : "") : "the trip";
+        kids.push(el("p", { class: "muted kind-none" }, "Nothing on yet. Festivals, concerts, shows and games during your days land here, with when tickets go on sale."),
+          el("button", { type: "button", class: "chip yes", onclick: () => { askMate("events"); const t = $("#talk-text"); if (t) t.value = t.value + "what's on in " + (cities || "the trip's cities") + " during " + when + "? Festivals, concerts, shows, games."; } }, "Ask what's on"));
+      } else if (!parts.length && !seg.places) kids.push(el("p", { class: "muted kind-none" }, def.none));
       const ul = el("ol", { class: "legs itin kind-list" });
       for (const g of parts) {
         const li = legCard(g); li.classList.add("kind-card");
@@ -3057,7 +3080,7 @@
         const f = el("span", { class: "face" }); f.innerHTML = T.svg(m.key);
         return el("button", { type: "button", class: "ask-bubble", "data-agent": m.key, onclick: () => askMate(m.key) }, f, "Ask " + m.name);
       })));
-      P.replaceChildren(...kids);
+      P.replaceChildren(...kids, ...(placeSecs[k] && (k !== "culture" || seg.places) ? [placeSecs[k]] : []));
     }
     if (typeof paintAlts === "function" && lastThread) paintAlts();
   }

@@ -1836,3 +1836,7 @@ details.todo-bar>section ul{list-style:none;padding-left:0}
 .ask-bubble .face svg{width:100%;height:100%;display:block}
 #trip-detail .kind-segs .kind-seg{background:transparent;border:0;box-shadow:none;color:#4a4d55;white-space:nowrap;font-size:14px;padding:0 8px;min-height:40px}
 #trip-detail .kind-segs .kind-seg.on{background:#fffdf7;color:#16181d;box-shadow:0 1px 3px rgba(22,24,29,.15)}
+
+/* An anchor event in the trip header (16 Dec) */
+.trip-anchor{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.16);color:#f6c945;font-weight:700;font-size:var(--step--1)}
+.trip-sub .trip-anchor{flex-basis:100%;width:max-content;max-width:100%}
