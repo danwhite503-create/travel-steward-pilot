@@ -482,6 +482,24 @@
     });
     const panels = TAB_KEYS.map((k) => el("div", { class: "tab-panel", id: "panel-" + k, role: "tabpanel", "aria-labelledby": "tab-" + k, tabindex: "0", hidden: "" }));
     const P = Object.fromEntries(TAB_KEYS.map((k, i) => [k, panels[i]]));
+    // Swipe between tabs (his ask 16 Dec 14:50): a quick, mostly sideways swipe on a tab's page moves to the next or
+    // previous tab. Not from anything that pans or scrolls sideways itself (the itinerary's cards, maps, the tab strip),
+    // nor from a box being typed in.
+    const sideScroller = (n) => { for (let x = n; x && x !== document.body; x = x.parentElement) {
+      if (x.matches && x.matches("input, textarea, select, iframe, .leaflet-container, .story-wrap, .sm-circle, [data-noswipe]")) return true;
+      const st = getComputedStyle(x); if (/(auto|scroll)/.test(st.overflowX) && x.scrollWidth > x.clientWidth + 2) return true; }
+      return false; };
+    let sw = null;
+    for (const pn of panels) {
+      pn.addEventListener("touchstart", (e) => { sw = e.touches.length === 1 && !sideScroller(e.target) ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null; }, { passive: true });
+      pn.addEventListener("touchend", (e) => {
+        if (!sw) return; const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y, ms = Date.now() - sw.t; sw = null;
+        if (Math.abs(dx) < 70 || Math.abs(dx) < 1.8 * Math.abs(dy) || ms > 700) return;
+        const i = TAB_KEYS.indexOf(pn.id.replace(/^panel-/, "")), j = i + (dx < 0 ? 1 : -1);
+        if (j < 0 || j >= TAB_KEYS.length) return;
+        showTab(TAB_KEYS[j]); const b = $("#tab-" + TAB_KEYS[j]); if (b && b.scrollIntoView) b.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+      }, { passive: true });
+    }
     const rail = el("aside", { class: "team-rail", id: "team-rail", "aria-label": "Your team in this chat" });
     for (const key of LIVE_TEAM) {
       const T = window.TravelTeam, m = T && T.TEAM.find((x) => x.key === key); if (!m) continue;
