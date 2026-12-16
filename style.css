@@ -1760,3 +1760,14 @@ details.todo-bar>section ul{list-style:none;padding-left:0}
 .hero-full .hold-tag{top:16px;bottom:auto;left:auto;right:14px}
 
 :root .trips-home button.hero-card.hero-full{border:0 !important}
+/* Colour frames the labels, not the photos (his screenshot 15 Dec 23:08): photos in their own colours on every card and
+   tile; the trip's name sits in a block of its colour, the dates and status in a dark frosted one. */
+.tinted::before,.hero-full .hero-photo.tinted::before,.hero-full .hero-photo.ph-hold::before,.hero-card .hero-photo.tinted::before,.trip-head .hero-photo.tinted::before{display:none}
+.hero-full .hero-photo::after{display:block;content:"";position:absolute;inset:auto 0 0 0;height:30%;background:linear-gradient(rgba(10,12,18,0),rgba(10,12,18,.35));z-index:1}
+.hero-full .hero-lines{gap:6px;align-items:flex-start}
+.hero-full .hero-title{display:inline;align-self:flex-start;padding:3px 10px 4px;background:var(--tint,#16181d);color:#fff;text-shadow:none;line-height:1.22;-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:6px}
+.trips-home .hero-full .hero-meta{display:inline-block;align-self:flex-start;padding:5px 10px;border-radius:8px;background:rgba(16,18,26,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.trips-home .hero-full .plan-chip{background:rgba(16,18,26,.62);border-color:transparent !important}
+.hero-full .hero-status:empty{display:none}
+.trips-home .hero-full .hero-foot{padding-bottom:24px}
+/* The trip page's title card: the photo plain, the trip's colour in its dates strip as before. */

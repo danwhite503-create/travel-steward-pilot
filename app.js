@@ -1528,7 +1528,15 @@
   // each stop cut at a colon, a dash or brackets; home (NYC, New York, or the home city on his profile) left out.
   function tripStops(t) {
     const home = String(homeCity || "").toLowerCase();
-    const parts = String(t.title || "").split(/\s*(?:→|->|–|—|\/| to |, then | and then )\s*/i)
+    // The brief's route first (his screenshot 15 Dec 23:08: "TEST H" was searched as "test" and found a car at a test
+    // drive); the title only when the brief has none, without the "TEST " marker test trips carry.
+    const bpl = ((briefs[t.id] || {}).payload || {}).places;
+    if (Array.isArray(bpl) && bpl.length) {
+      const ps = bpl.map((p) => String(p).trim()).filter((p) => /^[\p{L} .'-]{2,40}$/u.test(p));
+      const fromHome = ps.length > 1 && (/^(nyc|new york( city)?|home|brooklyn|manhattan)$/i.test(ps[0]) || (home && ps[0].toLowerCase() === home));
+      if (ps.length) return (fromHome ? ps.slice(1) : ps).slice(0, 3);
+    }
+    const parts = String(t.title || "").replace(/^TEST\s+/, "").split(/\s*(?:→|->|–|—|\/| to |, then | and then )\s*/i)
       .map((p) => p.split(/[:(|]| - /)[0].replace(/\b(trip|weekend|holiday|vacation)\b/gi, "").trim())
       .filter((p) => /^[\p{L} .'-]{2,40}$/u.test(p));
     const out = [];
@@ -1578,6 +1586,9 @@
     // none found) shows rail-journey photos marked as a placeholder, until its plans give it a place of its own.
     const hold = async () => {
       if (!panel) return;
+      // A trip already taken never gets the placeholder rail photos (his screenshot 15 Dec 23:11, Greenport): its own
+      // photos, or a plain panel with its name.
+      if (t.date_from && dayOf(t.date_to || t.date_from) < todayUTC()) return plain();
       const got = await Promise.all(HOLD_SCENES.slice(0, Math.max(1, most)).map((p) => photosFor({ place: p, scenic: true, trip_id: t.id }).then((r) => ({ p, r }))));
       if (fillMontage(slot, got, most)) { slot.classList.add("ph-hold", "tinted", tintOf(t)); slot.append(el("span", { class: "hold-tag" }, "Photos until plans are set")); } else plain();
     };
