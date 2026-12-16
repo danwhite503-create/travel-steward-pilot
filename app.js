@@ -453,8 +453,17 @@
   // The other parts of the trip page are moved into the tabs, not rebuilt, so every existing control keeps working.
   const LIVE_TEAM = ["steward", "critic", "stay", "rail", "air", "dining", "events", "around", "suitcase"];   // his message 14 Nov 11:21; Margit, the inspector, 15 Dec 21:46
   const ALWAYS_ON = new Set(["steward", "critic"]);   // Arlo runs the trip and Margit checks every plan: always working (his ask 15 Dec 21:46)
-  const TAB_KEYS = ["chat", "trip", "places", "wallet", "suitcase"];
-  const TAB_LABEL = { chat: "Chat", trip: "Trip", places: "Places", wallet: "Wallet & passport", suitcase: "Suitcase" };
+  // Tabs by kind (his ask 15 Dec; "Move sequentially through all of these", 16 Dec 10:43): the plan's parts sorted into
+  // Lodging, Transport (between cities / getting around), Food & drink and Culture & sites, each with its teammates.
+  const TAB_KEYS = ["chat", "trip", "stays", "transport", "food", "culture", "places", "wallet", "suitcase"];
+  const TAB_LABEL = { chat: "Chat", trip: "Trip", stays: "Lodging", transport: "Transport", food: "Food & drink", culture: "Culture & sites", places: "Places", wallet: "Wallet & passport", suitcase: "Suitcase" };
+  const KIND_TABS = {
+    stays: { segs: [{ label: "", bys: ["stay"], team: ["stay"] }], none: "No place to stay on the itinerary yet." },
+    transport: { segs: [{ label: "Between cities", bys: ["rail", "air", "coach", "ferry", "bus", "train"], team: ["rail", "air"] }, { label: "Getting around", bys: ["around"], team: ["around"] }], none: "Nothing on the itinerary here yet." },
+    food: { segs: [{ label: "", bys: ["dining"], team: ["dining"] }], none: "No tables on the itinerary yet." },
+    culture: { segs: [{ label: "", bys: ["events"], team: ["events"] }], none: "No sights or events on the itinerary yet." }
+  };
+  const kindSeg = {};
   let tabsOn = false, todoRefresh = () => {}, glanceLine = "";
   function setupTripTabs() {
     if (tabsOn || CFG.STEWARD_LIVE !== true) return;
@@ -506,7 +515,8 @@
       const itin = byId("itinerary"), work = byId("work"), plan = byId("plan");
       const rest = kids.filter((n) => n !== itin && n !== work && n !== plan);
       const fold = (id, label, nodes) => { const d = el("details", { class: "panel fold", id }, el("summary", {}, label)); d.append(...nodes); return d; };
-      P.trip.replaceChildren(el("section", { id: "trip-map-wrap", class: "panel map-wrap", hidden: "", "aria-label": "Map" }, el("h3", {}, "Map"), el("div", { id: "trip-map", class: "trip-map" }),
+      P.trip.replaceChildren(el("section", { id: "story-wrap", class: "story-wrap", hidden: "", "aria-label": "The trip on a map" }),
+        el("section", { id: "trip-map-wrap", class: "panel map-wrap", hidden: "", "aria-label": "Map" }, el("h3", {}, "Map"), el("div", { id: "trip-map", class: "trip-map" }),
           el("p", { class: "muted small", id: "trip-map-note" })),
         itin, work, fold("plan-fold", "Plan options", [plan]), fold("trip-more", "Brief, notes and sharing", rest));
     }
@@ -826,7 +836,7 @@
       const started = !done && startedLegs.has(li.dataset.legTitle.trim().toLowerCase());
       if (m) m.hidden = !done; if (b) b.hidden = done; if (pl) pl.hidden = done || started; if (sm) sm.hidden = !started;
     }
-    bookedTitles = titles; paintMap(); paintSummary(); paintFolds();
+    bookedTitles = titles; paintMap(); paintSummary(); paintFolds(); paintKinds(kindLegs);
   }
   // A form folds behind "+ Add …" (redesign, his screenshot 14 Dec 21:11): open while there's nothing yet, then as he left it.
   const addOpen = {};
@@ -3008,7 +3018,65 @@
     if (!tripMap || !mapLayer) return;
     const b = mapLayer.getBounds(); if (b.isValid()) tripMap.fitBounds(b, { padding: [24, 24], maxZoom: 12 });
   }
+  // A kind tab: the parts of that kind, each with its status and booking link, a jump to its card on the Trip tab, and the
+  // teammates for that kind in the corner (one chat; the tab only sets who's asked).
+  function askMate(key) {
+    const T = window.TravelTeam, m = T && T.TEAM.find((x) => x.key === key); if (!m) return;
+    showTab("chat"); const t = $("#talk-text"); if (!t || t.disabled) return;
+    const names = LIVE_TEAM.map((k) => (T.TEAM.find((x) => x.key === k) || {}).name).filter(Boolean);
+    t.value = m.name + ", " + t.value.replace(new RegExp("^(" + names.join("|") + "), ?"), ""); t.focus();
+  }
+  let kindLegs = [];
+  function paintKinds(legs) {
+    kindLegs = legs || []; if (!tabsOn) return;
+    const T = window.TravelTeam;
+    for (const [k, def] of Object.entries(KIND_TABS)) {
+      const P = $("#panel-" + k); if (!P) continue;
+      const si = Math.min(kindSeg[k] || 0, def.segs.length - 1), seg = def.segs[si];
+      const parts = (legs || []).filter((g) => seg.bys.includes(String(g.by || "").toLowerCase()));
+      const counts = def.segs.map((sg) => (legs || []).filter((g) => sg.bys.includes(String(g.by || "").toLowerCase())).length);
+      const kids = [el("h3", {}, TAB_LABEL[k])];
+      if (def.segs.length > 1) kids.push(el("div", { class: "kind-segs", role: "group", "aria-label": TAB_LABEL[k] }, ...def.segs.map((sg, j) =>
+        el("button", { type: "button", class: "kind-seg" + (j === si ? " on" : ""), "aria-pressed": j === si ? "true" : "false", onclick: () => { kindSeg[k] = j; paintKinds(legs); } }, sg.label + (counts[j] ? " · " + counts[j] : "")))));
+      if (!parts.length) kids.push(el("p", { class: "muted kind-none" }, def.none));
+      const ul = el("ul", { class: "kind-list" });
+      for (const g of parts) {
+        const key = String(g.title).toLowerCase(), st = bookedTitles.has(key) ? "Booked" : startedLegs.has(key) ? "Booking started" : "Tentative";
+        const d = legDate(g);
+        ul.append(el("li", { class: "card kind-card", "data-leg-title": g.title },
+          el("div", { class: "kind-top" }, el("span", { class: "tag" }, LEG_TAG[g.by] || "Other"), g.day ? el("span", { class: "day" }, "Day " + g.day + (d ? " · " + fmtDate(d) : "")) : "", el("span", { class: "kind-state state-" + st.split(" ")[0].toLowerCase() }, st)),
+          el("strong", { class: "kind-title" }, g.hotel || g.title), g.hotel ? el("span", { class: "muted small" }, g.title) : "",
+          el("div", { class: "kind-foot" }, g.book && g.book.url && st !== "Booked" ? extLink(fitted(g.book.url, g), g.book.label || "Book on the seller's site", "book") : "",
+            el("button", { type: "button", class: "link small", onclick: () => { showTab("trip"); const li = [...document.querySelectorAll("#itinerary li")].find((x) => x.dataset.legTitle === g.title); if (li) { setFold(li, false); li.scrollIntoView({ behavior: "smooth", block: "center" }); } } }, "On the itinerary"))));
+      }
+      if (parts.length) kids.push(ul);
+      const team = seg.team.map((t) => T && T.TEAM.find((x) => x.key === t)).filter(Boolean);
+      if (team.length) kids.push(el("div", { class: "ask-corner" }, ...team.map((m) => {
+        const f = el("span", { class: "face" }); f.innerHTML = T.svg(m.key);
+        return el("button", { type: "button", class: "ask-bubble", "data-agent": m.key, onclick: () => askMate(m.key) }, f, "Ask " + m.name);
+      })));
+      P.replaceChildren(...kids);
+    }
+  }
+  // The storybook map (D-591), over the plain map: drawn from the same parts' places; a city circle flies the map below
+  // to that city. Re-drawn only when the places or the trip's name change.
+  let storySig = "";
+  function paintStory() {
+    const host = $("#story-wrap"); if (!host || !window.StoryMap || !current) return;
+    const legs = (mapLegs || []).map((g) => ({ by: g.by, title: g.title, places: (Array.isArray(g.places) ? g.places : []).filter(okPlace) }));
+    const sig = JSON.stringify([current.id, current.title, current.date_from, current.date_to, legs]);
+    if (sig === storySig) return; storySig = sig;
+    if (!legs.some((g) => g.places.length)) { host.hidden = true; host.replaceChildren(); return; }
+    const mids = [...new Set(legs.filter((g) => /^(rail|air|bus|coach|ferry|train)$/i.test(String(g.by))).flatMap((g) => g.places.map((p) => String(p.name).split(",")[0])))].slice(1, -1).slice(0, 3);
+    const sub = current.date_from ? fmtDate(current.date_from) + (current.date_to ? " – " + fmtDate(current.date_to) : "") : "";
+    window.StoryMap.render(host, { legs, title: current.title, sub, line: mids.join("  ·  "), onCity: (pts) => {
+      const w = $("#trip-map-wrap"); if (!w || w.hidden || !tripMap || !window.L) return;
+      w.scrollIntoView({ behavior: "smooth", block: "start" });
+      const b = window.L.latLngBounds(pts.map((p) => [p.lat, p.lng])); if (b.isValid()) tripMap.flyToBounds(b.pad(0.5), { maxZoom: 15, duration: 0.8 });
+    } }).catch(() => { host.hidden = true; });
+  }
   function paintMap() {
+    paintStory();
     const wrap = $("#trip-map-wrap"); if (!wrap || !window.L) return;
     const pts = []; const lines = [];
     for (const g of mapLegs || []) {
@@ -3093,7 +3161,7 @@
     itineraryTitles = new Set(legs.map((g) => String(g.title).toLowerCase()));
     mapLegs = legs.length ? legs : planMapLegs();
     box.hidden = !pick && !extra.length;
-    paintMap(); paintSummary();
+    paintMap(); paintSummary(); paintKinds(legs);
     if (box.hidden) return;
     box.append(el("h3", {}, "Itinerary"), el("p", { class: "muted small" }, (pick ? pick.chosen + (pick.decided_at ? ", picked " + fmtDate(String(pick.decided_at).slice(0, 10)) : "") + ". " : "") + "Each part is Tentative until its booking is on the trip; nothing is booked for you."));
     if (!legs.length) { box.append(el("p", { class: "muted small" }, "This option has no parts listed yet.")); return; }
