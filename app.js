@@ -302,6 +302,63 @@
   // A bar at the foot of the screen on a phone (his ask 14 Dec 13:01, from the mockup; Apple-style, five places at most):
   // Trips, Team, Travelers, You, and More for Preferences and Your data. It presses the same tabs as the row at the top,
   // which wider screens keep.
+  // A swipe that follows the finger (his recording 16 Dec 16:00: the switch was "too abrupt"). The page moves with the
+  // finger once the gesture is clearly sideways; let go past a quarter of the width, or with a quick flick, and it slides
+  // out and the next page slides in from the other side; otherwise it springs back. At the first or last page it gives
+  // a little and springs back. Vertical scrolling stays the browser's own (touch-action in the styles).
+  function swipePager(panels, keyOf, order, go, skip) {
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const sideScroll = (n) => { for (let x = n; x && x !== document.body; x = x.parentElement) {
+      if (x.matches && x.matches(skip)) return true;
+      const st = getComputedStyle(x); if (/(auto|scroll)/.test(st.overflowX) && x.scrollWidth > x.clientWidth + 2) return true; }
+      return false; };
+    let g = null;
+    const set = (pn, x, ms) => { pn.style.transition = ms ? "transform " + ms + "ms cubic-bezier(.2,.8,.2,1), opacity " + ms + "ms ease-out" : "none";
+      pn.style.transform = x ? "translate3d(" + x + "px,0,0)" : ""; pn.style.opacity = x ? String(Math.max(.35, 1 - Math.abs(x) / (pn.clientWidth * 1.4))) : ""; };
+    for (const pn of panels) {
+      pn.classList.add("swipe-page");
+      pn.addEventListener("touchstart", (e) => {
+        g = e.touches.length === 1 && !sideScroll(e.target) ? { pn, x0: e.touches[0].clientX, y0: e.touches[0].clientY, t0: performance.now(), lock: null, dx: 0, v: 0, tl: performance.now(), xl: e.touches[0].clientX } : null;
+      }, { passive: true });
+      pn.addEventListener("touchmove", (e) => {
+        if (!g || g.pn !== pn) return;
+        const t = e.touches[0], dx = t.clientX - g.x0, dy = t.clientY - g.y0;
+        if (!g.lock) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; g.lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? "x" : "y"; }
+        if (g.lock !== "x") return;
+        const ks = order(), i = ks.indexOf(keyOf(pn)), edge = (dx > 0 && i <= 0) || (dx < 0 && i >= ks.length - 1);
+        const now = performance.now(); g.v = (t.clientX - g.xl) / Math.max(1, now - g.tl); g.tl = now; g.xl = t.clientX;
+        g.dx = edge ? dx * .25 : dx; if (!reduce) set(pn, g.dx, 0);
+      }, { passive: true });
+      const end = () => {
+        if (!g || g.pn !== pn) return; const s = g; g = null;
+        if (s.lock !== "x") { set(pn, 0, 0); return; }
+        const ks = order(), i = ks.indexOf(keyOf(pn)), dir = s.dx < 0 ? 1 : -1, j = i + dir, W = pn.clientWidth || 360;
+        const commit = j >= 0 && j < ks.length && (Math.abs(s.dx) > W * .25 || (Math.abs(s.v) > .45 && Math.abs(s.dx) > 30));
+        if (!commit) { set(pn, 0, reduce ? 0 : 220); return; }
+        if (reduce) { set(pn, 0, 0); go(ks[j]); return; }
+        set(pn, -dir * W, 160);
+        setTimeout(() => {
+          set(pn, 0, 0); go(ks[j]);
+          const nx = panels.find((x) => keyOf(x) === ks[j]); if (!nx) return;
+          set(nx, dir * W * .35, 0); void nx.offsetWidth; set(nx, 0, 240);
+          setTimeout(() => { nx.style.transition = ""; }, 260);
+        }, 150);
+      };
+      pn.addEventListener("touchend", end, { passive: true });
+      pn.addEventListener("touchcancel", () => { if (g && g.pn === pn) { set(pn, 0, 220); g = null; } }, { passive: true });
+    }
+  }
+  // The bar's icons (his screenshot 16 Dec 15:51: "a tab bar and color callout"): line icons, filled with the tab's colour when on.
+  function bbIcon(k) {
+    const d = { trips: '<rect x="3.5" y="7" width="17" height="12.5" rx="2.5"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7M3.5 12.5h17"/>',
+      team: '<circle cx="9" cy="8.5" r="3"/><circle cx="16.5" cy="9.5" r="2.4"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M14.5 14.6c.6-.4 1.3-.6 2-.6 2.2 0 3.8 1.5 4.2 4.2"/>',
+      travellers: '<circle cx="12" cy="8" r="3.4"/><path d="M5 20c.8-3.8 3.6-6 7-6s6.2 2.2 7 6"/>',
+      profile: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="10" r="2.8"/><path d="M6.8 18.2c1.2-2.2 3-3.3 5.2-3.3s4 1.1 5.2 3.3"/>',
+      more: '<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>' }[k] || "";
+    const s = el("span", { class: "bb-icon", "aria-hidden": "true" });
+    s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>";
+    return s;
+  }
   (function bottomBar() {
     const app = $("#view-app"), top = app && app.querySelector("nav.tabs"); if (!top) return;
     const tab = (k) => top.querySelector('[data-tab="' + k + '"]');
@@ -310,11 +367,11 @@
     const items = [["trips", "Trips"], ["team", "Team"], ["travellers", "Travelers"], ["profile", "You"]];
     for (const [k, label] of items) {
       if (!tab(k)) continue;
-      const b = el("button", { type: "button", "data-go": k, style: "--c:" + getComputedStyle(tab(k)).getPropertyValue("--c") }, el("span", { class: "bb-mark", "aria-hidden": "true" }), label);
+      const b = el("button", { type: "button", "data-go": k, style: "--c:" + getComputedStyle(tab(k)).getPropertyValue("--c") }, bbIcon(k), label);
       b.addEventListener("click", () => { sheet.hidden = true; tab(k).click(); window.scrollTo({ top: 0 }); });
       bar.append(b);
     }
-    const more = el("button", { type: "button", "data-go": "more", "aria-haspopup": "menu", "aria-expanded": "false" }, el("span", { class: "bb-mark", "aria-hidden": "true" }), "More");
+    const more = el("button", { type: "button", "data-go": "more", "aria-haspopup": "menu", "aria-expanded": "false" }, bbIcon("more"), "More");
     more.addEventListener("click", () => { sheet.hidden = !sheet.hidden; more.setAttribute("aria-expanded", String(!sheet.hidden)); });
     bar.append(more);
     for (const [k, label] of [["prefs", "Preferences"], ["data", "Your data"]]) {
@@ -329,25 +386,18 @@
     };
     new MutationObserver(mark).observe(top, { subtree: true, attributes: true, attributeFilter: ["aria-selected"] });
     // Swipe between the main places too (his ask 16 Dec 15:28): Trips, Team, Travelers, You, as on the bar. Not inside an
-    // open trip (its own tabs swipe), nor from anything that scrolls or pans sideways, or a box being typed in.
+    // open trip (its own tabs swipe).
     const order = items.map(([k]) => k).filter((k) => tab(k));
-    const noSwipe = (n) => { for (let x = n; x && x !== document.body; x = x.parentElement) {
-      if (x.matches && x.matches("#trip-detail, input, textarea, select, iframe, .leaflet-container, .story-wrap, [data-noswipe], .more-sheet")) return true;
-      const st = getComputedStyle(x); if (/(auto|scroll)/.test(st.overflowX) && x.scrollWidth > x.clientWidth + 2) return true; }
-      return false; };
-    let hs = null;
-    for (const pn of $$("[data-panel]")) {
-      pn.addEventListener("touchstart", (e) => { hs = e.touches.length === 1 && !noSwipe(e.target) ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null; }, { passive: true });
-      pn.addEventListener("touchend", (e) => {
-        if (!hs) return; const t = e.changedTouches[0], dx = t.clientX - hs.x, dy = t.clientY - hs.y, ms = Date.now() - hs.t; hs = null;
-        if (Math.abs(dx) < 70 || Math.abs(dx) < 1.8 * Math.abs(dy) || ms > 700) return;
-        const i = order.indexOf(pn.dataset.panel), j = i + (dx < 0 ? 1 : -1);
-        if (i < 0 || j < 0 || j >= order.length) return;
-        sheet.hidden = true; tab(order[j]).click(); window.scrollTo({ top: 0 });
-      }, { passive: true });
-    }
+    swipePager($$("[data-panel]"), (pn) => pn.dataset.panel, () => order, (k) => { sheet.hidden = true; tab(k).click(); window.scrollTo({ top: 0, behavior: "instant" }); },
+      "#trip-detail, input, textarea, select, iframe, .leaflet-container, .story-wrap, [data-noswipe], .more-sheet");
     document.addEventListener("click", (e) => { if (!sheet.hidden && !e.target.closest(".more-sheet, [data-go=more]")) { sheet.hidden = true; more.setAttribute("aria-expanded", "false"); } });
     app.append(sheet, bar); mark();
+    // Room above the browser's own bar (his screenshot 16 Dec 15:51: the tab bar half under Safari's floating address bar,
+    // which grows and shrinks as he scrolls). Where the visible area ends above the layout's bottom, the bar lifts by the
+    // difference; the safe-area padding in the styles covers the rest.
+    const vv = window.visualViewport;
+    if (vv) { const lift = () => { const gap = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)); document.documentElement.style.setProperty("--vv-lift", gap + "px"); };
+      vv.addEventListener("resize", lift); vv.addEventListener("scroll", lift); window.addEventListener("orientationchange", lift); lift(); }
   })();
 
   // ---------- readiness: the essentials and the extras, worked out from what's already entered ----------
@@ -500,24 +550,9 @@
     });
     const panels = TAB_KEYS.map((k) => el("div", { class: "tab-panel", id: "panel-" + k, role: "tabpanel", "aria-labelledby": "tab-" + k, tabindex: "0", hidden: "" }));
     const P = Object.fromEntries(TAB_KEYS.map((k, i) => [k, panels[i]]));
-    // Swipe between tabs (his ask 16 Dec 14:50): a quick, mostly sideways swipe on a tab's page moves to the next or
-    // previous tab. Not from anything that pans or scrolls sideways itself (the itinerary's cards, maps, the tab strip),
-    // nor from a box being typed in.
-    const sideScroller = (n) => { for (let x = n; x && x !== document.body; x = x.parentElement) {
-      if (x.matches && x.matches("input, textarea, select, iframe, .leaflet-container, .story-wrap, .sm-circle, [data-noswipe]")) return true;
-      const st = getComputedStyle(x); if (/(auto|scroll)/.test(st.overflowX) && x.scrollWidth > x.clientWidth + 2) return true; }
-      return false; };
-    let sw = null;
-    for (const pn of panels) {
-      pn.addEventListener("touchstart", (e) => { sw = e.touches.length === 1 && !sideScroller(e.target) ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null; }, { passive: true });
-      pn.addEventListener("touchend", (e) => {
-        if (!sw) return; const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y, ms = Date.now() - sw.t; sw = null;
-        if (Math.abs(dx) < 70 || Math.abs(dx) < 1.8 * Math.abs(dy) || ms > 700) return;
-        const i = TAB_KEYS.indexOf(pn.id.replace(/^panel-/, "")), j = i + (dx < 0 ? 1 : -1);
-        if (j < 0 || j >= TAB_KEYS.length) return;
-        showTab(TAB_KEYS[j]); const b = $("#tab-" + TAB_KEYS[j]); if (b && b.scrollIntoView) b.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
-      }, { passive: true });
-    }
+    // Swipe between tabs (his ask 16 Dec 14:50; made fluid after his recording 16 Dec 16:00): the page follows the finger.
+    swipePager(panels, (pn) => pn.id.replace(/^panel-/, ""), () => TAB_KEYS, (k) => { showTab(k); const b = $("#tab-" + k); if (b && b.scrollIntoView) b.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }); },
+      "input, textarea, select, iframe, .leaflet-container, .story-wrap, .sm-circle, [data-noswipe]");
     const rail = el("aside", { class: "team-rail", id: "team-rail", "aria-label": "Your team in this chat" });
     for (const key of LIVE_TEAM) {
       const T = window.TravelTeam, m = T && T.TEAM.find((x) => x.key === key); if (!m) continue;

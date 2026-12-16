@@ -47,9 +47,9 @@
 
 [hidden]{display:none!important}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;touch-action:manipulation}   /* a double tap no longer zooms the page (his test 11 Dec 12:15); pinch still does */
-body{margin:0;background:var(--bg);color:var(--ink);font:400 var(--step-0)/1.55 var(--sans);font-feature-settings:"tnum" 1,"cv11" 1}
-main{max-width:760px;margin:0 auto;padding:0 16px 72px}
+html{-webkit-text-size-adjust:100%;touch-action:manipulation;overflow-x:clip}   /* a double tap no longer zooms the page (his test 11 Dec 12:15); pinch still does */
+body{margin:0;overflow-x:clip;background:var(--bg);color:var(--ink);font:400 var(--step-0)/1.55 var(--sans);font-feature-settings:"tnum" 1,"cv11" 1}
+main{max-width:760px;margin:0 auto;padding:0 max(16px, env(safe-area-inset-right)) 72px max(16px, env(safe-area-inset-left));overflow-wrap:break-word;box-sizing:border-box}
 a{color:var(--blue);text-underline-offset:.18em}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) a{color:#7ea6ff}}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
@@ -615,7 +615,9 @@ section h2:first-child,div[data-panel] > h2:first-child{margin-top:20px}
 .trip-tabs button:hover{background:transparent;color:var(--ink)}
 /* each trip tab in its phase's line colour: chat plans (yellow), the trip travels (green), wallet and suitcase book and pack (red) */
 #tab-chat{--c:var(--yellow)}#tab-trip{--c:var(--green)}#tab-wallet,#tab-suitcase{--c:var(--red)}
-.trip-tabs button.on{background:transparent;color:var(--ink);font-weight:800;border-bottom-color:var(--c)}
+.trip-tabs button.on{background:color-mix(in srgb, var(--c) 18%, transparent);color:var(--ink);font-weight:800;border-bottom-color:var(--c);border-radius:10px 10px 0 0}
+/* Each trip tab its own colour, shown when it's on (his screenshot 16 Dec 15:51: "a color callout") */
+#tab-chat{--c:var(--blue)}#tab-trip{--c:var(--yellow)}#tab-stays{--c:var(--green)}#tab-transport{--c:var(--red)}#tab-food{--c:var(--orange)}#tab-culture{--c:var(--purple)}#tab-wallet{--c:var(--gray)}#tab-suitcase{--c:var(--blue)}
 .trip-tabs .tab-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-left:6px;vertical-align:middle}
 .trip-tabs .tab-dot[hidden]{display:none}
 .tab-panel{padding-top:12px}
@@ -761,14 +763,19 @@ div.leg-alts{margin:0 0 0 2px}
 .bottom-bar,.more-sheet{display:none}
 @media (max-width:720px){
   #view-app>nav.tabs{display:none}
-  #view-app{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
-  .bottom-bar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--surface);border-top:1px solid var(--rule);padding:6px 4px calc(6px + env(safe-area-inset-bottom));justify-content:space-around}
-  .bottom-bar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:52px;border:0;background:none;color:var(--muted);font:600 .72rem/1.1 var(--sans);cursor:pointer;padding:4px 2px;--c:var(--gray)}
-  .bottom-bar .bb-mark{width:26px;height:5px;border-radius:3px;background:transparent}
-  .bottom-bar button[aria-current=page]{color:var(--ink);font-weight:800}
-  .bottom-bar button[aria-current=page] .bb-mark{background:var(--c)}
+  #view-app{padding-bottom:calc(112px + env(safe-area-inset-bottom) + var(--vv-lift, 0px))}
+  /* A tab bar that stands out (his screenshot 16 Dec 15:51): a raised card with icons, the current tab in its colour on a
+     tinted pill; it sits above the browser's own bar, with room for the home indicator. */
+  .bottom-bar{display:flex;position:fixed;left:max(10px, env(safe-area-inset-left));right:max(10px, env(safe-area-inset-right));bottom:calc(max(10px, env(safe-area-inset-bottom)) + var(--vv-lift, 0px));z-index:8;background:var(--surface);border:1px solid var(--rule);border-radius:22px;box-shadow:0 8px 28px rgba(22,24,29,.16);padding:6px;gap:2px;justify-content:space-around}
+  .bottom-bar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:54px;border:0;border-radius:16px;background:none;color:var(--muted);font:600 .72rem/1.1 var(--sans);cursor:pointer;padding:6px 2px;--c:var(--gray)}
+  .bottom-bar .bb-icon{width:24px;height:24px;display:block}.bottom-bar .bb-icon svg{width:100%;height:100%;display:block}
+  .bottom-bar button[aria-current=page]{color:var(--ink);font-weight:800;background:color-mix(in srgb, var(--c) 22%, transparent)}
+  .bottom-bar button[aria-current=page] .bb-icon{color:var(--ink)}
+  .bottom-bar button[aria-current=page] .bb-icon svg{fill:var(--c)}
+  .bottom-bar button[aria-current=page]::after{content:"";width:18px;height:3px;border-radius:2px;background:var(--c);margin-top:1px}
+  .bottom-bar [data-go=trips]{--c:var(--yellow)!important}.bottom-bar [data-go=team]{--c:var(--purple)!important}.bottom-bar [data-go=travellers]{--c:var(--green)!important}.bottom-bar [data-go=profile]{--c:var(--orange)!important}
   .bottom-bar [data-go=more]{--c:var(--blue)}
-  .more-sheet:not([hidden]){display:flex;flex-direction:column;position:fixed;right:8px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:9;background:var(--surface);border:1px solid var(--rule);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;min-width:180px}
+  .more-sheet:not([hidden]){display:flex;flex-direction:column;position:fixed;right:8px;bottom:calc(84px + max(10px, env(safe-area-inset-bottom)) + var(--vv-lift, 0px));z-index:9;background:var(--surface);border:1px solid var(--rule);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;min-width:180px}
   .more-sheet button{min-height:44px;border:0;background:none;color:var(--ink);text-align:left;padding:10px 12px;border-radius:10px;font:600 var(--step--1) var(--sans);cursor:pointer}
   .more-sheet button:hover{background:var(--bg)}
 }
@@ -778,7 +785,7 @@ div.leg-alts{margin:0 0 0 2px}
 .pager{display:none}
 .sheet-back{position:fixed;inset:0;background:rgba(22,24,29,.45);opacity:0;transition:opacity .2s;z-index:20}
 .sheet-back.up{opacity:1}
-.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88dvh;display:flex;flex-direction:column;background:var(--surface);color:var(--ink);border-radius:20px 20px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.25);transform:translateY(100%);transition:transform .22s ease-out;z-index:21;padding-bottom:env(safe-area-inset-bottom)}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88dvh;display:flex;flex-direction:column;background:var(--surface);color:var(--ink);border-radius:20px 20px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.25);transform:translateY(100%);transition:transform .22s ease-out;z-index:21;padding-bottom:calc(max(12px, env(safe-area-inset-bottom)) + var(--vv-lift, 0px))}
 .sheet.up{transform:none}
 .sheet-grab{width:40px;height:5px;border-radius:3px;background:var(--rule);margin:8px auto 0}
 .sheet-head{display:flex;justify-content:flex-end;padding:4px 10px 0}
@@ -1844,3 +1851,12 @@ details.todo-bar>section ul{list-style:none;padding-left:0}
 /* A dated event's when and tickets (16 Dec) */
 .event-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:6px 0}.event-when{font-weight:700}
 .fold-pill.ev-ok{background:#d9efdc}.fold-pill.ev-wait{background:#f6e7b4}.fold-pill.ev-out{background:#f3d2cc}.fold-pill.ev-none{background:var(--rule)}
+
+/* The corner Ask button clears the floating tab bar on a phone (16 Dec) */
+@media (max-width:720px){.ask-corner{bottom:calc(96px + max(10px, env(safe-area-inset-bottom)) + var(--vv-lift, 0px))}}
+
+/* Swipeable pages (16 Dec): the browser keeps vertical scrolling and pinch; sideways gestures come to the page */
+.swipe-page{touch-action:pan-y pinch-zoom;will-change:transform}
+/* The bar eases with Safari's toolbar as it grows and shrinks, rather than jumping (his recording 16 Dec 16:00) */
+.bottom-bar{transition:bottom .22s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion: reduce){.bottom-bar{transition:none}}
