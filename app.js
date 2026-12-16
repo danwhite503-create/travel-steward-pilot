@@ -70,6 +70,51 @@
   const CHIP = { refused: ["Can't be done as asked", " bad"], breaks: ["Breaks a hard rule", " bad"], working: ["Team at work", ""], checked: ["Plan ready", " checked"], draft: ["Plan in progress", ""] };
   let travelerRows = [];
   function placesOf(p) { return (p && Array.isArray(p.places) ? p.places : []).filter(Boolean); }
+  // Every place pinned down (his ask 15 Dec 23:29, "log the specific locations, incl country, state, province"): the brief
+  // keeps stops [{name, region, cc}] beside places. A line reads "City, state or province, country"; "City, NY" is a US
+  // state; a city on the built-in list fills in what's left out.
+  const US_STATES = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware", DC: "District of Columbia", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming", PR: "Puerto Rico" };
+  const REGION_CODES = { US: US_STATES,
+    CA: { ON: "Ontario", QC: "Quebec", BC: "British Columbia", AB: "Alberta", MB: "Manitoba", SK: "Saskatchewan", NS: "Nova Scotia", NB: "New Brunswick", NL: "Newfoundland and Labrador", PE: "Prince Edward Island", YT: "Yukon", NT: "Northwest Territories", NU: "Nunavut" },
+    AU: { NSW: "New South Wales", VIC: "Victoria", QLD: "Queensland", WA: "Western Australia", SA: "South Australia", TAS: "Tasmania", ACT: "Australian Capital Territory", NT: "Northern Territory" } };
+  const CITY_STATES = new Set(["SG", "MC", "VA", "SM", "LI", "AD", "MT", "LU", "BH", "QA", "HK", "MO"]);
+  const CC_ALIAS = { usa: "US", "u.s.": "US", "u.s.a.": "US", "united states of america": "US", uk: "GB", "u.k.": "GB", britain: "GB", "great britain": "GB", england: "GB", scotland: "GB", wales: "GB", holland: "NL" };
+  function ccOf(tok) {
+    const t = String(tok || "").trim(), low = t.toLowerCase(); if (!t) return null;
+    if (/^[A-Za-z]{2}$/.test(t) && COUNTRY_CODES.includes(t.toUpperCase())) return t.toUpperCase();
+    return CC_ALIAS[low] || COUNTRY_CODES.find((c) => countryName(c).toLowerCase() === low) || null;
+  }
+  function regionIn(tok, cc) {
+    const t = String(tok || "").trim(), up = t.toUpperCase(), low = t.toLowerCase();
+    for (const [k, m] of Object.entries(REGION_CODES)) if (!cc || cc === k) { if (m[up]) return { region: m[up], cc: k }; const hit = Object.values(m).find((n) => n.toLowerCase() === low); if (hit) return { region: hit, cc: k }; }
+    return { region: t || null, cc: cc || null };
+  }
+  function parseStop(line, fallbackCC) {
+    const parts = String(line || "").split(",").map((x) => x.trim()).filter(Boolean), name = parts[0] || "", rest = parts.slice(1);
+    let region = null, cc = null;
+    if (rest.length === 1 && US_STATES[rest[0].toUpperCase()] && rest[0].length === 2) { region = US_STATES[rest[0].toUpperCase()]; cc = "US"; }   // "San Diego, CA" is California
+    else if (rest.length) {
+      cc = ccOf(rest[rest.length - 1]);
+      const mid = (cc ? rest.slice(0, -1) : rest).join(", ");
+      if (mid) { const r = regionIn(mid, cc); region = r.region; cc = cc || r.cc; }
+    }
+    if (!region || !cc) {
+      const hits = (window.PILOT_CITIES || []).filter((c) => c.city.toLowerCase() === name.toLowerCase() && (!cc || c.cc === cc));
+      if (hits.length === 1) { cc = cc || hits[0].cc; region = region || (REGION_CODES[hits[0].cc] && REGION_CODES[hits[0].cc][hits[0].region]) || hits[0].region || null; }
+    }
+    if (!cc && !rest.length && fallbackCC) cc = fallbackCC;
+    return { name, region: region || null, cc: cc || null };
+  }
+  const stopLabel = (x) => [x.name, x.region, x.cc ? (x.cc === "US" ? "US" : countryName(x.cc)) : ""].filter(Boolean).join(", ");
+  // A brief's stops, or ones read from its places for a brief saved before stops (shown, not saved, until he saves it).
+  function stopsOf(p) {
+    const ps = placesOf(p), st = p && Array.isArray(p.stops) ? p.stops.filter((x) => x && x.name) : [];
+    if (st.length && st.length === ps.length) return st;
+    const one = p && p.country && !(Array.isArray(p.also) && p.also.length) ? p.country : null;
+    return ps.map((x) => parseStop(x, one));
+  }
+  window.__parseStop = parseStop;   // for the page tests
+  const pinnedDown = (x) => !!(x && x.cc && (x.region || CITY_STATES.has(x.cc)));
   // Where a trip runs, as on a departure board: from, then each place in order.
   function stations(p) {
     const stops = [p.from, ...placesOf(p)].filter(Boolean);
@@ -481,7 +526,7 @@
     // What's still to do (his screenshot 15 Dec 19:19): the two warnings in one card under the trip's header, shown
     // only while one of them is.
     {
-      const stale = $("#plan-stale"), docs = $("#trip-docs");
+      const stale = $("#plan-stale"), docs = $("#trip-docs"), where = el("section", { id: "trip-where", class: "docs-warn", hidden: "", "aria-label": "Places to pin down" });
       if (stale && docs) {
         // A slim status bar above the tabs, so it shows on every tab (his screenshot 15 Dec 19:43): how many things are
         // to do and what they are, in a line; tap for the details.
@@ -491,7 +536,7 @@
         const todo = el("details", { id: "trip-todo", class: "todo-bar status-card" },
           el("summary", {}, el("span", { class: "todo-icon", "aria-hidden": "true" }), el("span", { class: "todo-lines" }, count, what),
             el("span", { class: "glance-peek", id: "glance-peek" }), el("span", { class: "todo-chev", "aria-hidden": "true" })));
-        stale.before(todo); todo.append(stale, docs, glance); at = todo;   // the tabs go after the card, not inside it
+        stale.before(todo); todo.append(stale, docs, where, glance); at = todo;   // the tabs go after the card, not inside it
         // Each item shows its headline and its action; the why folds behind an info button, in smaller, lighter text
         // (his screenshot 15 Dec 21:46). The sections are redrawn by their own code, so the button is added back each time.
         const infoFor = (x) => {
@@ -501,7 +546,7 @@
           h.append(b); x.classList.remove("more");
         };
         const sum = () => {
-          const on = [stale, docs].filter((x) => !x.hidden);
+          const on = [stale, docs, where].filter((x) => !x.hidden);
           for (const x of on) infoFor(x);
           todo.classList.toggle("all-clear", !on.length);
           count.textContent = on.length ? on.length + " to do" : "Nothing to do";
@@ -510,6 +555,7 @@
         todoRefresh = sum;
         new MutationObserver(sum).observe(stale, { attributes: true, childList: true, subtree: true });
         new MutationObserver(sum).observe(docs, { attributes: true, childList: true, subtree: true });
+        new MutationObserver(sum).observe(where, { attributes: true, childList: true, subtree: true });
         sum();
       }
     }
@@ -1530,7 +1576,7 @@
     const home = String(homeCity || "").toLowerCase();
     // The brief's route first (his screenshot 15 Dec 23:08: "TEST H" was searched as "test" and found a car at a test
     // drive); the title only when the brief has none, without the "TEST " marker test trips carry.
-    const bpl = ((briefs[t.id] || {}).payload || {}).places;
+    const bpp = (briefs[t.id] || {}).payload || {}, bpl = Array.isArray(bpp.stops) && bpp.stops.length ? bpp.stops.map((x) => x && x.name) : bpp.places;
     if (Array.isArray(bpl) && bpl.length) {
       const ps = bpl.map((p) => String(p).trim()).filter((p) => /^[\p{L} .'-]{2,40}$/u.test(p));
       const fromHome = ps.length > 1 && (/^(nyc|new york( city)?|home|brooklyn|manhattan)$/i.test(ps[0]) || (home && ps[0].toLowerCase() === home));
@@ -1594,7 +1640,9 @@
     };
     slot._fill = async () => {
       if (!place || !t.date_from) return hold();
-      const asks = (most > 1 ? stops : [place]).map((p) => photosFor({ place: p, trip_id: t.id }).then((r) => ({ p, r })));
+      const pinned = stopsOf((briefs[t.id] || {}).payload || {});
+      const at = (p) => { const x = pinned.find((y) => y.name.toLowerCase() === p.toLowerCase()); return x ? { ...(x.region ? { region: x.region } : {}), ...(x.cc ? { country: countryName(x.cc) } : {}) } : {}; };
+      const asks = (most > 1 ? stops : [place]).map((p) => photosFor({ place: p, ...at(p), trip_id: t.id }).then((r) => ({ p, r })));
       const got = await Promise.all(asks);
       if (fillMontage(slot, got, most)) slot.classList.add("tinted", tintOf(t)); else await hold();
     };
@@ -1641,6 +1689,7 @@
   function pastTripForm() {
     const f = el("form", { class: "stack past-add", autocomplete: "off" },
       el("label", { class: "field" }, "Where", el("input", { name: "title", maxlength: "120", required: "", placeholder: "e.g. Stockholm → Copenhagen" })),
+      el("label", { class: "field" }, "Each place: city, state or province, country", el("textarea", { name: "stops", rows: "2", maxlength: "600", placeholder: "Greenport, New York, US" })),
       el("div", { class: "row" }, el("label", { class: "field" }, "From", el("input", { type: "date", name: "from", required: "" })), el("label", { class: "field" }, "To", el("input", { type: "date", name: "to", required: "" }))),
       el("button", { type: "submit" }, "Add to past trips"));
     f.addEventListener("submit", async (e) => {
@@ -1650,9 +1699,18 @@
       if (to < from) return flash("The trip ends before it starts.", "bad");
       if (dayOf(to) >= todayUTC()) return flash("That trip hasn't finished yet: start it with New trip instead.", "bad");
       const nk = neverKept(title); if (nk) return flash("Not saved: this looks like " + nk + ", which the pilot never keeps.", "bad");
+      const lines = f.elements.namedItem("stops").value.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 12);
+      const stops = (lines.length ? lines : title.split(/\s*(?:→|->)\s*/)).map((x) => parseStop(x)).filter((x) => x.name);
       const r = await sb.from("trips").insert({ title, date_from: from, date_to: to });
       if (r.error) return flash(explain(r.error), "bad");
-      flash(title + " added to your past trips.", "ok"); loadTrips();
+      await loadTrips();
+      // The places pinned down in the trip's brief (15 Dec 23:29), so the card's photo is of the right one.
+      const made = trips.find((t) => t.owner === user.id && t.title === title && t.date_from === from);
+      if (made && stops.length) {
+        const b = await sb.from("trip_items").insert({ trip_id: made.id, kind: "brief", payload: { v: 1, places: stops.map((x) => x.name), stops } });
+        if (!b.error) await loadTrips();
+      }
+      flash(title + " added to your past trips." + (stops.some((x) => !pinnedDown(x)) ? " Open it to add the state or country of " + stops.filter((x) => !pinnedDown(x)).map((x) => x.name).join(", ") + "." : ""), "ok");
     });
     return addMore("Add a past trip", f, "pasttrip", false);
   }
@@ -2974,7 +3032,7 @@
       el("div", { class: "g-grid" },
         tile("Bookings", titles.length ? nBooked + " of " + titles.length : "None yet", titles.length ? [nStarted ? nStarted + " started" : "", nTent ? nTent + " tentative" : ""].filter(Boolean).join(" · ") || "All booked" : "Nothing picked yet"),
         tile("Travellers", String(party), party === 1 ? "Just you" : "You and " + (party - 1) + " more"),
-        tile("Route", where, n ? n + (n === 1 ? " night" : " nights") : dates),
+        tile("Route", where, [n ? n + (n === 1 ? " night" : " nights") : dates, [...new Set(stopsOf(bp).map((x) => x.cc).filter(Boolean))].map(countryName).join(", ")].filter(Boolean).join(" · ")),
         tile("Planning team", team, "")),
       ask);
     const peek = $("#glance-peek");
@@ -3667,9 +3725,22 @@
       const ccs = [...new Set((window.PILOT_CITIES || []).filter((c) => c.city.toLowerCase() === name).map((c) => c.cc))];
       if (ccs.length === 1) fromPlaces.push(ccs[0]);
     }
-    return [...new Set([p && p.country, ...((p && Array.isArray(p.also)) ? p.also : []), ...fromPlaces].filter(Boolean))];
+    const fromStops = p && Array.isArray(p.stops) ? p.stops.map((x) => x && x.cc).filter(Boolean) : [];
+    return [...new Set([p && p.country, ...((p && Array.isArray(p.also)) ? p.also : []), ...fromStops, ...fromPlaces].filter(Boolean))];
+  }
+  // Places not yet pinned down, as a to-do (his ask 15 Dec 23:29): each with a button to the brief's places.
+  function paintWhere(p) {
+    const box = $("#trip-where"); if (!box) return; box.replaceChildren();
+    const loose = stopsOf(p || {}).filter((x) => !pinnedDown(x));
+    box.hidden = !loose.length; if (!loose.length) return;
+    const go = () => { showTab("trip"); const m = $("#trip-more"); if (m) m.open = true; const w = $("#brief-wrap"); if (w) w.open = true; const ta = $("#brief textarea[name=places]"); if (ta) { ta.scrollIntoView({ block: "center" }); ta.focus({ preventScroll: true }); } };
+    box.append(el("h4", {}, "Where exactly?"),
+      el("ul", {}, ...loose.map((x) => el("li", {}, el("span", {}, x.name + ": add its " + (!x.cc ? "state or province and country" : "state, province or region") + "."),
+        el("span", { class: "docs-fix" }, el("button", { type: "button", class: "chip fix-chip", onclick: go }, "Pin down " + x.name + " ›"))))),
+      el("p", { class: "muted small" }, "One per line in the brief: city, state or province, country (Greenport, New York, US). Photos, entry rules and the plan then use the right place."));
   }
   function paintDocs(p) {
+    paintWhere(p);
     const box = $("#trip-docs"); if (!box) return; box.replaceChildren();
     const cs = countriesOf(p), going = new Set(Array.isArray(p && p.who) ? p.who : []);
     // Travelers who need the same thing are named together, one line per need (D-550).
@@ -3776,7 +3847,7 @@
     const f = $("#brief");
     $("#brief-also-list").replaceChildren(); $("#brief-also-add").hidden = false;
     for (const c of (Array.isArray(p.also) ? p.also : [])) alsoRow(c);
-    f.from.value = p.from || ""; f.country.value = p.country || ""; f.places.value = placesOf(p).join("\n");
+    f.from.value = p.from || ""; f.country.value = p.country || ""; f.places.value = stopsOf(p).map(stopLabel).join("\n");
     for (const r of $$("#brief input[name=date_mode]")) r.checked = r.value === (p.date_mode || "");
     f.flex_days.value = p.flex_days || ""; setShape(p.shape || (p.one_way ? "oneway" : ""), p.shape_by || (p.one_way ? "you" : "auto")); f.event_name.value = (p.event && p.event.name) || ""; f.event_date.value = (p.event && p.event.date) || "";
     for (const r of $$("#brief input[name=purpose]")) r.checked = r.value === (p.purpose || "");
@@ -3831,7 +3902,8 @@
     const payload = {
       v: 1, from: f.from.value.trim() || null, country: f.country.value || null,
       also: [...new Set($$("#brief-also-list select").map((x) => x.value).filter((c) => c && c !== f.country.value))].slice(0, 4),
-      places: f.places.value.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 12),
+      stops: f.places.value.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 12).map((x) => parseStop(x, f.country.value && !$$("#brief-also-list select").some((y) => y.value) ? f.country.value : null)),
+      places: f.places.value.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 12).map((x) => parseStop(x).name),
       date_mode: mode,
       flex_days: (mode === "flexible" || mode === "event") && f.flex_days.value ? Math.max(1, Math.min(30, Number(f.flex_days.value))) : null,
       shape: shapeNow(), shape_by: shapeBy,
@@ -3848,8 +3920,10 @@
       : await sb.from("trip_items").insert({ trip_id: current.id, kind: "brief", payload });
     if (r.error) return flash(explain(r.error), "bad");
     flash("Brief saved.", "ok"); paintDocs(payload);
+    // Each place read back in full, so he sees the state and country it was taken as (15 Dec 23:29).
+    f.places.value = payload.stops.map(stopLabel).join("\n");
     await loadTrips();
-    paintTicket(); paintStale();
+    paintTicket(); paintStale(); paintSummary();
   });
 
   // ---------- share with the planner (link (a)) ----------

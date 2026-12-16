@@ -7,15 +7,15 @@
 <meta name="referrer" content="no-referrer">
 <title>Trip pilot</title>
 <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261215u">
+<link rel="stylesheet" href="style.css?v=20261216a">
 <script src="config.js"></script>
 <script src="vendor/supabase-js-2.45.4/supabase.js"></script>
 <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
-<script src="avatar.js?v=20261215u" defer></script>
-<script src="team.js?v=20261215u" defer></script>
-<script src="cities.js?v=20261215u" defer></script>
-<script src="citylayers.js?v=20261215u" defer></script>
-<script src="app.js?v=20261215u" defer></script>
+<script src="avatar.js?v=20261216a" defer></script>
+<script src="team.js?v=20261216a" defer></script>
+<script src="cities.js?v=20261216a" defer></script>
+<script src="citylayers.js?v=20261216a" defer></script>
+<script src="app.js?v=20261216a" defer></script>
 </head>
 <body>
 <div id="draft-banner" class="banner" hidden>Draft: this notice hasn't been approved yet, so sign-up is off.</div>
@@ -189,7 +189,7 @@
             <div class="row place-add"><input id="place-add" list="city-list" maxlength="80" autocomplete="off" enterkeyhint="done"><button type="button" class="secondary" id="place-add-btn">Add</button></div>
             <datalist id="city-list"></datalist>
           </div>
-          <label class="field">Where to: one place per line, in order if you know it <textarea name="places" rows="3" maxlength="600"></textarea></label>
+          <label class="field">Where to: one place per line, in order: city, state or province, country (Greenport, New York, US) <textarea name="places" rows="3" maxlength="600"></textarea></label>
           <p class="muted small" id="place-add-note" aria-live="polite"></p>
           <fieldset class="choice" id="brief-shape">
             <legend>Kind of trip</legend>
