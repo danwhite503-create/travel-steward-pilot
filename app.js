@@ -454,13 +454,20 @@
       const itin = byId("itinerary"), work = byId("work"), plan = byId("plan");
       const rest = kids.filter((n) => n !== itin && n !== work && n !== plan);
       const fold = (id, label, nodes) => { const d = el("details", { class: "panel fold", id }, el("summary", {}, label)); d.append(...nodes); return d; };
-      P.trip.replaceChildren(el("section", { id: "trip-summary", class: "panel summary", "aria-label": "Trip summary" }),
-        el("section", { id: "trip-map-wrap", class: "panel map-wrap", hidden: "", "aria-label": "Map" }, el("h3", {}, "Map"), el("div", { id: "trip-map", class: "trip-map" }),
+      P.trip.replaceChildren(el("section", { id: "trip-map-wrap", class: "panel map-wrap", hidden: "", "aria-label": "Map" }, el("h3", {}, "Map"), el("div", { id: "trip-map", class: "trip-map" }),
           el("p", { class: "muted small", id: "trip-map-note" })),
         itin, work, fold("plan-fold", "Plan options", [plan]), fold("trip-more", "Brief, notes and sharing", rest));
     }
-    // Less above the content (his review 14 Dec 19:56): the trip loop's station strip sits at the top of the Trip tab.
-    const stage = $("#trip-stage"); if (stage) P.trip.prepend(stage);
+    // The trip loop's strip pinned with the tabs, so it shows on every tab (his pick of T1, 15 Dec 20:56).
+    const stage = $("#trip-stage");
+    const sticky = el("div", { class: "trip-sticky", id: "trip-sticky" }, ...(stage ? [stage] : []), nav);
+    // The trip's details in one collapsible card under the to-do bar, on every tab (his pick of T1): at a glance,
+    // then the route and the dates that used to sit on the ticket.
+    const glance = el("details", { id: "trip-summary", class: "glance-card", "aria-label": "Trip details" },
+      el("summary", {}, el("span", { class: "glance-title" }, "At a glance"), el("span", { class: "glance-peek", id: "glance-peek" }), el("span", { class: "todo-chev", "aria-hidden": "true" })),
+      el("div", { id: "glance-body", class: "glance-body" }),
+      el("div", { class: "glance-route" }, $("#trip-stations"), $("#trip-dates")));
+    detail.classList.add("tabbed");
     P.places.append(el("section", { class: "panel", id: "places", "aria-label": "Places to eat, drink and see" }));
     P.wallet.append(el("section", { class: "panel", id: "wallet-people", "aria-label": "Passports" }),
       el("section", { class: "panel", id: "wallet-bookings", "aria-label": "Bookings" }));
@@ -492,9 +499,10 @@
     // booking with a programme you hold links to it there.
     // The team comes first in reading order, as it shows on a phone; on a computer CSS moves it to the right (review L11).
     // The team sits in the chat card, under its title (his screenshot 15 Dec 19:43).
-    const body = el("div", { class: "trip-body" }, el("div", { class: "trip-main" }, nav, ...panels));
+    const body = el("div", { class: "trip-body" }, el("div", { class: "trip-main" }, sticky, glance, ...panels));
     { const talk = P.chat.querySelector("#talk"), h = talk && talk.querySelector("h3"); if (h) h.after(rail); else P.chat.prepend(rail); }
     at.after(body);
+    { const todo = $("#trip-todo"); if (todo) sticky.after(todo); }   // the to-do bar under the pinned tabs, then the details
     $("#talk h3").textContent = "Talk to your team";
     $("#talk h3").classList.add("talk-title");
     $("#talk-intro").textContent = "One chat with the whole team. Arlo leads and brings in whoever a question is for; they fill the Trip, Wallet & passport and Suitcase tabs as you go. Places, prices and times are suggestions until the team checks them.";
@@ -1876,6 +1884,19 @@
         row("star", "Your preferences", "How you like to travel: rail, rooms, food, pace.", "Preferences", go("prefs")),
         row("ticket", "What you've booked", "Seller, dates and amount, so the plan works around it.", "Wallet", () => showTab("wallet"))));
   }
+  // The trip's dates in one line: "Thu, Jun 10 – Mon, Jun 14, 2027", the year once when both ends share it.
+  function tripDates(t) {
+    if (!t.date_from) return "Dates not set";
+    const d = (x, y) => new Date(x + "T00:00:00Z").toLocaleDateString("en-US", Object.assign({ weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }, y ? { year: "numeric" } : {}));
+    if (!t.date_to || t.date_to === t.date_from) return d(t.date_from, true);
+    const same = t.date_from.slice(0, 4) === t.date_to.slice(0, 4);
+    return d(t.date_from, !same) + " – " + d(t.date_to, true);
+  }
+  function tripSubMeta(t, bp) {
+    const n = nights(t.date_from, t.date_to), who = 1 + (Array.isArray(bp.who) ? bp.who.length : 0);
+    return [n ? n + (n === 1 ? " night" : " nights") : "", who === 1 ? "just you" : who + " travellers",
+      ({ oneway: "one way", multi: "multi-city", open: "open-ended" })[bp.shape || (bp.one_way ? "oneway" : "")] || ""].filter(Boolean).join(" · ");
+  }
   // The trip's eyebrow, as on its home card.
   function tripWhen(t) {
     if (!t.date_from) return "Idea · no dates yet";
@@ -1895,6 +1916,12 @@
     hero.replaceChildren(placePhoto(current, "hero-photo", false, true, 3),
       el("span", { class: "hero-top" }, el("span", { class: "hero-eyebrow" }, tripWhen(current)), el("span", { class: "hero-title", "aria-hidden": "true" }, current.title)));
     $("#trip-title").textContent = current.title;
+    // The dates as the card's subtitle, as on the home card (his pick of T1, 15 Dec 20:56); the route and the date
+    // line move into the trip's details card.
+    let sub = $("#trip-sub");
+    if (!sub) { sub = el("div", { id: "trip-sub", class: "trip-sub" }); $("#trip-ticket").prepend(sub); }
+    sub.hidden = !tabsOn;
+    sub.replaceChildren(el("span", { class: "trip-sub-dates" }, tripDates(current)), el("span", { class: "trip-sub-meta" }, tripSubMeta(current, bp)));
     $("#trip-ticket").className = "ticket " + livery(current.id, bp.country);
     $("#trip-stations").replaceWith(Object.assign(stations(bp), { id: "trip-stations" }));
     // One way: the trip's end date is the last day there, not a return (review L6).
@@ -2883,7 +2910,7 @@
   }
   // The trip at a glance (his choice 16 Nov 23:30 ET): dates, who's going, where the bookings stand, the planning team.
   function paintSummary() {
-    const box = $("#trip-summary"); if (!box || !current) return;
+    const box = $("#glance-body"); if (!box || !current) return;
     const bp = (briefs[current.id] || {}).payload || {};
     const titles = [...itineraryTitles];
     const nBooked = titles.filter((t) => bookedTitles.has(t)).length, nStarted = titles.filter((t) => !bookedTitles.has(t) && startedLegs.has(t)).length;
@@ -2892,14 +2919,19 @@
     const dates = current.date_from ? fmtDate(current.date_from) + (current.date_to ? " to " + fmtDate(current.date_to) : ", return open") : "Dates not set";
     const ask = el("button", { type: "button", class: "secondary small" }, "Ask the team to change something");
     ask.addEventListener("click", () => { showTab("chat"); const t = $("#talk-text"); if (!t.disabled) { t.value = t.value || "Arlo, "; t.focus(); } });
-    box.replaceChildren(el("h3", {}, "At a glance"),
+    // One row a fact, label left and value right, as a grouped list (his pick of T1, 15 Dec 20:56).
+    const row = (k, v) => el("div", { class: "glance-row" }, el("dt", {}, k), el("dd", {}, v));
+    const booking = titles.length ? [nBooked + " booked", nStarted ? nStarted + " started" : "", nTent + " tentative"].filter(Boolean).join(" · ") : "Nothing picked yet";
+    box.replaceChildren(
       el("dl", { class: "glance" },
-        el("dt", {}, "When"), el("dd", {}, dates),
-        el("dt", {}, "Who"), el("dd", {}, party === 1 ? "You" : "You and " + (party - 1) + " more"),
-        el("dt", {}, "Where"), el("dd", {}, Array.isArray(bp.places) && bp.places.length ? bp.places.join(" → ") : "Not set yet"),
-        el("dt", {}, "Bookings"), el("dd", {}, titles.length ? [nBooked + " booked", nStarted ? nStarted + " started" : "", nTent + " tentative"].filter(Boolean).join(" · ") : "Nothing picked yet"),
-        el("dt", {}, "Planning team"), el("dd", {}, shareLive ? "Has the trip" : currentPlan && Array.isArray(currentPlan.options) && currentPlan.options.length ? "Plan written" : "Not sent yet")),   // his test 11 Dec 14:11: a plan on the trip read "Not sent yet"
+        row("When", dates),
+        row("Who", party === 1 ? "You" : "You and " + (party - 1) + " more"),
+        row("Where", Array.isArray(bp.places) && bp.places.length ? bp.places.join(" → ") : "Not set yet"),
+        row("Bookings", booking),
+        row("Planning team", shareLive ? "Has the trip" : currentPlan && Array.isArray(currentPlan.options) && currentPlan.options.length ? "Plan written" : "Not sent yet")),   // his test 11 Dec 14:11: a plan on the trip read "Not sent yet"
       ask);
+    const peek = $("#glance-peek");
+    if (peek) peek.textContent = titles.length ? nBooked + " of " + titles.length + " booked" : party === 1 ? "Just you" : party + " travellers";
   }
   const LEG_TAG = { rail: "Train", air: "Flight", stay: "Stay", dining: "Table", events: "Event", around: "Around" };
   function paintItinerary(pick, items) {

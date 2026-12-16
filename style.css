@@ -1626,3 +1626,36 @@ details.todo-bar>summary{min-width:0}
 .todo-what{flex:1 1 0}
 details.todo-bar{width:100%;box-sizing:border-box;contain:inline-size}
 #trip-detail details.todo-bar>summary{display:flex;width:100%;box-sizing:border-box}
+/* Trip header T1 (his pick, 15 Dec 20:56): the title card as the home card, the dates its subtitle; the loop strip
+   pinned with the tabs on every tab; the trip's details in one collapsible card. */
+#trip-detail.tabbed .trip-head+#trip-ticket{display:flex;align-items:center;gap:12px;padding:14px 18px 16px;font-family:var(--sans)}
+#trip-detail.tabbed .trip-head+#trip-ticket .ticket-top{order:1;margin:0;flex:none}
+.trip-sub{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.trip-sub[hidden]{display:none}
+.trip-sub-dates{font-weight:700;font-size:1.02rem;color:#8a5a00}
+.trip-sub-meta{font-size:.88rem;color:var(--muted)}
+.trip-sticky{position:sticky;top:0;z-index:3;background:var(--bg);padding-top:6px;margin:0 -2px;padding-left:2px;padding-right:2px}
+.trip-sticky .trip-tabs{position:static}
+.trip-sticky .loop-stage{margin:0 0 6px;padding:6px 12px 4px}
+.trip-sticky .loop-strip{padding:2px 0}
+.trip-sticky .loop-cap{margin:2px 0 0;font-size:.8rem}
+.trip-sticky .loop-cap .st-name{font-size:.95rem}
+.trip-sticky>.trip-tabs{margin-top:0}
+.trip-main>details.todo-bar{margin:10px 0 0}
+details.glance-card{margin:10px 0 0;border-radius:18px;background:var(--surface);box-shadow:0 1px 0 var(--rule),0 6px 18px rgba(22,24,29,.06);width:100%;box-sizing:border-box;contain:inline-size}
+#trip-detail details.glance-card>summary{list-style:none;display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;min-height:52px;padding:6px 16px;cursor:pointer}
+details.glance-card>summary::-webkit-details-marker{display:none}
+.glance-title{font:700 1.15rem/1.1 var(--board);letter-spacing:.02em;text-transform:uppercase;flex:1}
+.glance-peek{font-size:.88rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+details.glance-card[open] .todo-chev{transform:rotate(225deg);margin-top:4px}
+.glance-body{padding:0 16px}
+.glance-body .glance{display:flex;flex-direction:column;margin:0}
+.glance-row{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--rule);font-size:.95rem}
+.glance-row dt{flex:0 0 108px;font-weight:600;color:var(--muted)}
+.glance-row dd{margin:0;flex:1;min-width:0;overflow-wrap:anywhere}
+.glance-body>button{margin:4px 0 12px}
+.glance-route{margin:0 16px;padding:10px 0 14px;border-top:1px solid var(--rule)}
+.glance-route .stations{margin-top:0;font-size:1rem}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .trip-sub-dates{color:#f2c230}:root:not([data-theme=light]) details.glance-card{background:#1f2533;box-shadow:0 0 0 1px #353c4f}}
+:root[data-theme=dark] .trip-sub-dates{color:#f2c230}
+:root[data-theme=dark] details.glance-card{background:#1f2533;box-shadow:0 0 0 1px #353c4f}
