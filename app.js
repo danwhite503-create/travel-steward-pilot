@@ -251,6 +251,7 @@
     for (const x of $$("[data-tab]")) x.setAttribute("aria-selected", String(x === b));
     for (const p of $$("[data-panel]")) p.hidden = p.dataset.panel !== b.dataset.tab;
     if (b.dataset.tab === "profile" && user) paintPoints();   // the You tab's wallet stays current with edits made in a trip
+    if (b.dataset.tab === "travellers" && user) loadTravellers();   // current on open (a notice or store change shows here)
   });
 
   // A bar at the foot of the screen on a phone (his ask 14 Dec 13:01, from the mockup; Apple-style, five places at most):
@@ -733,7 +734,10 @@
   // next visit. The trip shows the lists of the cities in its title. Eat, Drink and See; want to try, been, or not for me.
   const PLACE_KIND = { eat: "Eat", drink: "Drink", see: "See" };
   const PLACE_SOURCE = { you: "Added by you", link: "From a link", chat: "From the chat", photo: "From a photo", pdf: "From a PDF", apple_maps: "From Apple Maps" };
-  let placesKind = "eat";
+  let placesKind = "eat", placesView = "list";
+  // The Places map (D-585 stage 4, Apple MapKit JS): on once his MapKit token is in config.js and notice v9 is in force,
+  // since the map sends each place's name and address to Apple to find it.
+  const mapOn = () => !!CFG.MAPKIT_TOKEN && String(CFG.NOTICE_VERSION || "") >= "pilot-2026-12-v9";
   function tripCities(t) {
     const out = [];
     for (const p of String((t && t.title) || "").split(/\s*(?:→|->|–| to )\s*/)) { const c = p.trim(); if (/^[\p{L} .'-]{2,40}$/u.test(c) && !out.some((x) => x.toLowerCase() === c.toLowerCase())) out.push(c); }
@@ -775,7 +779,12 @@
           el("button", { type: "button", class: "link small", "aria-label": "Not for me: " + p.name, onclick: () => set(p, "skip") }, "Not for me"))));
     }
     if (!mine.length) list.append(el("li", { class: "empty" }, placesKind === "see" ? "No museums or sights saved yet. Add one below, or tap Want to try on a pick in the chat." : "Nothing saved yet. Add a place below, or tap Want to try on a pick in the chat."));
-    const parts = [head, seg, list];
+    const parts = [head, seg];
+    if (mapOn()) {
+      parts.push(el("div", { class: "seg-row places-view", role: "tablist", "aria-label": "Show as" }, ...[["list", "List"], ["map", "Map"]].map(([k, v]) =>
+        el("button", { type: "button", role: "tab", class: "seg", "aria-selected": String(k === placesView), onclick: () => { placesView = k; paintPlaces(); } }, v))));
+    }
+    if (mapOn() && placesView === "map") parts.push(await placesMap(shown, cities, trip)); else parts.push(list);
     if (hidden) parts.push(el("p", { class: "muted small" }, hidden + (hidden === 1 ? " place" : " places") + " marked not for me. ", el("button", { type: "button", class: "link small", onclick: async () => {
       for (const p of rows.filter((x) => x.status === "skip")) await sb.from("places").update({ status: "want" }).eq("id", p.id);
       paintPlaces(); } }, "Show again")));
@@ -816,6 +825,32 @@
       if (String(CFG.NOTICE_VERSION || "") >= "pilot-2026-12-v8") parts.push(addMore("From a photo, screenshot or PDF", fileReader(cities, trip), "places-file", false));
     }
     box.replaceChildren(...parts);
+  }
+  // The map: every place on the trip's cities' lists (all kinds), and the trip's stays as stars. Apple's map is framed
+  // (map.html) and told only names, addresses and cities; nothing it finds comes back to the app or is kept.
+  async function placesMap(rows, cities, trip) {
+    const { data: books } = await sb.from("bookings").select("id, kind, title, vendor, status").eq("trip_id", trip.id);
+    const stays = (books || []).filter((b) => b.kind === "stay" && b.status !== "cancelled" && (b.title || b.vendor));
+    const pins = rows.map((p) => ({ id: p.id, name: String(p.name), kind: p.kind, kindLabel: PLACE_KIND[p.kind], area: p.area || "", address: p.address || "", city: p.city }))
+      .concat(stays.map((b) => ({ id: b.id, name: String(b.title || b.vendor), hotel: true, cities })));
+    const note = el("p", { class: "muted small", "aria-live": "polite" }, pins.length ? "Finding " + pins.length + (pins.length === 1 ? " place" : " places") + " on Apple's map…" : "Nothing to show yet: save places, or add your stay under Bookings.");
+    const frame = el("iframe", { class: "places-map", title: "Map of your places", src: "map.html", loading: "lazy", referrerpolicy: "no-referrer" });
+    const links = el("ul", { class: "map-links" }, ...pins.map((p) => el("li", {}, el("span", {}, (p.hotel ? "★ " : "") + p.name),
+      extLink("https://maps.apple.com/?q=" + encodeURIComponent([p.name, p.address || p.area, p.city || ""].filter(Boolean).join(", ")), "Directions", "linkish"))));
+    const onMsg = (e) => {
+      if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
+      const d = e.data || {};
+      if (d.type === "map-hello" && pins.length) frame.contentWindow.postMessage({ type: "pins", pins }, location.origin);
+      if (d.type === "map-failed") note.textContent = "Apple's map didn't load just now. Directions below still open Apple Maps.";
+      if (d.type === "map-shown") {
+        const miss = pins.filter((p) => (d.missing || []).includes(p.id)).map((p) => p.name);
+        note.textContent = d.shown + " on the map" + (miss.length ? "; not found by Apple: " + miss.join(", ") : "") + ". Pins come from Apple Maps search; check the address before you go.";
+      }
+    };
+    window.addEventListener("message", onMsg);
+    if (placesMap.off) placesMap.off();
+    placesMap.off = () => window.removeEventListener("message", onMsg);
+    return el("div", { class: "places-map-wrap" }, frame, note, pins.length ? links : "");
   }
   // Museum cards (D-585 stage 3): what's on, from the museum's own site, checked at add and about weekly. Reading the
   // web for it isn't in notice v7, so it's on from notice v8, as is reading files.
@@ -1162,14 +1197,18 @@
   // ---------- travellers ----------
   async function loadTravellers() {
     const cols = "id, first_name, last_name, nationality, passport_expires";
-    let { data, error } = await sb.from("travellers").select(cols + ", is_self").order("created_at");
-    selfInStore = !error;
+    let { data, error } = await sb.from("travellers").select(cols + ", is_self, " + COMP_COLS).order("created_at");
+    compInStore = !error; selfInStore = !error;
+    if (error && error.code === "42703") { ({ data, error } = await sb.from("travellers").select(cols + ", is_self").order("created_at")); selfInStore = !error; }   // before store v0.2.5
     if (error && error.code === "42703") ({ data, error } = await sb.from("travellers").select(cols).order("created_at"));   // before store v0.2.4
     if (error) return flash(explain(error), "bad");
     const ul = $("#traveller-list"); ul.replaceChildren();
     const rows = data || [];
     travelerRows = rows; paintYouPasses();
     ready.travelers = rows.length; ready.traveler = rows.length > 0; paintReady();
+    paintCompanionForm();
+    if (companionsOn()) { ul.hidden = true; paintCompanions(rows); const add0 = $("#traveller-add"); if (add0 && !rows.length) add0.open = true; return; }
+    ul.hidden = false; const cbox = $("#companions"); if (cbox) cbox.replaceChildren();
     // In the redesign (his screenshot 15 Dec 14:33): one grouped list, an initial in a line colour, the passport as a pill.
     const today = new Date().toISOString().slice(0, 10), soon = new Date(Date.now() + 182 * 864e5).toISOString().slice(0, 10);
     (data || []).forEach((t, i) => {
@@ -1197,10 +1236,131 @@
     const f = e.target;
     const row = { first_name: f.first_name.value.trim(), last_name: f.last_name.value.trim() || null,
       nationality: f.nationality.value.trim().toUpperCase() || null, passport_expires: f.passport_expires.value || null };
+    if (companionsOn()) return saveCompanion(f, row);
     const { error } = await sb.from("travellers").insert(row);
     if (error) return flash(explain(error), "bad");
     f.reset(); flash("Added.", "ok"); loadTravellers();
   });
+
+  // ---------- companions as cards (his ask 15 Dec 16:44; his answers 16:50) ----------
+  // Partner or spouse, kids, family and friends, each a card with a photo, phone, email and home city, in a carousel per
+  // group; you on your own card first. On from store v0.2.5 and notice v9. Kept for your eyes only: photos in a private
+  // bucket under your own folder, shown by short-lived links. The team sees first name, nationality and relationship only.
+  // Home city only and nothing beyond "kid" until the security build with the engineer (his answers).
+  const COMP_COLS = "relationship, phone, email, home_city, photo";
+  const REL = { partner: "Partner or spouse", kid: "Kids", family: "Family", friend: "Friends" };
+  const REL_ONE = { partner: "Partner or spouse", kid: "Kid", family: "Family", friend: "Friend" };
+  let compInStore = false, editingId = null;
+  const companionsOn = () => compInStore && !!sb.storage && String(CFG.NOTICE_VERSION || "") >= "pilot-2026-12-v9";
+  const photoUrls = new Map();
+  async function photoUrl(path) {
+    if (!path) return null;
+    const hit = photoUrls.get(path); if (hit && hit.until > Date.now()) return hit.url;
+    const { data } = await sb.storage.from("companions").createSignedUrl(path, 3600);
+    const url = data && data.signedUrl && /^https:\/\/[a-z0-9-]+\.supabase\.co\//.test(data.signedUrl) ? data.signedUrl : null;
+    if (url) photoUrls.set(path, { url, until: Date.now() + 55 * 60e3 });
+    return url;
+  }
+  // A photo is cropped square and shrunk to 512 px on the phone before it leaves it; only that JPEG is kept.
+  async function squareJpeg(file) {
+    if (!/^image\//.test(file.type)) throw new Error("type");
+    const bmp = await createImageBitmap(file), side = Math.min(bmp.width, bmp.height), out = Math.min(512, side);
+    const cv = document.createElement("canvas"); cv.width = cv.height = out;
+    cv.getContext("2d").drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, out, out);
+    const blob = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.85));
+    if (!blob || blob.size > 524288) throw new Error("big");
+    return blob;
+  }
+  function paintCompanionForm() {
+    const f = $("#traveller-new"); if (!f) return;
+    let extra = f.querySelector(".comp-extra");
+    if (!companionsOn()) { if (extra) extra.remove(); return; }
+    if (extra) return;
+    extra = el("div", { class: "comp-extra stack" },
+      el("label", { class: "field" }, "Who they are", el("select", { name: "relationship" }, el("option", { value: "" }, "Choose…"), el("option", { value: "me" }, "Me"),
+        ...Object.entries(REL_ONE).map(([k, v]) => el("option", { value: k }, v)))),
+      el("label", { class: "field" }, "Photo", el("input", { type: "file", name: "photo", accept: "image/*" })),
+      el("div", { class: "row" },
+        el("label", { class: "field" }, "Phone", el("input", { type: "tel", name: "phone", maxlength: "24", autocomplete: "off", placeholder: "+1 503 555 0142" })),
+        el("label", { class: "field" }, "Email", el("input", { type: "email", name: "email", maxlength: "254", autocomplete: "off" }))),
+      el("label", { class: "field" }, "Home city (a city, not a street address)", el("input", { name: "home_city", maxlength: "80" })),
+      el("p", { class: "muted small comp-note" }, "Only you see these. Arlo and the team see first names, nationality and who someone is to you, nothing more."));
+    f.querySelector(".row").before(extra);
+  }
+  async function saveCompanion(f, row) {
+    const rel = f.relationship.value, phone = f.phone.value.trim(), email = f.email.value.trim(), city = f.home_city.value.trim();
+    if (/[0-9]/.test(city)) return flash("A home city only, not a street address.", "bad");
+    if (phone && !(/^\+?[0-9 ()-]{7,24}$/.test(phone) && phone.replace(/[^0-9]/g, "").length >= 7 && phone.replace(/[^0-9]/g, "").length <= 15)) return flash("That doesn't look like a phone number.", "bad");
+    Object.assign(row, { relationship: REL[rel] ? rel : null, phone: phone || null, email: email || null, home_city: city || null });
+    const old = editingId ? (travelerRows || []).find((t) => t.id === editingId) : null;
+    const file = f.photo.files && f.photo.files[0];
+    let newPhoto = null;
+    if (file) {
+      let blob; try { blob = await squareJpeg(file); } catch (err) { return flash(err && err.message === "big" ? "That photo is too large even after shrinking." : "That isn't a photo this page can read.", "bad"); }
+      newPhoto = user.id + "/" + crypto.randomUUID() + ".jpg";
+      const up = await sb.storage.from("companions").upload(newPhoto, blob, { contentType: "image/jpeg", upsert: false });
+      if (up.error) return flash("The photo didn't upload: " + explain(up.error), "bad");
+      row.photo = newPhoto;
+    }
+    const r = old ? await sb.from("travellers").update(row).eq("id", old.id).select("id").single() : await sb.from("travellers").insert(row).select("id").single();
+    if (r.error) { if (newPhoto) await sb.storage.from("companions").remove([newPhoto]); return flash(explain(r.error), "bad"); }
+    if (newPhoto && old && old.photo) await sb.storage.from("companions").remove([old.photo]);
+    const id = (old && old.id) || (r.data && r.data.id);
+    editingId = null; f.reset(); f.querySelector("button[type=submit]").textContent = "Add";
+    const sum = $("#traveller-add summary"); if (sum) sum.textContent = "Add a traveler";
+    flash(old ? "Saved." : "Added.", "ok");
+    if (rel === "me" && id) await setMe(id); else await loadTravellers();
+  }
+  async function removeCompanion(t) {
+    if (!(await confirmBox("Remove " + t.first_name + "? Their photo and contact details go too."))) return;
+    if (t.photo) { const rm = await sb.storage.from("companions").remove([t.photo]); if (rm.error) return flash(explain(rm.error), "bad"); }
+    const r = await sb.from("travellers").delete().eq("id", t.id);
+    if (r.error) return flash(explain(r.error), "bad");
+    await loadTravellers(); await dropFromBriefs(t.id);
+  }
+  function editCompanion(t) {
+    const f = $("#traveller-new"), d = $("#traveller-add"); if (!f) return;
+    editingId = t.id; if (d) d.open = true;
+    f.first_name.value = t.first_name || ""; f.last_name.value = t.last_name || ""; f.nationality.value = t.nationality || ""; f.passport_expires.value = t.passport_expires || "";
+    f.relationship.value = meRow() && meRow().id === t.id ? "me" : (t.relationship || ""); f.phone.value = t.phone || ""; f.email.value = t.email || ""; f.home_city.value = t.home_city || "";
+    f.querySelector("button[type=submit]").textContent = "Save " + t.first_name;
+    const sum = d && d.querySelector("summary"); if (sum) sum.textContent = "Edit " + t.first_name;
+    (d || f).scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+  function compCard(t, big) {
+    const name = [t.first_name, t.last_name].filter(Boolean).join(" ");
+    const face = el("span", { class: "comp-photo", "aria-hidden": "true" }, String(t.first_name || "?").slice(0, 1).toUpperCase());
+    if (t.photo) photoUrl(t.photo).then((u) => { if (u) face.replaceChildren(el("img", { src: u, alt: "", loading: "lazy" })); });
+    const exp = t.passport_expires, today = new Date().toISOString().slice(0, 10), soon = new Date(Date.now() + 182 * 864e5).toISOString().slice(0, 10);
+    const when = exp ? new Date(exp + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }) : "";
+    const pill = !exp ? el("span", { class: "fold-pill p-none" }, "No passport date") : exp < today ? el("span", { class: "fold-pill p-out" }, "Passport expired " + when)
+      : exp < soon ? el("span", { class: "fold-pill p-watch" }, "Passport " + when) : el("span", { class: "fold-pill p-ok" }, "Passport to " + when);
+    const lines = [
+      t.phone ? el("a", { class: "comp-line", href: "tel:" + t.phone.replace(/[^0-9+]/g, "") }, el("span", { class: "comp-k" }, "Phone"), el("span", {}, t.phone)) : "",
+      t.email ? el("a", { class: "comp-line", href: "mailto:" + t.email }, el("span", { class: "comp-k" }, "Email"), el("span", {}, t.email)) : "",
+      t.home_city ? el("span", { class: "comp-line" }, el("span", { class: "comp-k" }, "Home"), el("span", {}, t.home_city)) : ""
+    ].filter(Boolean);
+    return el("li", { class: "comp-card rel-" + (big ? "me" : t.relationship || "none") + (big ? " comp-me" : "") },
+      el("div", { class: "comp-top" }, face, el("div", { class: "comp-id" }, el("span", { class: "comp-rel" }, big ? "You" : REL_ONE[t.relationship] || "Not sorted yet"),
+        el("span", { class: "who comp-name" }, name), el("span", { class: "comp-nat" }, t.nationality ? t.nationality + " passport" : ""), pill)),
+      lines.length ? el("div", { class: "comp-lines" }, ...lines) : el("p", { class: "muted small comp-empty" }, "No contact details yet."),
+      el("div", { class: "comp-acts" }, el("button", { type: "button", class: "chip", onclick: () => editCompanion(t) }, "Edit"),
+        el("button", { type: "button", class: "link small", "aria-label": "Remove " + t.first_name, onclick: () => removeCompanion(t) }, "Remove")));
+  }
+  function paintCompanions(rows) {
+    let box = $("#companions");
+    if (!box) { box = el("div", { id: "companions", class: "companions" }); $("#traveller-list").after(box); }
+    const me = meRow(), parts = [];
+    if (me) parts.push(el("ul", { class: "comp-you" }, compCard(me, true)));
+    else if (rows.length) parts.push(el("p", { class: "muted small" }, "Mark yourself: Edit your card and choose Me under Who they are."));
+    for (const k of [...Object.keys(REL), "none"]) {
+      const group = rows.filter((t) => t !== me && (k === "none" ? !REL[t.relationship] : t.relationship === k)); if (!group.length) continue;
+      parts.push(el("h3", { class: "comp-h" }, k === "none" ? "Not sorted yet" : REL[k], el("span", { class: "pt-count" }, String(group.length))),
+        el("ul", { class: "comp-carousel", "aria-label": k === "none" ? "Not sorted yet" : REL[k] }, ...group.map((t) => compCard(t, false))));
+    }
+    if (!rows.length) parts.push(el("p", { class: "muted small" }, "No travelers yet. Add yourself first, then the people you travel with."));
+    box.replaceChildren(...parts);
+  }
 
   // ---------- preferences ----------
   async function loadPrefs() {
@@ -3536,6 +3696,12 @@
   }
   async function deleteMine() {
     if (!(await confirmBox("Delete all your data from the pilot? This can't be undone.", true))) return;
+    // Companions' photos first (store v0.2.5): the files sit in the private bucket, outside the tables the delete clears.
+    if (sb.storage && user) {
+      const ls = await sb.storage.from("companions").list(user.id);
+      const paths = ((ls && ls.data) || []).map((o) => user.id + "/" + o.name);
+      if (paths.length) { const rm = await sb.storage.from("companions").remove(paths); if (rm.error) return flash("Your photos couldn't be removed, so nothing was deleted: " + explain(rm.error), "bad"); }
+    }
     const { error } = await sb.rpc("pilot_delete_my_data");
     if (error) return flash(explain(error), "bad");
     store(PENDING);

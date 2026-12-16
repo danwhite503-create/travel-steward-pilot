@@ -1484,3 +1484,43 @@ details.add-more>.book-add button[type=submit]{border-radius:999px;min-height:48
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .book-list>li.book-card,:root:not([data-theme=light]) .book-list>li.empty{background:#1f2533;box-shadow:0 0 0 1px #353c4f}}
 :root[data-theme=dark] .book-list>li.book-card,:root[data-theme=dark] .book-list>li.empty{background:#1f2533;box-shadow:0 0 0 1px #353c4f}
 .bk-top .bk-remove{margin-left:auto;color:var(--muted);min-height:36px}
+/* The Places map (D-585 stage 4): Apple's map, framed */
+.places-view { margin-top: 0.4rem; }
+.places-map { display: block; width: 100%; height: min(60vh, 460px); border: 0; border-radius: 14px; background: var(--line); }
+.map-links { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+.map-links li { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
+/* Companions as cards (his ask 15 Dec 16:44): you first, then a carousel per group, each person a distinct card. */
+.companions{margin-top:4px}
+.comp-you{list-style:none;margin:0 0 8px;padding:0}
+.comp-h{display:flex;align-items:center;gap:8px;font:700 1.5rem/1.1 var(--board);margin:24px 2px 10px}
+.comp-carousel{list-style:none;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:16px;margin:0 -16px;padding:2px 16px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.comp-carousel::-webkit-scrollbar{display:none}
+.comp-carousel>li.comp-card{flex:0 0 min(300px,82%);scroll-snap-align:start}
+li.comp-card{box-sizing:border-box;display:flex;flex-direction:column;gap:12px;padding:18px 16px 14px;border-radius:22px;background:var(--surface);box-shadow:0 1px 0 var(--rule),0 10px 24px rgba(22,24,29,.10);position:relative;overflow:hidden}
+li.comp-card::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:var(--rc,var(--gray))}
+li.comp-card.rel-partner{--rc:var(--red)}li.comp-card.rel-kid{--rc:var(--yellow)}li.comp-card.rel-family{--rc:var(--green)}li.comp-card.rel-friend{--rc:var(--blue)}
+li.comp-card.comp-me{--rc:linear-gradient(90deg,var(--yellow) 0 25%,var(--red) 25% 50%,var(--green) 50% 75%,var(--blue) 75%)}
+li.comp-card.comp-me::before{background:var(--rc)}
+.comp-top{display:flex;align-items:center;gap:14px}
+.comp-photo{flex:none;display:grid;place-items:center;width:72px;height:72px;border-radius:50%;overflow:hidden;background:var(--night);color:#fff;font:700 1.9rem/1 var(--board)}
+.comp-me .comp-photo{width:88px;height:88px}
+.comp-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.comp-id{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+.comp-rel{font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.comp-name{font:700 1.5rem/1.05 var(--board);overflow-wrap:anywhere}
+.comp-nat{font-size:.85rem;color:var(--muted)}
+.comp-lines{display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:var(--bg);border:1px solid var(--rule)}
+.comp-line{display:flex;gap:10px;align-items:baseline;padding:10px 12px;color:var(--ink);text-decoration:none;min-height:24px;overflow-wrap:anywhere}
+.comp-line+.comp-line{border-top:1px solid var(--rule)}
+a.comp-line span:last-child{color:var(--blue)}
+.comp-k{flex:none;width:48px;font-size:.78rem;color:var(--muted)}
+.comp-acts{display:flex;align-items:center;gap:10px;margin-top:auto}
+.comp-acts button.link[aria-label^="Remove"]{margin-left:auto;color:var(--muted)}
+.comp-empty{margin:0}
+.comp-extra{margin-bottom:8px}
+.comp-extra select,.comp-extra input{width:100%;box-sizing:border-box}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) li.comp-card{background:#1f2533;box-shadow:0 0 0 1px #353c4f}:root:not([data-theme=light]) a.comp-line span:last-child{color:#8fb0f5}}
+:root[data-theme=dark] li.comp-card{background:#1f2533;box-shadow:0 0 0 1px #353c4f}
+:root[data-theme=dark] a.comp-line span:last-child{color:#8fb0f5}
+.comp-h .pt-count{font:600 .75rem/1 var(--sans);color:var(--muted);background:var(--surface);border:1px solid var(--rule);border-radius:999px;padding:3px 8px}
+.comp-id .fold-pill{white-space:nowrap}

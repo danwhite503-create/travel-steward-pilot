@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- The Places map (D-585 stage 4, his pick 15 Dec 13:24 ET: Apple MapKit JS). Its own page, framed by the app, so
+     Apple's script and the looser rules it needs (workers, WebAssembly, inline styles) never load on the app's pages.
+     Directives follow Apple's "Implement a Content Security Policy" (Loading the latest version of MapKit JS). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.apple-mapkit.com 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.apple-mapkit.com; connect-src https://*.apple-mapkit.com https://*.ls.apple.com blob:; worker-src https://*.apple-mapkit.com blob:; frame-src https://*.apple-mapkit.com; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Places map</title>
+<style>
+  html, body { margin: 0; height: 100%; font: 14px/1.4 -apple-system, system-ui, sans-serif; background: #f2f2f2; }
+  #map { position: absolute; inset: 0; }
+  #msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: #555; }
+</style>
+<script src="config.js"></script>
+<script src="map.js?v=20261215n" defer></script>
+</head>
+<body>
+<div id="map" aria-label="Map of your places"></div>
+<p id="msg">Loading the map…</p>
+</body>
+</html>
