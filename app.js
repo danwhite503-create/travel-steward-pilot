@@ -3876,12 +3876,21 @@
   }
   $("#place-add-btn").addEventListener("click", addPlace);
   $("#place-add").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addPlace(); } });
+  // A plan near home (D-588): the Suitcase becomes the day's tote bag; the rest of the trip page stays as it is.
+  function paintKind(p) {
+    const local = p && p.kind === "local";
+    const tab = $("#tab-suitcase"); if (tab && tab.firstChild && tab.firstChild.nodeType === 3) tab.firstChild.textContent = local ? "Tote bag" : TAB_LABEL.suitcase;
+    const t = $("#pack-title"); if (t) t.textContent = local ? "Tote bag" : "Packing";
+    const det = $("#trip-detail"); if (det) det.classList.toggle("kind-local", !!local);
+  }
   function fillBrief(p, canWrite) {
     const f = $("#brief");
     $("#brief-also-list").replaceChildren(); $("#brief-also-add").hidden = false;
     for (const c of (Array.isArray(p.also) ? p.also : [])) alsoRow(c);
     f.from.value = p.from || ""; f.country.value = p.country || ""; f.places.value = stopsOf(p).map(stopLabel).join("\n");
     for (const r of $$("#brief input[name=date_mode]")) r.checked = r.value === (p.date_mode || "");
+    for (const r of $$("#brief input[name=kind]")) r.checked = r.value === (p.kind || "");
+    paintKind(p);
     f.flex_days.value = p.flex_days || ""; setShape(p.shape || (p.one_way ? "oneway" : ""), p.shape_by || (p.one_way ? "you" : "auto")); f.event_name.value = (p.event && p.event.name) || ""; f.event_date.value = (p.event && p.event.date) || "";
     for (const r of $$("#brief input[name=purpose]")) r.checked = r.value === (p.purpose || "");
     f.must.value = p.must || ""; f.avoid.value = p.avoid || "";
@@ -3940,6 +3949,7 @@
       date_mode: mode,
       flex_days: (mode === "flexible" || mode === "event") && f.flex_days.value ? Math.max(1, Math.min(30, Number(f.flex_days.value))) : null,
       shape: shapeNow(), shape_by: shapeBy,
+      kind: ($("#brief input[name=kind]:checked") || {}).value || null,
       one_way: shapeNow() === "oneway" || null,
       parts: Object.keys(parts).length ? parts : null,
       event: mode === "event" && (f.event_name.value.trim() || f.event_date.value) ? { name: f.event_name.value.trim() || null, date: f.event_date.value || null } : null,
@@ -3952,7 +3962,7 @@
       ? await sb.from("trip_items").update({ payload, updated_at: new Date().toISOString() }).eq("id", have.id)
       : await sb.from("trip_items").insert({ trip_id: current.id, kind: "brief", payload });
     if (r.error) return flash(explain(r.error), "bad");
-    flash("Brief saved.", "ok"); paintDocs(payload);
+    flash("Brief saved.", "ok"); paintDocs(payload); paintKind(payload);
     // Each place read back in full, so he sees the state and country it was taken as (15 Dec 23:29).
     f.places.value = payload.stops.map(stopLabel).join("\n");
     await loadTrips();
