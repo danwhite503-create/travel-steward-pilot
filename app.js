@@ -1658,10 +1658,12 @@
       up.forEach((t, i) => {
         const days = Math.round((dayOf(t.date_from) - now) / DAY);
         const when = days > 1 ? "in " + days + " days" : days === 1 ? "tomorrow" : days === 0 ? "today" : "under way";
-        row.append(el("li", {}, el("button", { type: "button", class: "link hero-card", onclick: () => openTrip(t.id) },
-          placePhoto(t, "hero-photo", false, true, 3),
-          el("span", { class: "hero-top" }, el("span", { class: "hero-eyebrow" }, (i ? "Then" : "Up next") + " · " + when), el("span", { class: "hero-title" }, t.title)),
-          el("span", { class: "hero-foot" }, el("span", { class: "hero-lines" }, el("span", { class: "hero-meta" }, tripMeta(t)), el("span", { class: "hero-status" }, planLine(t))), el("span", { class: "hero-open", "aria-hidden": "true" }, "Open")))));
+        // One full-bleed photo in its own colours, the trip's name and dates over a fade at its foot in the trip's colour
+        // (his reference screenshot 15 Dec 22:16); when it is as a chip at the top.
+        row.append(el("li", {}, el("button", { type: "button", class: "link hero-card hero-full", onclick: () => openTrip(t.id) },
+          placePhoto(t, "hero-photo", false, true, 1),
+          el("span", { class: "hero-top" }, el("span", { class: "hero-eyebrow" }, (i ? "Then" : "Up next") + " · " + when)),
+          el("span", { class: "hero-foot" }, el("span", { class: "hero-lines" }, el("span", { class: "hero-title" }, t.title), el("span", { class: "hero-meta" }, tripMeta(t)), el("span", { class: "hero-status" }, planLine(t))), el("span", { class: "hero-open", "aria-hidden": "true" }, "Open")))));
       });
       parts.push(el("section", { class: "home-sec" }, row));
     }
@@ -2673,7 +2675,7 @@
   // Photos (his choices 14 Dec): hotels from LiteAPI, display only; trains, and hotels LiteAPI lacks, from Wikimedia Commons,
   // openly licensed, each with its author and licence. Looked up when a picture slot comes into view, once per subject this
   // visit, through the steward function, which keeps nothing. Only images from those two hosts are shown.
-  const PHOTO_HOST = /^https:\/\/(static\.cupid\.travel|upload\.wikimedia\.org|api\.openverse\.org)\/[\w./%()~,'-]+$/;
+  const PHOTO_HOST = /^https:\/\/(static\.cupid\.travel|(upload|thumb)\.wikimedia\.org|api\.openverse\.org)\/[\w./%()~,'-]+$/;
   const photoAsk = new Map();
   function photosFor(q) {
     const k = JSON.stringify(q).toLowerCase();
@@ -2945,7 +2947,15 @@
     const ask = el("button", { type: "button", class: "secondary small" }, "Ask the team to change something");
     ask.addEventListener("click", () => { showTab("chat"); const t = $("#talk-text"); if (!t.disabled) { t.value = t.value || "Arlo, "; t.focus(); } });
     // Each fact a figure over its label (his screenshot 15 Dec 21:14: primary and secondary): four tiles, two by two.
-    const tile = (label, value, sub) => el("div", { class: "g-tile" }, el("span", { class: "g-label" }, label), el("span", { class: "g-value" }, value), sub ? el("span", { class: "g-sub" }, sub) : "");
+    // Each tile with its own icon (his screenshot 15 Dec 22:01).
+    const G_ICON = {
+      Bookings: '<path d="M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V4H3z" transform="translate(0 2)"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
+      Travellers: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.5c2.8-.6 5.5 1.5 5.5 5"/>',
+      Route: '<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/>',
+      "Planning team": '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'
+    };
+    const gIcon = (label) => { const i = el("span", { class: "g-icon g-" + label.split(" ")[0].toLowerCase(), "aria-hidden": "true" }); i.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + G_ICON[label] + "</svg>"; return i; };
+    const tile = (label, value, sub) => el("div", { class: "g-tile" }, el("span", { class: "g-label" }, gIcon(label), label), el("span", { class: "g-value" }, value), sub ? el("span", { class: "g-sub" }, sub) : "");
     const where = Array.isArray(bp.places) && bp.places.length ? bp.places.join(" → ") : "Not set yet";
     const n = nights(current.date_from, current.date_to);
     const team = shareLive ? "Has the trip" : currentPlan && Array.isArray(currentPlan.options) && currentPlan.options.length ? "Plan written" : "Not sent yet";   // his test 11 Dec 14:11: a plan on the trip read "Not sent yet"
@@ -3657,15 +3667,27 @@
       let key = null;
       if (!t.nationality) key = "nat|" + cs.join(",");
       else { const abroad = cs.filter((c) => c !== t.nationality); if (abroad.length && !t.passport_expires) key = "pp|" + abroad.join(","); }
-      if (key) (need[key] = need[key] || []).push(t.first_name);
+      if (key) (need[key] = need[key] || []).push(t);
     }
-    const lines = Object.entries(need).map(([k, who]) => {
-      const [kind, list] = k.split("|"), names = andList(list.split(",").map(countryInText));
-      return kind === "nat" ? andList(who) + ": add " + (who.length > 1 ? "nationalities" : "a nationality") + ", so the planner can check the entry rules for " + names + "."
-        : andList(who) + ": add " + (who.length > 1 ? "passport expiry dates" : "a passport expiry date") + ". " + names.charAt(0).toUpperCase() + names.slice(1) + " " + (list.includes(",") ? "check" : "checks") + " how long a passport must stay valid.";
+    // Each line links straight to the fix (his screenshot 15 Dec 22:01): a button per traveler that opens their card on
+    // the Travelers tab at the field that's missing.
+    const fix = (t, kind) => {
+      const travTab = $("[data-tab=travellers]"); if (travTab) travTab.click();
+      setTimeout(() => {
+        const f = $("#traveller-new");
+        if (companionsOn()) editCompanion(t); else { const d = $("#traveller-add"); if (d) { d.open = true; d.scrollIntoView({ block: "start" }); } }
+        const field = f && f[kind === "nat" ? "nationality" : "passport_expires"]; if (field) field.focus({ preventScroll: true });
+      }, 60);
+    };
+    const lines = Object.entries(need).map(([k, rows]) => {
+      const [kind, list] = k.split("|"), names = andList(list.split(",").map(countryInText)), who = rows.map((t) => t.first_name);
+      const what = kind === "nat" ? "nationality" : "passport expiry";
+      return [el("span", {}, kind === "nat" ? andList(who) + ": add " + (who.length > 1 ? "nationalities" : "a nationality") + ", so the planner can check the entry rules for " + names + "."
+        : andList(who) + ": add " + (who.length > 1 ? "passport expiry dates" : "a passport expiry date") + ". " + names.charAt(0).toUpperCase() + names.slice(1) + " " + (list.includes(",") ? "check" : "checks") + " how long a passport must stay valid."),
+        el("span", { class: "docs-fix" }, ...rows.map((t) => el("button", { type: "button", class: "chip fix-chip", "aria-label": "Add " + t.first_name + "'s " + what, onclick: () => fix(t, kind) }, "Add " + t.first_name + "'s " + what + " ›")))];
     });
     box.hidden = !lines.length;
-    if (lines.length) box.append(el("h4", {}, "Before you go abroad"), el("ul", {}, ...lines.map((x) => el("li", {}, x))), el("p", { class: "muted small" }, "Add these on the Travelers tab. The planner checks the entry rules for each traveler once the dates are set."));
+    if (lines.length) box.append(el("h4", {}, "Before you go abroad"), el("ul", {}, ...lines.map((x) => el("li", {}, ...x))), el("p", { class: "muted small" }, "Add these on the Travelers tab. The planner checks the entry rules for each traveler once the dates are set."));
   }
 
   // ---------- the trip brief ----------

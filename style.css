@@ -1710,3 +1710,53 @@ details.todo-bar>section button.secondary,details.todo-bar>section>button{min-he
 #talk .team-rail .mate.working .face{width:48px;height:48px}
 #talk .team-rail .mate.working.speaking .face{width:54px;height:54px}
 #talk .team-rail .mate:not(.working) .face{width:28px;height:28px}
+/* Fix links on Before you go abroad, and an icon per tile (his screenshot 15 Dec 22:01). */
+.docs-fix{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.fix-chip{min-height:34px;padding:4px 12px;font-size:.84rem;font-weight:600}
+details.todo-bar>section ul{list-style:none;padding-left:0}
+.g-label{display:flex;align-items:center;gap:6px}
+.g-icon{flex:none;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;color:#fff}
+.g-icon svg{width:14px;height:14px}
+.g-icon.g-bookings{background:var(--red)}
+.g-icon.g-travellers{background:var(--blue)}
+.g-icon.g-route{background:var(--green)}
+.g-icon.g-planning{background:#16181d;color:var(--yellow)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .g-icon.g-planning{background:#f6f1e5;color:#16181d}}
+:root[data-theme=dark] .g-icon.g-planning{background:#f6f1e5;color:#16181d}
+/* Each upcoming trip's colour runs on into its dates strip, and the photos meet without borders (his screenshot 15 Dec 22:03). */
+.hero-card:has(.tint-red,.ph-red),#trip-detail:has(.trip-head .tint-red,.trip-head .ph-red){--tint:#b8432f}
+.hero-card:has(.tint-blue,.ph-blue),#trip-detail:has(.trip-head .tint-blue,.trip-head .ph-blue){--tint:#2457c5}
+.hero-card:has(.tint-green,.ph-green),#trip-detail:has(.trip-head .tint-green,.trip-head .ph-green){--tint:#2f7a52}
+.hero-card:has(.tint-ink,.ph-ink),#trip-detail:has(.trip-head .tint-ink,.trip-head .ph-ink){--tint:#2b3040}
+.trips-home button.hero-card:has(.tinted,.ph-none) .hero-foot,#trip-detail:has(.trip-head .tinted,.trip-head .ph-none) .trip-head+#trip-ticket{background:color-mix(in srgb,var(--tint) 86%,#0f1218);color:#fff}
+.trips-home button.hero-card:has(.tinted,.ph-none){border-color:transparent}
+.trips-home button.hero-card:has(.tinted,.ph-none) .hero-meta{color:#fff}
+.trips-home button.hero-card:has(.tinted,.ph-none) .hero-status,.trips-home button.hero-card:has(.tinted,.ph-none) .plan-chip{color:#fff;border-color:rgba(255,255,255,.7)}
+.trips-home button.hero-card:has(.tinted,.ph-none) .hero-open{background:#f6f1e5;color:#16181d}
+#trip-detail:has(.trip-head .tinted,.trip-head .ph-none) .trip-head+#trip-ticket .trip-sub-dates{color:#f2c230}
+#trip-detail:has(.trip-head .tinted,.trip-head .ph-none) .trip-head+#trip-ticket .trip-sub-meta{color:rgba(255,255,255,.8)}
+#trip-detail:has(.trip-head .tinted,.trip-head .ph-none) .trip-head+#trip-ticket #trip-edit-btn{color:#fff;border-color:rgba(255,255,255,.6);background:transparent}
+.tinted .montage,.hero-photo .montage{gap:0}
+/* The photo fades into the strip's colour at its foot, so card and strip read as one piece. */
+.hero-card .hero-photo.tinted::before,.trip-head .hero-photo.tinted::before{background:linear-gradient(180deg,color-mix(in srgb,var(--tint) 80%,transparent) 0%,color-mix(in srgb,var(--tint) 40%,transparent) 30%,color-mix(in srgb,var(--tint) 12%,transparent) 62%,color-mix(in srgb,var(--tint) 86%,#0f1218) 100%)}
+.trips-home button.hero-card{gap:0}
+:root .trips-home button.hero-card:has(.tinted,.ph-none){border-color:transparent !important}
+/* Home cards as one full-bleed photo (his reference 15 Dec 22:16): natural colour, a chip for when at the top, the name and
+   dates over a fade at the foot that takes the trip's colour. */
+.trips-home button.hero-card.hero-full{position:relative;min-height:380px;justify-content:flex-end;background:#2b3040;color:#fff;border:0}
+.hero-full .hero-photo{position:absolute;inset:0;height:auto;z-index:0}
+.hero-full .hero-photo.ph-empty{height:auto}
+.hero-full .hero-photo::after{display:none}
+.hero-full .hero-photo.tinted::before,.hero-full .hero-photo.ph-hold::before{background:linear-gradient(180deg,rgba(10,12,18,.42) 0%,rgba(10,12,18,0) 22%,rgba(10,12,18,0) 42%,color-mix(in srgb,var(--tint,#16181d) 55%,rgba(10,12,18,.6)) 72%,color-mix(in srgb,var(--tint,#16181d) 80%,#0a0c12) 100%)}
+.hero-full .hero-top{top:16px;left:16px;right:auto;z-index:2}
+.hero-full .hero-eyebrow{display:inline-block;padding:6px 11px;border-radius:9px;background:rgba(16,18,26,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#f2c230;font-size:.74rem}
+.trips-home .hero-full .hero-foot{position:relative;z-index:2;margin-top:auto;padding:0 20px 26px;align-items:flex-end;background:transparent !important}
+.hero-full .hero-lines{gap:4px}
+.hero-full .hero-title{font:700 2.15rem/1.02 var(--board);color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.35)}
+.trips-home .hero-full .hero-meta{color:rgba(255,255,255,.92) !important;font-weight:600}
+.hero-full .hero-status,.trips-home .hero-full .plan-chip{color:#fff !important;border-color:rgba(255,255,255,.7) !important}
+.trips-home .hero-full .hero-open{background:#f6f1e5 !important;color:#16181d !important}
+.hero-full .mt-credits{top:auto;bottom:5px;left:auto;right:14px;max-width:70%;z-index:3}
+.hero-full .hold-tag{top:16px;bottom:auto;left:auto;right:14px}
+
+:root .trips-home button.hero-card.hero-full{border:0 !important}
