@@ -7,17 +7,17 @@
 <meta name="referrer" content="no-referrer">
 <title>Trip pilot</title>
 <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261217a">
+<link rel="stylesheet" href="style.css?v=20261217c">
 <script src="config.js"></script>
 <script src="vendor/supabase-js-2.45.4/supabase.js"></script>
 <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
-<script src="avatar.js?v=20261217a" defer></script>
-<script src="team.js?v=20261217a" defer></script>
-<script src="cities.js?v=20261217a" defer></script>
-<script src="citylayers.js?v=20261217a" defer></script>
-<script src="storyart.js?v=20261217a" defer></script>
-<script src="storymap.js?v=20261217a" defer></script>
-<script src="app.js?v=20261217a" defer></script>
+<script src="avatar.js?v=20261217c" defer></script>
+<script src="team.js?v=20261217c" defer></script>
+<script src="cities.js?v=20261217c" defer></script>
+<script src="citylayers.js?v=20261217c" defer></script>
+<script src="storyart.js?v=20261217c" defer></script>
+<script src="storymap.js?v=20261217c" defer></script>
+<script src="app.js?v=20261217c" defer></script>
 </head>
 <body>
 <div id="draft-banner" class="banner" hidden>Draft: this notice hasn't been approved yet, so sign-up is off.</div>
@@ -111,17 +111,31 @@
   <!-- Signed in -->
   <section id="view-app" hidden>
     <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="explore" aria-selected="false">Explore</button>
       <button role="tab" data-tab="trips" aria-selected="true">Trips</button>
       <button role="tab" data-tab="team">Team</button>
       <button role="tab" data-tab="profile">You</button>
-      <button role="tab" data-tab="travellers">Travelers</button>
+      <button role="tab" data-tab="travellers" hidden>Travelers</button>
       <button role="tab" data-tab="prefs">Preferences</button>
       <button role="tab" data-tab="data">Your data</button>
     </nav>
 
+    <!-- Explore (his pick 17 Dec 17:21, from the mockups): where to next, ideas for the season, and Arlo's help finding somewhere. -->
+    <div data-panel="explore" hidden>
+      <p class="coll-eyebrow page-eyebrow">Find your next trip</p>
+      <h2 class="page-title">Explore</h2>
+      <form id="explore-search" class="ex-search" autocomplete="off" role="search">
+        <label class="sr-only" for="explore-where">Where to?</label>
+        <span class="ex-glass" aria-hidden="true">⌕</span>
+        <input id="explore-where" name="where" maxlength="200" placeholder="Where to? A city, a region or a feeling">
+        <button type="submit" class="ex-go">Go</button>
+      </form>
+      <div id="explore-body" class="trips-home"></div>
+    </div>
+
     <div data-panel="trips">
       <div id="trip-list-wrap">
-        <div class="home-head"><div><p class="home-date" id="home-date"></p><h2>Today</h2></div><button type="button" id="home-new" class="home-new"><span aria-hidden="true">+</span> New trip</button></div>
+        <div class="home-head"><div><p class="home-date" id="home-date"></p><h2>Trips</h2></div><button type="button" id="home-new" class="home-new"><span aria-hidden="true">+</span> New trip</button></div>
         <div id="trip-list" class="trips-home"></div>
         <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
         <form id="trip-start" class="panel talk start start-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="start-title">
@@ -347,11 +361,9 @@
           <p class="muted small">Saved in this browser only. The pilot doesn't keep it.</p>
         </div>
       </details>
-    </div>
-
-    <div data-panel="travellers" hidden>
-      <p class="coll-eyebrow page-eyebrow">Who's coming</p>
-      <h2 class="page-title">Travelers</h2>
+      <!-- Travelers, joined to You (his pick 17 Dec 17:21): a transfer station where the line turns green. -->
+      <section id="you-travelers" class="you-trav" aria-labelledby="you-travelers-title">
+        <h2 class="you-trav-title" id="you-travelers-title">Who you travel with</h2>
       <p class="muted page-lede">The people you travel with, you included. Only a passport's expiry date is kept, never its number.</p>
       <ul id="traveller-list" class="trav-list"></ul>
       <details class="add-more" id="traveller-add"><summary>Add a traveler</summary>
@@ -368,6 +380,7 @@
         <button type="submit">Add</button>
       </form>
       </details>
+      </section>
     </div>
 
     <div data-panel="prefs" hidden>

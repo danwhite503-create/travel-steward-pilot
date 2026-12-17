@@ -183,6 +183,8 @@
     });
   }
   const draft = /^draft/i.test(CFG.NOTICE_VERSION || "draft");
+  // Notice versions compared by number: "pilot-2026-12-v10" is after v9 (a string compare would put it before).
+  function noticeAtLeast(n) { const m = /^pilot-(\d{4})-(\d{2})-v(\d+)$/.exec(String(CFG.NOTICE_VERSION || "")); return !!m && (m[1] + m[2] > "202612" || (m[1] + m[2] === "202612" && Number(m[3]) >= n)); }
 
   // ---------- config text ----------
   for (const n of $$("[data-cfg]")) n.textContent = CFG[n.dataset.cfg] || n.textContent;
@@ -293,10 +295,14 @@
 
   // ---------- tabs ----------
   for (const b of $$("[data-tab]")) b.addEventListener("click", () => {
+    // Travelers lives on You now (his pick 17 Dec 17:21): every way in that pressed the Travelers tab lands on its section.
+    if (b.dataset.tab === "travellers") { const y = $(".tabs [data-tab=profile]"); if (y) y.click(); if (user) loadTravellers();
+      const sec = $("#you-travelers"); if (sec) setTimeout(() => sec.scrollIntoView({ behavior: "smooth", block: "start" }), 60); return; }
     for (const x of $$("[data-tab]")) x.setAttribute("aria-selected", String(x === b));
     for (const p of $$("[data-panel]")) p.hidden = p.dataset.panel !== b.dataset.tab;
     if (b.dataset.tab === "profile" && user) paintPoints();   // the You tab's wallet stays current with edits made in a trip
-    if (b.dataset.tab === "travellers" && user) loadTravellers();   // current on open (a notice or store change shows here)
+    if (b.dataset.tab === "profile" && user) loadTravellers();   // Travelers, on You, current on open (a notice or store change shows here)
+    if (b.dataset.tab === "explore") paintExplore();
   });
 
   // A bar at the foot of the screen on a phone (his ask 14 Dec 13:01, from the mockup; Apple-style, five places at most):
@@ -353,7 +359,7 @@
     const tab = (k) => top.querySelector('[data-tab="' + k + '"]');
     const bar = el("nav", { class: "bottom-bar", "aria-label": "Main" });
     const sheet = el("div", { class: "more-sheet", hidden: "", role: "menu", "aria-label": "More" });
-    const items = [["trips", "Trips"], ["team", "Team"], ["travellers", "Travelers"], ["profile", "You"]];
+    const items = [["explore", "Explore"], ["trips", "Trips"], ["team", "Team"], ["profile", "You"]];
     for (const [k, label] of items) {
       if (!tab(k)) continue;
       // A station per tab on one line (his pick 16 Dec 21:45, "the bar is the line"): no icons, the stop carries the colour.
@@ -434,7 +440,7 @@
   const ESSENTIALS = [
     ["name", "Display name", "add your display name below"],
     ["city", "Home city", "add your home city below"],
-    ["traveler", "A traveler", "add yourself on the Travelers tab"],
+    ["traveler", "A traveler", "add yourself under Travelers, on You"],
     ["prefs", "A preference", "add at least one line on the Preferences tab"],
     ["brief", "A trip brief", "start a trip and save its brief on the Trips tab"]
   ];
@@ -520,6 +526,162 @@
     d.addEventListener("toggle", () => { if (d.open) load(); });
     return d;
   }
+
+  // ---------- the desk chat on Team, Travelers and You (his ask 17 Dec 08:07) ----------
+  // A box at the top of each page that drops to the lower third, above the tab bar, once he scrolls past it. He says what
+  // to change; Arlo answers and proposes each change as a card. Nothing is written until he taps Save, which writes it
+  // with his own sign-in (row security applies), repaints the page and offers Undo. The server keeps nothing but the
+  // day's count; the last six turns of each box live only in this page.
+  const DESK = {
+    team: { ph: "Tell a teammate what you like…", chips: ["Tell Amara: independent hotels under $250", "Tell Mateo: no tasting menus", "Tell Giulia: quiet coach on long trains"],
+      help: [["Change a teammate's preferences", "Name them and say what you like: \"Tell Amara: breakfast out, at a local spot.\" It's saved as a line in the preferences that teammate reads, under Preferences in More."],
+        ["What a preference can't change", "It changes what's suggested first, never what's disclosed, and never the firm rules: rail first, no flights under 1,000 km where there's a surface option, the daily carbon limit, the rental rule, and an easy arrival day."],
+        ["Amara's settings", "Her price, kind of place, walk to a station and more are also set by hand under her card's settings."]] },
+    travelers: { ph: "Add or update a traveler…", chips: ["Add my partner Sam, British", "Ally's passport expires 2031-05-20", "Add my friend Chrissy from Chicago"],
+      help: [["Add a traveler", "Say their first name, and anything you know: last name, nationality, how you know them, their home city. Or use Add a traveler at the end of the list."],
+        ["Passports", "Only the expiry date is kept, never the number, so the team can flag a passport that runs out before a trip. Type the date as 2031-05-20."],
+        ["Phone and email", "Added by hand with Edit on their card, never through this box."],
+        ["Who's on a trip", "Tick them in the trip's brief, or tell Arlo in the trip's chat."]] },
+    you: { ph: "Add a traveler, update your rewards…", chips: ["Add my partner Sam, British", "Add Marriott Bonvoy, Gold, 120,000 points", "My home city is Brooklyn"],
+      help: [["Add a traveler", "Say their first name, and anything you know: last name, nationality, how you know them, their home city. Or use Add a traveler under Who you travel with."],
+        ["Passports", "Only the expiry date is kept, never the number, so the team can flag a passport that runs out before a trip. Type the date as 2031-05-20."],
+        ["Phone and email", "Added by hand with Edit on a traveler's card, never through this box."],["Rewards and loyalty", "Say the programme, your tier and your balance: \"Hilton Honors, Diamond, 80,000 points.\" Membership and card numbers are never kept: leave them out."],
+        ["Home city", "A city only, never a street address. The team plans door to door from there."],
+        ["Your account", "Your name, badge and agreements are changed on this page by hand; deleting your data is under Your data in More."]] } };
+  const DESK_COMMON = [["Nothing saves until you tap Save", "Arlo proposes each change as a card. Save writes it with your sign-in; Undo takes it back. Arlo never books, buys or sends."],
+    ["What Arlo reads", "Your message, the last few lines in this box, your travelers' names, nationalities and whether a passport date is set, your programmes' names and tiers, your preference lines and your home city. Never contact details or balances. Messages here count toward the day's 40."]];
+  const deskHist = { team: [], travelers: [], you: [] };
+  function deskChat(page) {
+    const d = DESK[page];
+    const input = el("input", { type: "text", class: "dc-in", maxlength: "700", autocomplete: "off", placeholder: d.ph, "aria-label": "Ask or tell Arlo" });
+    const send = el("button", { type: "submit", class: "dc-send", "aria-label": "Send" }, "↑");
+    const info = el("button", { type: "button", class: "dc-info", "aria-expanded": "false", "aria-label": "How this works" }, "i");
+    const form = el("form", { class: "dc-form", autocomplete: "off" }, input, info, send);
+    const chips = el("div", { class: "dc-chips" }, ...d.chips.map((c) => { const b = el("button", { type: "button", class: "dc-chip" }, c); b.addEventListener("click", () => { input.value = c; input.focus(); }); return b; }));
+    const out = el("div", { class: "dc-out", "aria-live": "polite" });
+    const help = el("div", { class: "dc-help", hidden: "" }, ...d.help.concat(DESK_COMMON).map(([h, t]) => el("div", { class: "dc-h" }, el("strong", {}, h), el("p", {}, t))));
+    const box = el("div", { class: "dc-box" }, form, chips, out, help);
+    const sec = el("section", { class: "desk-chat", "data-desk": page, "aria-label": "Ask or tell Arlo" }, box);
+    info.addEventListener("click", () => { help.hidden = !help.hidden; info.setAttribute("aria-expanded", String(!help.hidden)); });
+    let busy = false;
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = input.value.trim(); if (!text || busy) return;
+      const nk = neverKept(text);
+      if (nk) { out.replaceChildren(el("p", { class: "dc-note bad" }, "Not sent: this looks like " + nk + ", which the pilot never keeps. Reword it and try again.")); return; }
+      busy = true; send.disabled = true; out.replaceChildren(el("p", { class: "dc-you" }, text), el("p", { class: "dc-note" }, "Arlo is thinking…"));
+      const { data, error } = await sb.functions.invoke("steward-chat", { body: { scope: "desk", page, text, history: deskHist[page].slice(-6) } });
+      busy = false; send.disabled = false;
+      if (error) {
+        const st = error.context && error.context.status;
+        let why = "Arlo couldn't answer just now. Try again in a minute.";
+        if (st === 503) why = "The live steward isn't switched on yet.";
+        else if (st === 400) why = "That message wasn't sent: it was empty, too long, or looked like a number or code the pilot never keeps.";
+        else if (st === 403) why = "Please agree to the updated notice first (reload the page).";
+        else if (st === 429) why = "That's today's limit for messages. Try again tomorrow.";
+        out.replaceChildren(el("p", { class: "dc-you" }, text), el("p", { class: "dc-note bad" }, why)); return;
+      }
+      input.value = "";
+      deskHist[page].push({ role: "user", text }, { role: "assistant", text: data.reply || "" });
+      const acts = Array.isArray(data.actions) ? data.actions : [];
+      const cards = acts.map((a) => deskCard(a));
+      out.replaceChildren(el("p", { class: "dc-you" }, text), el("p", { class: "dc-reply" }, el("strong", {}, "Arlo "), data.reply || ""), ...cards);
+      if (cards.length > 1) {
+        const all = el("button", { type: "button", class: "secondary small dc-all" }, "Save all " + cards.length);
+        all.addEventListener("click", async () => { all.disabled = true; for (const c of cards) { const b = c.querySelector(".dc-save"); if (b && !b.disabled) await b._go(); } all.remove(); });
+        out.append(all);
+      }
+    });
+    // At the top at first; docked above the tab bar once its place has scrolled away, and back when it returns.
+    // Docked, the box moves out of the page into the app's own layer: a page can be mid-swipe (a transform), which would
+    // carry a fixed box with it. Its place keeps its height, so nothing jumps; focus stays in the box.
+    new IntersectionObserver(([en]) => {
+      const dock = !en.isIntersecting && en.boundingClientRect.top < 0 && !sec.closest("[hidden]");
+      if (dock === box.classList.contains("docked")) return;
+      const typing = box.contains(document.activeElement) ? document.activeElement : null;
+      if (dock) { sec.style.minHeight = sec.offsetHeight + "px"; ($("#view-app") || document.body).append(box); }
+      else { sec.append(box); sec.style.minHeight = ""; }
+      box.classList.toggle("docked", dock);
+      if (typing) typing.focus({ preventScroll: true });
+    }, { threshold: 0 }).observe(sec);
+    return sec;
+  }
+  const deskLine = (a) => a.type === "pref" ? a.line
+    : a.type === "traveler" ? ((travelerRows || []).some((t) => foldName(t.first_name) === foldName(a.first_name)) ? "Update " : "Add ") + [a.first_name, a.last_name].filter(Boolean).join(" ")
+      + [a.relationship, a.nationality, a.home_city, a.passport_expires && "passport to " + a.passport_expires].filter(Boolean).map((x) => " · " + x).join("")
+    : a.type === "points" ? a.programme + (a.tier ? " · " + a.tier : "") + (Number.isInteger(a.balance) ? " · " + a.balance.toLocaleString("en-US") + " " + a.unit : "")
+    : a.type === "home" ? "Home city: " + a.city : "";
+  const deskWhere = (a) => a.type === "pref" ? "Preferences · " + a.section : a.type === "traveler" ? "Travelers" : a.type === "points" ? "Rewards, on You" : "You";
+  function deskCard(a) {
+    const save = el("button", { type: "button", class: "dc-save" }, "Save"), no = el("button", { type: "button", class: "link small" }, "Not now");
+    const msg = el("span", { class: "dc-msg muted small" });
+    const card = el("div", { class: "dc-card" }, el("div", { class: "dc-what" }, el("strong", {}, deskLine(a)), el("span", { class: "muted small" }, deskWhere(a))), el("div", { class: "dc-do" }, save, no), msg);
+    no.addEventListener("click", () => { card.classList.add("dc-skip"); save.disabled = true; no.remove(); msg.textContent = "Not saved."; });
+    save._go = async () => {
+      save.disabled = true; no.hidden = true; msg.textContent = "Saving…";
+      const r = await deskApply(a);
+      if (r.error) { save.disabled = false; no.hidden = false; msg.textContent = explain(r.error); return; }
+      card.classList.add("dc-done"); save.textContent = "Saved"; msg.textContent = "";
+      const undo = el("button", { type: "button", class: "link small" }, "Undo");
+      undo.addEventListener("click", async () => { undo.disabled = true; const u = await r.undo(); if (u && u.error) { undo.disabled = false; msg.textContent = explain(u.error); return; } card.classList.remove("dc-done"); save.textContent = "Undone"; undo.remove(); });
+      msg.append(undo);
+    };
+    save.addEventListener("click", () => save._go());
+    return card;
+  }
+  async function deskApply(a) {
+    const now = new Date().toISOString();
+    if (a.type === "pref") {
+      const cur = await sb.from("prefs").select("items").eq("section", a.section).maybeSingle(); if (cur.error) return { error: cur.error };
+      const before = (cur.data && cur.data.items) || [], items = before.concat([{ label: a.line }]);
+      const w = await sb.from("prefs").upsert({ user_id: user.id, section: a.section, items, updated_at: now }, { onConflict: "user_id,section" }); if (w.error) return { error: w.error };
+      loadPrefs();
+      return { undo: async () => { const c = await sb.from("prefs").select("items").eq("section", a.section).maybeSingle(); if (c.error) return { error: c.error };
+        const left = ((c.data && c.data.items) || []); const i = left.map((x) => x && x.label).lastIndexOf(a.line); if (i >= 0) left.splice(i, 1);
+        const u = await sb.from("prefs").upsert({ user_id: user.id, section: a.section, items: left, updated_at: new Date().toISOString() }, { onConflict: "user_id,section" }); loadPrefs(); return u; } };
+    }
+    if (a.type === "traveler") {
+      const fields = {}; for (const k of ["last_name", "nationality", "passport_expires", "relationship", "home_city"]) if (a[k] !== undefined) fields[k] = a[k];
+      const match = (travelerRows || []).find((t) => foldName(t.first_name) === foldName(a.first_name) && (!a.last_name || !t.last_name || foldName(t.last_name) === foldName(a.last_name)));
+      if (match) {
+        const old = {}; for (const k of Object.keys(fields)) old[k] = match[k] === undefined ? null : match[k];
+        const w = await sb.from("travellers").update(fields).eq("id", match.id); if (w.error) return { error: w.error };
+        await loadTravellers();
+        return { undo: async () => { const u = await sb.from("travellers").update(old).eq("id", match.id); await loadTravellers(); return u; } };
+      }
+      const id = crypto.randomUUID();
+      const w = await sb.from("travellers").insert({ id, first_name: a.first_name, ...fields }); if (w.error) return { error: w.error };
+      await loadTravellers();
+      return { undo: async () => { const u = await sb.from("travellers").delete().eq("id", id); await loadTravellers(); return u; } };
+    }
+    if (a.type === "points") {
+      const cur = await sb.from("points").select("id, programme, tier, balance, unit, kind, as_of");
+      if (cur.error) return { error: cur.error };
+      const old = (cur.data || []).find((p) => foldName(p.programme) === foldName(a.programme));
+      const today = now.slice(0, 10);
+      if (old) {
+        const set = {}; if (a.tier) set.tier = a.tier; if (Number.isInteger(a.balance)) { set.balance = a.balance; set.as_of = today; set.unit = a.unit; } if (a.kind && a.kind !== "other") set.kind = a.kind;
+        const back = {}; for (const k of Object.keys(set)) back[k] = old[k];
+        const w = await sb.from("points").update(set).eq("id", old.id); if (w.error) return { error: w.error };
+        paintPoints();
+        return { undo: async () => { const u = await sb.from("points").update(back).eq("id", old.id); paintPoints(); return u; } };
+      }
+      const row = { programme: a.programme, kind: a.kind || "other", unit: a.unit || "points", tier: a.tier || null, balance: Number.isInteger(a.balance) ? a.balance : 0, as_of: today };
+      const w = await sb.from("points").insert(row).select("id").single(); if (w.error) return { error: w.error };
+      paintPoints();
+      return { undo: async () => { const u = await sb.from("points").delete().eq("id", w.data.id); paintPoints(); return u; } };
+    }
+    if (a.type === "home") {
+      const cur = await sb.from("profiles").select("display_name, home_city").maybeSingle(); if (cur.error) return { error: cur.error };
+      const name = (cur.data && cur.data.display_name) || (user.email || "Me").split("@")[0], was = cur.data ? cur.data.home_city : null;
+      const w = await sb.from("profiles").upsert({ user_id: user.id, display_name: name, home_city: a.city, updated_at: now }, { onConflict: "user_id" }); if (w.error) return { error: w.error };
+      loadProfile();
+      return { undo: async () => { const u = await sb.from("profiles").upsert({ user_id: user.id, display_name: name, home_city: was, updated_at: new Date().toISOString() }, { onConflict: "user_id" }); loadProfile(); return u; } };
+    }
+    return { error: { message: "This change needs the latest version of the page. Reload, then try again." } };
+  }
+  { const at = { team: ".team-lede", you: "[data-panel=profile] .page-title" };   // Travelers is on You now: one box there for both
+    if (noticeAtLeast(10)) for (const [k, q] of Object.entries(at)) { const n = $(q); if (n) n.after(deskChat(k)); } }
 
   // ---------- the planning team (see team.js) ----------
   (function paintTeam() {
@@ -733,7 +895,7 @@
     const going = new Set(Array.isArray(bp && bp.who) ? bp.who : []);
     const rows = (travelerRows || []).filter((t) => going.has(t.id));
     box.replaceChildren(el("h3", {}, "Passports"));
-    if (current && user && current.owner !== user.id) { box.append(el("p", { class: "muted small" }, "Only the trip's owner sees passport dates; yours are in the Travelers tab.")); return; }   // review L10
+    if (current && user && current.owner !== user.id) { box.append(el("p", { class: "muted small" }, "Only the trip's owner sees passport dates; yours are under Travelers, on You.")); return; }   // review L10
     if (!rows.length) { box.append(el("p", { class: "muted small" }, "Tick who's going in the Trip tab's brief, and their passport expiry dates show here.")); return; }
     // Each passport as a card, Wallet-style (his ask 14 Dec 19:32): the name large, then nationality and expiry, and one
     // pill measured against the trip's last day. Six months is a common entry rule, not a verdict: the pill says to check.
@@ -972,7 +1134,7 @@
   async function paintPlaces() { await paintPlacesIn("food"); await paintPlacesIn("culture"); }
   // The Places map (D-585 stage 4, Apple MapKit JS): on once his MapKit token is in config.js and notice v9 is in force,
   // since the map sends each place's name and address to Apple to find it.
-  const mapOn = () => !!CFG.MAPKIT_TOKEN && String(CFG.NOTICE_VERSION || "") >= "pilot-2026-12-v9";
+  const mapOn = () => !!CFG.MAPKIT_TOKEN && noticeAtLeast(9);
   function tripCities(t) {
     // The brief's places first (his screenshot 16 Dec 14:30: a trip named "TEST H" offered "TEST H" as the city); the
     // trip's name only when the brief has none.
@@ -1036,7 +1198,7 @@
       const f = placeAdder(cities, rows, trip);
       parts.push(addMore(hk === "culture" ? "Add sights" : "Add places", f, "places-" + hk, !rows.some((p) => H.kinds.includes(p.kind))));
       // Reading a file sends it to Anthropic, which notice v7 doesn't name: on from notice v8 (a draft for his approval).
-      if (String(CFG.NOTICE_VERSION || "") >= "pilot-2026-12-v8") parts.push(addMore("From a photo, screenshot or PDF", fileReader(cities, trip), "places-file-" + hk, false));
+      if (noticeAtLeast(8)) parts.push(addMore("From a photo, screenshot or PDF", fileReader(cities, trip), "places-file-" + hk, false));
     }
     box.replaceChildren(...parts);
   }
@@ -1154,7 +1316,7 @@
   }
   // Museum cards (D-585 stage 3): what's on, from the museum's own site, checked at add and about weekly. Reading the
   // web for it isn't in notice v7, so it's on from notice v8, as is reading files.
-  const museumsOn = () => String(CFG.NOTICE_VERSION || "") >= "pilot-2026-12-v8";
+  const museumsOn = () => noticeAtLeast(8);
   const shortDay = (d) => { const t = Date.parse(String(d) + "T12:00:00Z"); return isNaN(t) ? "" : new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); };
   const museumAsks = new Set();
   async function checkMuseum(id, trip) {
@@ -1456,11 +1618,11 @@
     const box = $("#you-passes"); if (!box) return;
     const all = travelerRows || [], me = meRow();
     const goTravelers = () => { const t = $("[data-tab=travellers]"); if (t) t.click(); };
-    if (!all.length) { box.replaceChildren(el("p", { class: "muted small" }, "Add yourself on the Travelers tab, with your passport's expiry date, and it shows here."), el("button", { type: "button", class: "chip", onclick: goTravelers }, "Go to Travelers")); return; }
+    if (!all.length) { box.replaceChildren(el("p", { class: "muted small" }, "Add yourself under Travelers, on You, with your passport's expiry date, and it shows here."), el("button", { type: "button", class: "chip", onclick: goTravelers }, "Go to Travelers")); return; }
     if (!me || choosingMe) {
       box.replaceChildren(el("div", { class: "me-pick you-card" }, el("p", { class: "me-q" }, "Which traveler is you?"),
         el("div", { class: "me-chips" }, ...all.map((t) => el("button", { type: "button", class: "chip" + (me && me.id === t.id ? " yes" : ""), onclick: () => setMe(t.id) }, [t.first_name, t.last_name].filter(Boolean).join(" ")))),
-        el("p", { class: "muted small" }, "Only your own passport shows here; everyone else stays on the Travelers tab. ", el("button", { type: "button", class: "link small", onclick: goTravelers }, "Not on the list? Add yourself")),
+        el("p", { class: "muted small" }, "Only your own passport shows here; everyone else stays under Travelers, on You. ", el("button", { type: "button", class: "link small", onclick: goTravelers }, "Not on the list? Add yourself")),
         selfInStore ? "" : el("p", { class: "muted small" }, "Remembered in this browser for now.")));
       return;
     }
@@ -1474,7 +1636,7 @@
         el("span", { class: "pass-band", "aria-hidden": "true" }),
         el("span", { class: "pass-label" }, "Your " + (t.nationality ? t.nationality + " " : "") + "passport"),
         el("span", { class: "who pass-name" }, [t.first_name, t.last_name].filter(Boolean).join(" ")),
-        el("span", { class: "muted grow pass-meta" }, exp ? "Expires " + fmtDate(exp).replace(/^[A-Za-z]{3}, /, "") : "Add the expiry date on the Travelers tab"),
+        el("span", { class: "muted grow pass-meta" }, exp ? "Expires " + fmtDate(exp).replace(/^[A-Za-z]{3}, /, "") : "Add the expiry date under Travelers, on You"),
         el("span", { class: "fold-pill pass-pill p-" + kind }, word)));
     });
     box.replaceChildren(ul, el("button", { type: "button", class: "link small me-change", onclick: () => { choosingMe = true; paintYouPasses(); } }, "Not you? Change"));
@@ -1551,7 +1713,7 @@
   const REL = { partner: "Partner or spouse", kid: "Kids", family: "Family", friend: "Friends" };
   const REL_ONE = { partner: "Partner or spouse", kid: "Kid", family: "Family", friend: "Friend" };
   let compInStore = false, editingId = null;
-  const companionsOn = () => compInStore && !!sb.storage && String(CFG.NOTICE_VERSION || "") >= "pilot-2026-12-v9";
+  const companionsOn = () => compInStore && !!sb.storage && noticeAtLeast(9);
   const photoUrls = new Map();
   async function photoUrl(path) {
     if (!path) return null;
@@ -1870,37 +2032,84 @@
           el("span", { class: "hero-top" }, el("span", { class: "hero-eyebrow" }, (i ? "Then" : "Up next") + " · " + when)),
           el("span", { class: "hero-foot" }, el("span", { class: "hero-lines" }, el("span", { class: "hero-title" }, t.title), el("span", { class: "hero-meta" }, tripMeta(t)), el("span", { class: "hero-status" }, planLine(t))), el("span", { class: "hero-open", "aria-hidden": "true" }, "Open")))));
       });
-      parts.push(el("section", { class: "home-sec" }, row));
+      parts.push(el("section", { class: "home-sec" }, el("h3", { class: "home-h" }, "Upcoming"), row));
     }
     // One blue card always (his screenshot 14 Dec 21:08): a trip still without dates is its own idea card; with none,
     // AB3's discovery card starts the "help me find somewhere" chat with Arlo.
     for (const t of ideas) parts.push(el("section", { class: "home-sec" }, el("button", { type: "button", class: "link idea-card", onclick: () => openTrip(t.id) },
       el("span", { class: "idea-top" }, el("span", { class: "idea-eyebrow" }, "Idea · no dates yet"), el("span", { class: "idea-title" }, t.title)),
       el("span", { class: "idea-foot" }, el("span", { class: "idea-meta" }, tripMeta(t) || "With Arlo", planLine(t) ? " · " : "", planLine(t)), el("span", { class: "idea-open", "aria-hidden": "true" }, "Explore")))));
-    const door = document.querySelector('[data-door="explore"]');
-    // A montage of rail journeys on the discovery card (his ask 15 Dec 10:36), searched as routes; any trip of his asks for them.
-    const disc = el("span", { class: "hero-photo disc-photo ph-empty", "aria-hidden": "true" });
-    if (trips.length) {
-      disc._fill = async () => { if (fillMontage(disc, await Promise.all(DISCOVER_SCENES.map((p) => photosFor({ place: p, scenic: true, trip_id: trips[0].id }).then((r) => ({ p, r })))), 3)) disc.classList.add("tinted", "tint-blue"); };
-      if (photoSeen) photoSeen.observe(disc); else disc._fill();
-    }
-    if (!ideas.length && door) parts.push(el("section", { class: "home-sec" }, el("button", { type: "button", class: "link idea-card discover-card", onclick: () => { openStart(false); door.click(); } },
-      disc,
-      el("span", { class: "idea-top" }, el("span", { class: "idea-eyebrow" }, "Exploring ideas"), el("span", { class: "idea-title" }, "Help me find somewhere")),
-      el("span", { class: "idea-foot" }, el("span", { class: "idea-meta" }, "Arlo suggests places by season, budget and feel"), el("span", { class: "idea-open", "aria-hidden": "true" }, "Explore")))));
+    // Ideas and "help me find somewhere" live on Explore now (his pick 17 Dec 17:21); with nothing coming up, a way there.
+    if (!up.length && !ideas.length) parts.push(el("section", { class: "home-sec" }, el("h3", { class: "home-h" }, "Upcoming"),
+      el("p", { class: "coll-empty muted" }, "Nothing coming up yet. ", el("button", { type: "button", class: "link", onclick: () => { const x = $(".tabs [data-tab=explore]"); if (x) x.click(); } }, "Find somewhere on Explore"), " or start one with New trip.")));
     const tileOf = (t, eyebrow) => el("li", {}, el("button", { type: "button", class: "link trip-tile", onclick: () => openTrip(t.id) },
       placePhoto(t, "tile-photo"),
       el("span", { class: "tile-body" }, el("span", { class: "tile-eyebrow" }, eyebrow), el("span", { class: "tile-title" }, t.title), el("span", { class: "tile-meta" }, planLine(t) || "Trip notes"))));
     const coll = (eyebrow, title, list, empty) => el("section", { class: "home-sec home-coll" }, el("div", { class: "coll-head" }, el("p", { class: "coll-eyebrow" }, eyebrow), el("h3", {}, title)),
       list.length ? el("ul", { class: "tile-row", "aria-label": title }, ...list) : el("p", { class: "coll-empty muted" }, empty));
     // Past trips always have their place, even before there are any (his screenshot 21:08: the section was missing).
-    const pastSec = coll("Look back", "Your past trips", past.map((t) => tileOf(t, new Date(dayOf(t.date_from)).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }))),
-      "Trips you've finished come here, with their notes and photos. Add ones you took before the pilot below.");
+    // Where you've been (his pick 17 Dec 17:21, Trips A): past trips as a quiet list under the upcoming ones, newest
+    // first: a small photo, the trip, its month and nights.
+    const nights = (t) => t.date_to ? Math.round((dayOf(t.date_to) - dayOf(t.date_from)) / DAY) : 0;
+    const rowOf = (t) => el("li", {}, el("button", { type: "button", class: "link past-row", onclick: () => openTrip(t.id) },
+      placePhoto(t, "past-photo", false),
+      el("span", { class: "past-body" }, el("span", { class: "past-title" }, t.title),
+        el("span", { class: "past-meta" }, [new Date(dayOf(t.date_from)).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }), nights(t) ? nights(t) + (nights(t) === 1 ? " night" : " nights") : ""].filter(Boolean).join(" · "))),
+      el("span", { class: "past-go", "aria-hidden": "true" }, "›")));
+    const pastSec = el("section", { class: "home-sec home-coll home-past" }, el("div", { class: "coll-head" }, el("h3", {}, "Where you've been")),
+      past.length ? el("ul", { class: "past-list", "aria-label": "Where you've been" }, ...past.map(rowOf)) : el("p", { class: "coll-empty muted" }, "Trips you've finished come here, with their notes and photos. Add ones you took before the pilot below."));
+    void tileOf; void coll;
     pastSec.append(pastTripForm());
     parts.push(pastSec);
     box.replaceChildren(...parts);
     if (!trips.length) box.append(el("p", { class: "empty muted" }, CFG.STEWARD_LIVE === true ? "No trips yet. Tell Arlo about one below." : "No trips yet. Add your first below: a title is enough to start, and dates help the planner."));
   }
+  // Explore (his pick 17 Dec 17:21, from the mockups): "Where to?", ideas for the month, and Arlo's help finding
+  // somewhere. Each starts a trip with Arlo on Trips, as New trip does: nothing is sent until he taps Start.
+  function exploreStart(text, door) {
+    const t = $(".tabs [data-tab=trips]"); if (t) t.click();
+    if (current) { const back = $("#trip-back"); if (back) back.click(); }
+    if (!$("#trip-start").hidden) {
+      openStart(!door);
+      const box = $("#start-text"); if (box && text) box.value = text;
+      if (door) { const d = document.querySelector('[data-door="' + door + '"]'); if (d) d.click(); }
+      return;
+    }
+    const f = $("#trip-new"); const x = f && f.querySelector("input[name=title]");
+    if (x) { if (text) x.value = text.slice(0, 120); f.scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => x.focus(), 300); }
+  }
+  {
+    const f = $("#explore-search");
+    if (f) f.addEventListener("submit", (e) => { e.preventDefault(); const v = $("#explore-where").value.replace(/\s+/g, " ").trim(); if (!v) return $("#explore-where").focus();
+      const nk = neverKept(v); if (nk) return flash("Not used: this looks like " + nk + ", which the pilot never keeps.", "bad");
+      $("#explore-where").value = ""; exploreStart(v); });
+  }
+  function paintExplore() {
+    const box = $("#explore-body"); if (!box) return;
+    const m = new Date().getMonth(), month = new Date().toLocaleString("en-US", { month: "long" });
+    const ideas = el("div", { class: "ex-chips", role: "group", "aria-label": "Ideas for " + month });
+    const fill = () => ideas.replaceChildren(...shuffle(SEASON[m]).slice(0, 4).map((c) => el("button", { type: "button", class: "ex-chip", onclick: () => exploreStart("Something like: " + c.charAt(0).toLowerCase() + c.slice(1)) }, c)),
+      el("button", { type: "button", class: "ex-chip more", onclick: fill, "aria-label": "Show more ideas" }, "More ideas"));
+    fill();
+    const budget = el("div", { class: "ex-chips", role: "group", "aria-label": "Budget" }, ...BUDGET.map(([label, words]) => el("button", { type: "button", class: "ex-chip", onclick: () => exploreStart("Somewhere " + words) }, label)));
+    // The discovery card, moved from Trips: a montage of rail journeys, and Arlo's "help me find somewhere".
+    const disc = el("span", { class: "hero-photo disc-photo ph-empty", "aria-hidden": "true" });
+    if (trips.length) {
+      disc._fill = async () => { if (fillMontage(disc, await Promise.all(DISCOVER_SCENES.map((p) => photosFor({ place: p, scenic: true, trip_id: trips[0].id }).then((r) => ({ p, r })))), 3)) disc.classList.add("tinted", "tint-blue"); };
+      if (photoSeen) photoSeen.observe(disc); else disc._fill();
+    }
+    const card = el("button", { type: "button", class: "link idea-card discover-card", onclick: () => exploreStart("", "explore") },
+      disc,
+      el("span", { class: "idea-top" }, el("span", { class: "idea-eyebrow" }, "Exploring ideas"), el("span", { class: "idea-title" }, "Help me find somewhere")),
+      el("span", { class: "idea-foot" }, el("span", { class: "idea-meta" }, "Arlo suggests places by season, budget and feel"), el("span", { class: "idea-open", "aria-hidden": "true" }, "Explore")));
+    const event = el("button", { type: "button", class: "ex-row", onclick: () => exploreStart("", "event") }, el("span", {}, el("strong", {}, "Planning around an event?"), el("span", { class: "muted small" }, "A festival, a match, a concert or a show: Arlo builds the trip around it")), el("span", { "aria-hidden": "true" }, "›"));
+    box.replaceChildren(
+      el("section", { class: "ex-sec" }, el("h3", { class: "home-h" }, "Ideas for " + month), el("p", { class: "muted small ex-note" }, "Kept to the trip rules: trains first, and the day's carbon limit."), ideas),
+      el("section", { class: "ex-sec" }, card),
+      el("section", { class: "ex-sec" }, el("h3", { class: "home-h" }, "By budget"), budget),
+      el("section", { class: "ex-sec" }, event));
+  }
+
   {   // New trip: the start form below (Arlo, or the plain form without the live steward)
     const nb = $("#home-new");
     if (nb && !nb._wired) { nb._wired = true; nb.addEventListener("click", () => {
@@ -4057,7 +4266,7 @@
         el("span", { class: "docs-fix" }, ...rows.map((t) => el("button", { type: "button", class: "chip fix-chip", "aria-label": "Add " + t.first_name + "'s " + what, onclick: () => fix(t, kind) }, "Add " + t.first_name + "'s " + what + " ›")))];
     });
     box.hidden = !lines.length;
-    if (lines.length) box.append(el("h4", {}, "Before you go abroad"), el("ul", {}, ...lines.map((x) => el("li", {}, ...x))), el("p", { class: "muted small" }, "Add these on the Travelers tab. The planner checks the entry rules for each traveler once the dates are set."));
+    if (lines.length) box.append(el("h4", {}, "Before you go abroad"), el("ul", {}, ...lines.map((x) => el("li", {}, ...x))), el("p", { class: "muted small" }, "Add these under Travelers, on You. The planner checks the entry rules for each traveler once the dates are set."));
   }
 
   // ---------- the trip brief ----------
@@ -4168,7 +4377,7 @@
       box.addEventListener("change", sync); partBox.addEventListener("change", sync); sync();
       who.append(row);
     }
-    if (!travelerRows.length) who.append(el("span", { class: "muted small" }, "Add the people going on the Travelers tab, then tick them here."));
+    if (!travelerRows.length) who.append(el("span", { class: "muted small" }, "Add the people going under Travelers, on You, then tick them here."));
     for (const x of f.elements) x.disabled = !canWrite;
     showDateParts();
   }
