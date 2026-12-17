@@ -379,19 +379,37 @@
     };
     // The page's left line runs into the bar and along it to the station you're on (Nav A, his pick 16 Dec 21:45): the
     // route takes the colour of the page's own line, and slides to the new station as you tap or swipe.
-    const track = el("span", { class: "bb-track", "aria-hidden": "true" }), line = el("span", { class: "bb-route", "aria-hidden": "true" });
-    bar.prepend(track, line);
+    // The line runs on through the bar to the foot of the screen (his recording 16 Dec 22:18), the branch to your station
+    // off it. Inside a trip it carries the trip tab's colour, so the line down the cards runs on unbroken.
+    const track = el("span", { class: "bb-track", "aria-hidden": "true" }), rail = el("span", { class: "bb-rail", "aria-hidden": "true" }),
+      line = el("span", { class: "bb-route", "aria-hidden": "true" });
+    bar.prepend(track, rail, line);
+    const rail2 = el("span", { class: "line-rail", "aria-hidden": "true" }); app.prepend(rail2);
+    let rq = 0; window.addEventListener("scroll", () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; route(); }); }, { passive: true });
     const centre = (b) => { const r = b.getBoundingClientRect(), o = bar.getBoundingClientRect(); return r.left + r.width / 2 - o.left - bar.clientLeft; };
     function route() {
       const btns = [...bar.querySelectorAll("button")], cur = bar.querySelector('button[aria-current="page"]');
       if (!btns.length || !bar.offsetWidth) return;
       const a = centre(btns[0]), z = centre(btns[btns.length - 1]);
       bar.style.setProperty("--t0", a + "px"); bar.style.setProperty("--tw", (z - a) + "px");
-      const pn = $$("[data-panel]").find((p) => !p.hidden && p.offsetParent !== null);
-      if (pn) bar.style.setProperty("--ac", getComputedStyle(pn).getPropertyValue("--pl").trim() || "var(--gray)");
+      const pn = $$("[data-panel]").find((p) => !p.hidden && p.offsetParent !== null), det = $("#trip-detail");
+      const inTrip = pn && pn.dataset.panel === "trips" && det && !det.hidden && det.classList.contains("tabbed");
+      const c = inTrip ? getComputedStyle(det).getPropertyValue("--tc").trim() : pn ? getComputedStyle(pn).getPropertyValue("--pl").trim() : "";
+      bar.style.setProperty("--ac", c || "var(--gray)"); rail2.style.setProperty("--ac", c || "var(--gray)");
+      // where the line starts on screen: the page's first station, or inside a trip the top of the tab's cards
+      const from = inTrip ? det.querySelector(".tab-panel:not([hidden])") : pn;
+      const st = inTrip && $("#trip-sticky"), y = from ? Math.max(from.getBoundingClientRect().top + (inTrip ? 0 : 22), st ? st.getBoundingClientRect().bottom : 0) : innerHeight;
+      rail2.style.setProperty("--rail-top", Math.max(0, Math.round(y)) + "px");
+      // Below the bar the line is hidden at the top of the page and drawn down to the foot of the screen as you scroll
+      // (his ask 16 Dec 22:23, "hide all below the tab box and have it reveal as we slide down").
+      const bb = bar.getBoundingClientRect(), room = Math.max(0, innerHeight - bb.bottom);
+      const max = document.documentElement.scrollHeight - innerHeight, prog = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
+      rail2.style.setProperty("--rail-bottom", Math.max(0, Math.round(innerHeight - bb.top)) + "px");
+      bar.style.setProperty("--below", Math.round(room * prog) + "px");
       bar.style.setProperty("--rw", cur ? Math.max(0, centre(cur) - 9) + "px" : "0px");   // the route starts 9px in, under the page's line
     }
     window.addEventListener("resize", route);
+    { const det = $("#trip-detail"); if (det) new MutationObserver(() => route()).observe(det, { attributes: true, attributeFilter: ["hidden", "data-tab", "class"] }); }
     new MutationObserver(mark).observe(top, { subtree: true, attributes: true, attributeFilter: ["aria-selected"] });
     // Swipe between the main places too (his ask 16 Dec 15:28): Trips, Team, Travelers, You, as on the bar. Not inside an
     // open trip (its own tabs swipe).
@@ -408,7 +426,7 @@
     // which grows and shrinks as he scrolls). Where the visible area ends above the layout's bottom, the bar lifts by the
     // difference; the safe-area padding in the styles covers the rest.
     const vv = window.visualViewport;
-    if (vv) { const lift = () => { const gap = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)); document.documentElement.style.setProperty("--vv-lift", gap + "px"); };
+    if (vv) { const lift = () => { const gap = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)); document.documentElement.style.setProperty("--vv-lift", gap + "px"); route(); };
       vv.addEventListener("resize", lift); vv.addEventListener("scroll", lift); window.addEventListener("orientationchange", lift); lift(); }
   })();
 
@@ -613,7 +631,7 @@
     tripRoute = () => {
       const on = nav.querySelector(".on"); if (!on || !sticky.offsetWidth) return;
       const r = on.getBoundingClientRect(), o = sticky.getBoundingClientRect();
-      tr.style.width = Math.max(0, Math.round(r.left + r.width / 2 - o.left - sticky.clientLeft)) + "px";
+      tr.style.width = Math.max(0, Math.round(r.left + r.width / 2 - o.left - sticky.clientLeft) - 3) + "px";   // starts 6px in, over the line
     };
     nav.addEventListener("scroll", () => tripRoute(), { passive: true }); window.addEventListener("resize", () => tripRoute());
     // The trip at a glance joins the to-do card (his screenshot 15 Dec 21:14, "need to be merged"): a few facts, each a

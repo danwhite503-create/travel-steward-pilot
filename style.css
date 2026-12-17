@@ -761,7 +761,7 @@ div.leg-alts{margin:0 0 0 2px}
 .trip-sum .ts-n{font:700 1.8rem/1 var(--board);color:var(--yellow);flex:none}
 .trip-sum:empty{display:none}
 /* The bar at the foot of the screen on a phone (14 Dec); wider screens keep the row of tabs at the top */
-.bottom-bar,.more-sheet{display:none}
+.bottom-bar,.more-sheet,.line-rail{display:none}
 @media (max-width:720px){
   #view-app>nav.tabs{display:none}
   #view-app{padding-bottom:calc(112px + env(safe-area-inset-bottom) + var(--vv-lift, 0px))}
@@ -1966,13 +1966,15 @@ details.todo-bar>section ul{list-style:none;padding-left:0}
   .bottom-bar .bb-stop{display:block;width:14px;height:14px;box-sizing:border-box;border-radius:7px;border:3px solid var(--c);background:var(--surface);margin:6px 0 4px;transition:width .25s cubic-bezier(.2,.8,.2,1),height .25s cubic-bezier(.2,.8,.2,1),margin .25s cubic-bezier(.2,.8,.2,1),border-color .25s}
   .bottom-bar button[aria-current=page] .bb-stop{width:30px;height:20px;border-radius:10px;border:4px solid var(--ink);margin:3px 0 1px}
   .bottom-bar .bb-track{position:absolute;left:var(--t0, 10%);width:var(--tw, 80%);top:23px;height:4px;border-radius:2px;background:var(--rule)}
-  .bottom-bar .bb-route{position:absolute;left:9px;top:-1px;width:var(--rw, 0px);height:29px;box-sizing:border-box;border-left:6px solid var(--ac, var(--gray));border-bottom:6px solid var(--ac, var(--gray));border-bottom-left-radius:12px;transition:width .3s cubic-bezier(.2,.8,.2,1),border-color .3s}
-  #view-app:has([data-panel=trips]:not([hidden]) #trip-detail:not([hidden])) .bottom-bar .bb-route{display:none}
-  /* the page's line reaches the bar, even on a short page */
-  #view-app [data-panel]{min-height:calc(100dvh - 120px)}
-  #view-app [data-panel]::before{bottom:-100px}
+  /* The line runs on through the bar to the foot of the screen (his recording 16 Dec 22:18: "should extend below the
+     tab box"), and a branch runs along the track to the station you're on. One line, never broken by the bar. */
+  .bottom-bar .bb-rail{position:absolute;left:9px;width:6px;top:-1px;bottom:calc(-1px - var(--below, 0px));background:var(--ac, var(--gray));transition:background-color .3s}
+  .bottom-bar .bb-route{position:absolute;left:9px;top:22px;height:6px;width:var(--rw, 0px);border-radius:0 3px 3px 0;background:var(--ac, var(--gray));transition:width .3s cubic-bezier(.2,.8,.2,1),background-color .3s}
+  /* The line held from its first station to the foot of the screen, behind the page (his recording 16 Dec 22:18): it
+     never stops short above the bar on a short page or at the end of a long one. */
+  .line-rail{display:block;position:fixed;left:calc(max(16px, env(safe-area-inset-left)) + 4px);width:6px;top:var(--rail-top, 100vh);bottom:var(--rail-bottom, 0px);z-index:0;background:var(--ac, var(--gray));pointer-events:none;transition:background-color .3s}
 }
-@media (prefers-reduced-motion: reduce){.bottom-bar .bb-stop,.bottom-bar .bb-route,.tt-route{transition:none}}
+@media (prefers-reduced-motion: reduce){.bottom-bar .bb-stop,.bottom-bar .bb-route,.bottom-bar .bb-rail,.tt-route{transition:none}}
 
 /* C · the trip's tabs on a line: a station per tab, each stretch of track in its tab's colour; the tab you're on is a
    transfer capsule, and a route drops from it, runs left and becomes the line down that tab's cards. */
@@ -1984,8 +1986,8 @@ details.todo-bar>section ul{list-style:none;padding-left:0}
 .trip-tabs button.on::before{width:30px;height:20px;border-radius:10px;border:4px solid var(--ink);margin:0}
 .trip-tabs button .tab-dot{position:absolute;top:2px;right:2px;margin:0}
 .trip-sticky{padding-bottom:16px}
-.tt-route{position:absolute;left:3px;bottom:0;height:16px;box-sizing:border-box;width:0;border-right:6px solid var(--tc, var(--ink));border-bottom:6px solid var(--tc, var(--ink));border-bottom-right-radius:10px;transition:width .3s cubic-bezier(.2,.8,.2,1),border-color .3s;pointer-events:none}
+.tt-route{position:absolute;left:6px;bottom:0;height:16px;box-sizing:border-box;width:0;border-right:6px solid var(--tc, var(--ink));border-bottom:6px solid var(--tc, var(--ink));border-bottom-right-radius:10px;transition:width .3s cubic-bezier(.2,.8,.2,1),border-color .3s;pointer-events:none}
 #trip-detail.tabbed .tab-panel{position:relative;padding-left:22px}
-#trip-detail.tabbed .tab-panel::before{content:"";position:absolute;left:3px;top:0;bottom:0;width:6px;border-radius:0 0 3px 3px;background:var(--tc, var(--ink))}
+#trip-detail.tabbed .tab-panel::before{content:"";position:absolute;left:4px;top:0;bottom:0;width:6px;border-radius:0 0 3px 3px;background:var(--tc, var(--ink))}
 #trip-detail[data-tab=chat]{--tc:var(--blue)}#trip-detail[data-tab=trip]{--tc:var(--yellow)}#trip-detail[data-tab=stays]{--tc:var(--green)}#trip-detail[data-tab=transport]{--tc:var(--red)}
 #trip-detail[data-tab=food]{--tc:var(--orange)}#trip-detail[data-tab=culture]{--tc:var(--purple)}#trip-detail[data-tab=wallet]{--tc:var(--gray)}#trip-detail[data-tab=suitcase]{--tc:var(--blue)}
