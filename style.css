@@ -1968,13 +1968,21 @@ details.todo-bar>section ul{list-style:none;padding-left:0}
   .bottom-bar .bb-track{position:absolute;left:var(--t0, 10%);width:var(--tw, 80%);top:23px;height:4px;border-radius:2px;background:var(--rule)}
   /* The line runs on through the bar to the foot of the screen (his recording 16 Dec 22:18: "should extend below the
      tab box"), and a branch runs along the track to the station you're on. One line, never broken by the bar. */
-  .bottom-bar .bb-rail{position:absolute;left:9px;width:6px;top:-1px;bottom:calc(-1px - var(--below, 0px));background:var(--ac, var(--gray));transition:background-color .3s}
+  .bottom-bar .bb-rail{position:absolute;left:9px;width:6px;top:-1px;height:29px;border-radius:0 0 0 3px;background:var(--ac, var(--gray));transition:background-color .3s}
   .bottom-bar .bb-route{position:absolute;left:9px;top:22px;height:6px;width:var(--rw, 0px);border-radius:0 3px 3px 0;background:var(--ac, var(--gray));transition:width .3s cubic-bezier(.2,.8,.2,1),background-color .3s}
   /* The line held from its first station to the foot of the screen, behind the page (his recording 16 Dec 22:18): it
      never stops short above the bar on a short page or at the end of a long one. */
-  .line-rail{display:block;position:fixed;left:calc(max(16px, env(safe-area-inset-left)) + 4px);width:6px;top:var(--rail-top, 100vh);bottom:var(--rail-bottom, 0px);z-index:0;background:var(--ac, var(--gray));pointer-events:none;transition:background-color .3s}
+  .line-rail{display:block;position:fixed;left:calc(max(16px, env(safe-area-inset-left)) + 4px);width:6px;top:var(--rail-top, 100vh);bottom:-200px;z-index:0;background:var(--ac, var(--gray));pointer-events:none;transition:background-color .3s}
 }
-@media (prefers-reduced-motion: reduce){.bottom-bar .bb-stop,.bottom-bar .bb-route,.bottom-bar .bb-rail,.tt-route{transition:none}}
+/* Nothing shows below the tab bar (his recording 17 Dec 07:09): a floor in the page's colour runs from the bar's middle
+   to past the foot of the screen, under Safari's toolbar too, and rides up and down with the bar. Content and the line
+   are only ever seen above it. */
+@media (max-width:720px){
+  .bb-floor{display:block;position:fixed;left:0;right:0;bottom:-200px;height:calc(200px + max(10px, env(safe-area-inset-bottom)) + var(--vv-lift, 0px) + 34px);background:var(--bg);z-index:7;pointer-events:none;transition:height .22s cubic-bezier(.2,.8,.2,1)}
+}
+.bb-floor{display:none}
+@media (max-width:720px){.bb-floor{display:block}}
+@media (prefers-reduced-motion: reduce){.bb-floor{transition:none}.bottom-bar .bb-stop,.bottom-bar .bb-route,.bottom-bar .bb-rail,.tt-route{transition:none}}
 
 /* C · the trip's tabs on a line: a station per tab, each stretch of track in its tab's colour; the tab you're on is a
    transfer capsule, and a route drops from it, runs left and becomes the line down that tab's cards. */

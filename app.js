@@ -385,6 +385,8 @@
       line = el("span", { class: "bb-route", "aria-hidden": "true" });
     bar.prepend(track, rail, line);
     const rail2 = el("span", { class: "line-rail", "aria-hidden": "true" }); app.prepend(rail2);
+    // Nothing below the bar (his recording 17 Dec 07:09): a floor in the page's colour, the bar sits on it.
+    app.append(el("span", { class: "bb-floor", "aria-hidden": "true" }));
     let rq = 0; window.addEventListener("scroll", () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; route(); }); }, { passive: true });
     const centre = (b) => { const r = b.getBoundingClientRect(), o = bar.getBoundingClientRect(); return r.left + r.width / 2 - o.left - bar.clientLeft; };
     function route() {
@@ -400,12 +402,7 @@
       const from = inTrip ? det.querySelector(".tab-panel:not([hidden])") : pn;
       const st = inTrip && $("#trip-sticky"), y = from ? Math.max(from.getBoundingClientRect().top + (inTrip ? 0 : 22), st ? st.getBoundingClientRect().bottom : 0) : innerHeight;
       rail2.style.setProperty("--rail-top", Math.max(0, Math.round(y)) + "px");
-      // Below the bar the line is hidden at the top of the page and drawn down to the foot of the screen as you scroll
-      // (his ask 16 Dec 22:23, "hide all below the tab box and have it reveal as we slide down").
-      const bb = bar.getBoundingClientRect(), room = Math.max(0, innerHeight - bb.bottom);
-      const max = document.documentElement.scrollHeight - innerHeight, prog = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
-      rail2.style.setProperty("--rail-bottom", Math.max(0, Math.round(innerHeight - bb.top)) + "px");
-      bar.style.setProperty("--below", Math.round(room * prog) + "px");
+
       bar.style.setProperty("--rw", cur ? Math.max(0, centre(cur) - 9) + "px" : "0px");   // the route starts 9px in, under the page's line
     }
     window.addEventListener("resize", route);
