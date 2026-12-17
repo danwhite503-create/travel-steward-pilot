@@ -380,6 +380,8 @@
       b.addEventListener("click", () => { sheet.hidden = true; more.setAttribute("aria-expanded", "false"); tab(k).click(); window.scrollTo({ top: 0 }); });
       sheet.append(b);
     }
+    // About (his ask 16 Dec 19:30): the brand page, its own file, opened from More.
+    sheet.append(el("a", { href: "about.html", role: "menuitem", class: "more-link" }, "About Travel Steward"));
     const mark = () => {
       const on = (top.querySelector('[aria-selected="true"]') || {}).dataset || {};
       for (const b of bar.querySelectorAll("button")) b.setAttribute("aria-current", String(b.dataset.go === on.tab || (b.dataset.go === "more" && (on.tab === "prefs" || on.tab === "data")) ? "page" : "false"));

@@ -1,0 +1,56 @@
+/* About page (his pick 16 Dec 19:26: the keynote's cleanliness with the rail line down the whole left side; stark white
+   and black grounds, colour only on the line, its stops and emphasis). Its own sheet: the app's cream theme isn't used. */
+@font-face{font-family:"Inter";src:url(fonts/inter-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Inter";src:url(fonts/inter-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Inter";src:url(fonts/inter-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Barlow Condensed";src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+:root{--ink:#0b0b0c;--muted:#5f6066;--muted-dark:#b8b8bc;--rule:#ececec;--rule-dark:#2a2a2d;
+  --yellow:#f2c230;--red:#d33e29;--green:#1f7a4d;--green-lt:#6bbf8e;--orange:#e58a3a;--blue:#2457c5;--blue-lt:#5b8def;--purple:#8f5bb8}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;overflow-x:clip}
+body{margin:0;background:#fff;color:var(--ink);font:400 16px/1.5 Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+a{color:var(--blue);text-underline-offset:.18em}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.ab{--g:max(0px,calc((100vw - 720px) / 2))}
+.ab-sec{position:relative;padding:80px calc(var(--g) + max(24px,env(safe-area-inset-right))) 80px calc(var(--g) + 56px);--c:var(--yellow)}
+.ab-sec::before{content:"";position:absolute;left:calc(var(--g) + 20px);top:0;bottom:0;width:6px;background:var(--c)}
+.ab-dark{background:#000;color:#fff}
+.ab-dark p.ab-sub,.ab-dark .ab-list p{color:var(--muted-dark)}
+.ab-stop{position:absolute;left:calc(var(--g) + 11px);top:78px;width:24px;height:24px;border-radius:50%;background:#fff;border:6px solid var(--c)}
+.ab-dark .ab-stop{background:#000}
+.ab-kicker{margin:0 0 12px;font:600 15px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--c)}
+.ab-sec.v-green .ab-kicker{color:var(--green)}
+.ab h1{margin:0;font-size:46px;line-height:1;font-weight:700;letter-spacing:-.04em}
+.ab h2{margin:0;font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.03em}
+.ab h3{margin:0 0 4px;font-size:18px;font-weight:700}
+.ab-sub{margin:18px 0 0;font-size:17px;line-height:1.5;color:var(--muted);max-width:34em}
+.ab-hero{padding-top:72px}
+.ab-hero .ab-sub{font-size:18px}
+.ab-head{position:relative;display:flex;align-items:center;justify-content:space-between;padding:max(18px,env(safe-area-inset-top)) calc(var(--g) + max(24px,env(safe-area-inset-right))) 18px calc(var(--g) + 56px);border-bottom:1px solid var(--rule)}
+.ab-head::before{content:"";position:absolute;left:calc(var(--g) + 20px);top:50%;bottom:0;width:6px;background:var(--yellow)}
+.ab-head::after{content:"";position:absolute;left:calc(var(--g) + 13px);top:calc(50% - 10px);width:20px;height:20px;border-radius:50%;background:#fff;border:5px solid var(--ink)}
+.ab-brand{font-weight:700;font-size:15px;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
+.ab-back{font-size:14px;color:var(--muted)}
+.ab-list{list-style:none;margin:32px 0 0;padding:0;display:flex;flex-direction:column;gap:22px}
+.ab-list li{position:relative}
+.ab-list li::before{content:"";position:absolute;left:-41px;top:5px;width:16px;height:16px;border-radius:50%;background:#fff;border:4px solid var(--s,var(--c))}
+.ab-dark .ab-list li::before{background:#000}
+.ab-list p{margin:0;font-size:15px;line-height:1.5;color:var(--muted)}
+.ab-values{--c:var(--green)}
+.ab-values::before{background:linear-gradient(var(--green) 0 29%,var(--orange) 29% 39%,var(--blue) 39% 48.5%,var(--red) 48.5% 58.5%,var(--purple) 58.5% 100%)}
+.ab-values .ab-list h3{font-size:19px}
+.s-green{--s:var(--green)}.s-orange{--s:var(--orange)}.s-blue{--s:var(--blue)}.s-red{--s:var(--red)}.s-purple{--s:var(--purple)}
+.ab-rules{list-style:none;margin:28px 0 0;padding:0;border-top:1px solid var(--rule-dark);counter-reset:r}
+.ab-rules li{display:flex;gap:12px;padding:13px 0;border-bottom:1px solid var(--rule-dark);font-size:15px;line-height:1.4;counter-increment:r}
+.ab-rules li::before{content:counter(r);flex:none;width:18px;font-weight:700;color:var(--c)}
+.c-red{--c:var(--red)}.c-green{--c:var(--green-lt)}.c-blue{--c:var(--blue-lt)}
+.ab-arrive::before{bottom:auto;height:86px;background:var(--blue-lt)}
+.ab-arrive .ab-stop{left:calc(var(--g) + 9px);top:72px;width:28px;height:28px;border:7px solid var(--ink)}
+.ab-arrive .ab-kicker{color:var(--muted)}
+.ab-arrive h2{font-size:26px}
+.ab-cta{display:inline-flex;align-items:center;justify-content:center;min-height:52px;margin-top:28px;padding:0 28px;border-radius:999px;background:var(--ink);color:#fff;font-weight:700;text-decoration:none}
+.ab-photo{margin:36px 0 0;border-radius:20px;overflow:hidden;background:#f2f2f2}
+.ab-photo img{display:block;width:100%;height:auto}
+.ab-photo figcaption{padding:8px 4px 0;font-size:12px;color:var(--muted);background:#fff}
+.ab-foot{padding:24px calc(var(--g) + max(24px,env(safe-area-inset-right))) max(32px,env(safe-area-inset-bottom)) calc(var(--g) + 56px);font-size:13px;color:var(--muted);border-top:1px solid var(--rule)}
+@media (min-width:600px){.ab h1{font-size:64px}.ab h2{font-size:38px}}

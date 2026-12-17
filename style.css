@@ -778,6 +778,8 @@ div.leg-alts{margin:0 0 0 2px}
   .more-sheet:not([hidden]){display:flex;flex-direction:column;position:fixed;right:8px;bottom:calc(84px + max(10px, env(safe-area-inset-bottom)) + var(--vv-lift, 0px));z-index:9;background:var(--surface);border:1px solid var(--rule);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;min-width:180px}
   .more-sheet button{min-height:44px;border:0;background:none;color:var(--ink);text-align:left;padding:10px 12px;border-radius:10px;font:600 var(--step--1) var(--sans);cursor:pointer}
   .more-sheet button:hover{background:var(--bg)}
+  .more-sheet .more-link{display:flex;align-items:center;min-height:44px;color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:10px;font:600 var(--step--1) var(--sans)}
+  .more-sheet .more-link:hover{background:var(--bg)}
 }
 
 /* Details button and the slide-up panel; the cards side by side on a phone (his choice 14 Dec 13:04) */
