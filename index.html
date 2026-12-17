@@ -7,17 +7,17 @@
 <meta name="referrer" content="no-referrer">
 <title>Trip pilot</title>
 <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261216n">
+<link rel="stylesheet" href="style.css?v=20261216o">
 <script src="config.js"></script>
 <script src="vendor/supabase-js-2.45.4/supabase.js"></script>
 <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
-<script src="avatar.js?v=20261216n" defer></script>
-<script src="team.js?v=20261216n" defer></script>
-<script src="cities.js?v=20261216n" defer></script>
-<script src="citylayers.js?v=20261216n" defer></script>
-<script src="storyart.js?v=20261216n" defer></script>
-<script src="storymap.js?v=20261216n" defer></script>
-<script src="app.js?v=20261216n" defer></script>
+<script src="avatar.js?v=20261216o" defer></script>
+<script src="team.js?v=20261216o" defer></script>
+<script src="cities.js?v=20261216o" defer></script>
+<script src="citylayers.js?v=20261216o" defer></script>
+<script src="storyart.js?v=20261216o" defer></script>
+<script src="storymap.js?v=20261216o" defer></script>
+<script src="app.js?v=20261216o" defer></script>
 </head>
 <body>
 <div id="draft-banner" class="banner" hidden>Draft: this notice hasn't been approved yet, so sign-up is off.</div>
@@ -38,16 +38,38 @@
 
   <!-- Consent and sign-in (signed out) -->
   <section id="view-consent" hidden>
-    <div class="hero">
+    <!-- The front door (his picks 16 Dec 19:44 and "Build now" 20:21: the About page's line down the left, white and
+         black bands, colour on the line and stops). The six stops and the agreement below keep their approved wording. -->
+    <div class="fd-sec fd-hero">
     <p class="eyebrow">A pilot · run by <span data-cfg="OPERATOR_NAME"></span> for a few friends, the first test of something bigger</p>
-    <h2>Trips planned around what you value, with every tradeoff in figures.</h2>
-    <p class="lede">Trains before short flights. A carbon limit for every day. Local, independent places to stay and eat. <span data-cfg="PILOT_NAME"></span> plans one real trip with you and shows what each choice costs in time, money and carbon. It never books or pays: you book on the seller's own page.</p>
-    <ol class="steps" aria-label="How to join">
-      <li><span class="bullet b-red" aria-hidden="true">1</span>Read what's kept and who sees it</li>
-      <li><span class="bullet b-yellow" aria-hidden="true">2</span>Agree to all, or tick each box</li>
-      <li><span class="bullet b-blue" aria-hidden="true">3</span>Sign in with Google</li>
-    </ol>
+    <h2>Travel is fractured. We put it back together.</h2>
+    <p class="lede">Plan the whole trip around what you value, then carry it with you, from planning to the return home. <span data-cfg="PILOT_NAME"></span> never books or pays: you book on the seller's own page.</p>
+    <a class="fd-go" href="#fd-signin">Get started <span aria-hidden="true">↓</span></a>
+    <p class="fd-note">Invite-only pilot · free · no booking, no commission</p>
     </div>
+    <div class="fd-sec fd-dark fd-red" aria-labelledby="fd-how">
+      <span class="fd-stop" aria-hidden="true"></span>
+      <p class="fd-kicker">How it works</p>
+      <h3 id="fd-how">Four stops, one trip.</h3>
+      <ol class="fd-list">
+        <li><h4>Tell us the trip</h4><p>Where, when, who's going, and what matters to you.</p></li>
+        <li><h4>A team plans it</h4><p>Real options, each with its time, cost and carbon, and every source.</p></li>
+        <li><h4>You choose, then book</h4><p>On the seller's own page. We never take a cut.</p></li>
+        <li><h4>Carry it with you</h4><p>The plan, bookings, wallet and suitcase in one place.</p></li>
+      </ol>
+    </div>
+    <div class="fd-sec fd-green" aria-labelledby="fd-values">
+      <span class="fd-stop" aria-hidden="true"></span>
+      <p class="fd-kicker">What we stand for</p>
+      <h3 id="fd-values">The lighter, more local way is often the better trip.</h3>
+      <ul class="fd-chips">
+        <li class="v-green">Lighter is better</li><li class="v-orange">Local first</li><li class="v-blue">Honest by default</li><li class="v-red">Your choice, not our cut</li><li class="v-purple">Calm, start to finish</li>
+      </ul>
+      <p><a href="about.html">Read our story →</a></p>
+    </div>
+    <div class="fd-sec fd-blue" id="fd-signin">
+    <span class="fd-stop" aria-hidden="true"></span>
+    <p class="fd-kicker">Before you sign in</p>
     <div class="panel terms">
     <h3>Six stops before you sign in</h3>
     <p class="muted">The short version, with the exact wording one tap away.</p>
@@ -74,6 +96,7 @@
       <p class="muted" id="signin-note">You sign in with your Google account. The pilot is invite-only: use the Google account for the email you gave <span data-cfg="OPERATOR_NAME"></span>; any other is turned away. Your agreement is saved once you're signed in.</p>
       <p class="muted">Questions: <span data-cfg="CONTACT"></span></p>
     </form>
+    </div>
     <div id="nc-data" hidden>
       <h3>Your data</h3>
       <p class="muted">You can download or delete your data without agreeing.</p>

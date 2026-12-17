@@ -66,3 +66,17 @@ a{color:var(--blue);text-underline-offset:.18em}
   .ab-photo{background:#3a3a3c}.ab-photo figcaption{background:#2c2c2e}
   a{color:var(--blue)}
 }
+/* Transfer stations and standalone items (his note 16 Dec 21:06: "Each title should resemble a transfer station on the
+   line while the sub-bullets should be standalone"). Each section title sits on an interchange: a white capsule with
+   a black ring, where the line changes from the last section's colour (--p) to this one's (--c). The items under a
+   title leave the line and carry their own coloured mark. */
+.p-yellow{--p:var(--yellow)}.p-red{--p:var(--red)}.p-greenlt{--p:var(--green-lt)}.p-green{--p:var(--green)}.p-bluelt{--p:var(--blue-lt)}
+.ab-sec[class*="p-"]::before{background:linear-gradient(var(--p) 0 95px,var(--c) 95px)}
+.ab-values::before{background:linear-gradient(var(--p) 0 95px,var(--green) 95px)}
+.ab-arrive::before{bottom:auto;height:95px;background:var(--p)}
+.ab-stop,.ab-arrive .ab-stop{left:calc(var(--g) + 8px);top:72px;width:30px;height:46px;border-radius:15px;background:#fff;border:5px solid var(--ink)}
+.ab-dark .ab-stop{background:#000;border-color:#fff}
+.ab-list li::before{display:none}
+.ab-list h3{display:flex;align-items:center;gap:10px}
+.ab-list h3::before{content:"";flex:none;width:10px;height:10px;border-radius:3px;background:var(--s,var(--c))}
+@media (prefers-color-scheme:dark){.ab-stop,.ab-arrive .ab-stop{background:#2c2c2e;border-color:#fff}.ab-dark .ab-stop{background:#000}}
