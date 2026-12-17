@@ -389,8 +389,12 @@
     new MutationObserver(mark).observe(top, { subtree: true, attributes: true, attributeFilter: ["aria-selected"] });
     // Swipe between the main places too (his ask 16 Dec 15:28): Trips, Team, Travelers, You, as on the bar. Not inside an
     // open trip (its own tabs swipe).
-    const order = items.map(([k]) => k).filter((k) => tab(k));
-    swipePager($$("[data-panel]"), (pn) => pn.dataset.panel, () => order, (k) => { sheet.hidden = true; tab(k).click(); window.scrollTo({ top: 0, behavior: "instant" }); },
+    // Past You, the About page (his ask 16 Dec 21:33: "swipe in and out of the about page"); it swipes back to here.
+    const order = items.map(([k]) => k).filter((k) => tab(k)).concat(["about"]);
+    try { const back = sessionStorage.getItem("ts.returnTab"); if (back && tab(back)) { sessionStorage.removeItem("ts.returnTab"); tab(back).click(); } } catch (e) { /* no storage */ }
+    swipePager($$("[data-panel]"), (pn) => pn.dataset.panel, () => order, (k) => {
+      if (k === "about") { try { sessionStorage.setItem("ts.returnTab", "profile"); } catch (e) { /* no storage */ } location.href = "about.html"; return; }
+      sheet.hidden = true; tab(k).click(); window.scrollTo({ top: 0, behavior: "instant" }); },
       "#trip-detail, input, textarea, select, iframe, .leaflet-container, .story-wrap, [data-noswipe], .more-sheet");
     document.addEventListener("click", (e) => { if (!sheet.hidden && !e.target.closest(".more-sheet, [data-go=more]")) { sheet.hidden = true; more.setAttribute("aria-expanded", "false"); } });
     app.append(sheet, bar); mark();
