@@ -348,17 +348,6 @@
       pn.addEventListener("touchcancel", () => { if (g && g.pn === pn) { set(pn, 0, 220); g = null; } }, { passive: true });
     }
   }
-  // The bar's icons (his screenshot 16 Dec 15:51: "a tab bar and color callout"): line icons, filled with the tab's colour when on.
-  function bbIcon(k) {
-    const d = { trips: '<rect x="3.5" y="7" width="17" height="12.5" rx="2.5"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7M3.5 12.5h17"/>',
-      team: '<circle cx="9" cy="8.5" r="3"/><circle cx="16.5" cy="9.5" r="2.4"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M14.5 14.6c.6-.4 1.3-.6 2-.6 2.2 0 3.8 1.5 4.2 4.2"/>',
-      travellers: '<circle cx="12" cy="8" r="3.4"/><path d="M5 20c.8-3.8 3.6-6 7-6s6.2 2.2 7 6"/>',
-      profile: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="10" r="2.8"/><path d="M6.8 18.2c1.2-2.2 3-3.3 5.2-3.3s4 1.1 5.2 3.3"/>',
-      more: '<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>' }[k] || "";
-    const s = el("span", { class: "bb-icon", "aria-hidden": "true" });
-    s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>";
-    return s;
-  }
   (function bottomBar() {
     const app = $("#view-app"), top = app && app.querySelector("nav.tabs"); if (!top) return;
     const tab = (k) => top.querySelector('[data-tab="' + k + '"]');
@@ -367,11 +356,12 @@
     const items = [["trips", "Trips"], ["team", "Team"], ["travellers", "Travelers"], ["profile", "You"]];
     for (const [k, label] of items) {
       if (!tab(k)) continue;
-      const b = el("button", { type: "button", "data-go": k, style: "--c:" + getComputedStyle(tab(k)).getPropertyValue("--c") }, bbIcon(k), label);
+      // A station per tab on one line (his pick 16 Dec 21:45, "the bar is the line"): no icons, the stop carries the colour.
+      const b = el("button", { type: "button", "data-go": k, style: "--c:" + getComputedStyle(tab(k)).getPropertyValue("--c") }, el("span", { class: "bb-stop", "aria-hidden": "true" }), label);
       b.addEventListener("click", () => { sheet.hidden = true; tab(k).click(); window.scrollTo({ top: 0 }); });
       bar.append(b);
     }
-    const more = el("button", { type: "button", "data-go": "more", "aria-haspopup": "menu", "aria-expanded": "false" }, bbIcon("more"), "More");
+    const more = el("button", { type: "button", "data-go": "more", "aria-haspopup": "menu", "aria-expanded": "false" }, el("span", { class: "bb-stop", "aria-hidden": "true" }), "More");
     more.addEventListener("click", () => { sheet.hidden = !sheet.hidden; more.setAttribute("aria-expanded", String(!sheet.hidden)); });
     bar.append(more);
     for (const [k, label] of [["prefs", "Preferences"], ["data", "Your data"]]) {
@@ -385,7 +375,23 @@
     const mark = () => {
       const on = (top.querySelector('[aria-selected="true"]') || {}).dataset || {};
       for (const b of bar.querySelectorAll("button")) b.setAttribute("aria-current", String(b.dataset.go === on.tab || (b.dataset.go === "more" && (on.tab === "prefs" || on.tab === "data")) ? "page" : "false"));
+      route();
     };
+    // The page's left line runs into the bar and along it to the station you're on (Nav A, his pick 16 Dec 21:45): the
+    // route takes the colour of the page's own line, and slides to the new station as you tap or swipe.
+    const track = el("span", { class: "bb-track", "aria-hidden": "true" }), line = el("span", { class: "bb-route", "aria-hidden": "true" });
+    bar.prepend(track, line);
+    const centre = (b) => { const r = b.getBoundingClientRect(), o = bar.getBoundingClientRect(); return r.left + r.width / 2 - o.left - bar.clientLeft; };
+    function route() {
+      const btns = [...bar.querySelectorAll("button")], cur = bar.querySelector('button[aria-current="page"]');
+      if (!btns.length || !bar.offsetWidth) return;
+      const a = centre(btns[0]), z = centre(btns[btns.length - 1]);
+      bar.style.setProperty("--t0", a + "px"); bar.style.setProperty("--tw", (z - a) + "px");
+      const pn = $$("[data-panel]").find((p) => !p.hidden && p.offsetParent !== null);
+      if (pn) bar.style.setProperty("--ac", getComputedStyle(pn).getPropertyValue("--pl").trim() || "var(--gray)");
+      bar.style.setProperty("--rw", cur ? Math.max(0, centre(cur) - 9) + "px" : "0px");   // the route starts 9px in, under the page's line
+    }
+    window.addEventListener("resize", route);
     new MutationObserver(mark).observe(top, { subtree: true, attributes: true, attributeFilter: ["aria-selected"] });
     // Swipe between the main places too (his ask 16 Dec 15:28): Trips, Team, Travelers, You, as on the bar. Not inside an
     // open trip (its own tabs swipe).
@@ -397,7 +403,7 @@
       sheet.hidden = true; tab(k).click(); window.scrollTo({ top: 0, behavior: "instant" }); },
       "#trip-detail, input, textarea, select, iframe, .leaflet-container, .story-wrap, [data-noswipe], .more-sheet");
     document.addEventListener("click", (e) => { if (!sheet.hidden && !e.target.closest(".more-sheet, [data-go=more]")) { sheet.hidden = true; more.setAttribute("aria-expanded", "false"); } });
-    app.append(sheet, bar); mark();
+    app.append(sheet, bar); mark(); requestAnimationFrame(route);
     // Room above the browser's own bar (his screenshot 16 Dec 15:51: the tab bar half under Safari's floating address bar,
     // which grows and shrinks as he scrolls). Where the visible area ends above the layout's bottom, the bar lifts by the
     // difference; the safe-area padding in the styles covers the rest.
@@ -539,7 +545,7 @@
     culture: { segs: [{ label: "What's on", bys: ["events"], team: ["events"], whatsOn: true, keep: (g) => !!cleanEvent(g.event) }, { label: "Sights", bys: ["events"], team: ["events"], places: true, keep: (g) => !cleanEvent(g.event) }], none: "Nothing on the itinerary here yet." }
   };
   const kindSeg = {};
-  let tabsOn = false, todoRefresh = () => {}, glanceLine = "";
+  let tabsOn = false, todoRefresh = () => {}, glanceLine = "", tripRoute = () => {};
   function setupTripTabs() {
     if (tabsOn || CFG.STEWARD_LIVE !== true) return;
     const detail = $("#trip-detail"), anchor = $("#trip-edit");
@@ -601,6 +607,15 @@
     // The trip loop's strip pinned with the tabs, so it shows on every tab (his pick of T1, 15 Dec 20:56).
     const stage = $("#trip-stage");
     const sticky = el("div", { class: "trip-sticky", id: "trip-sticky" }, ...(stage ? [stage] : []), nav);
+    // The trip's tabs on a line (Nav C, his pick 16 Dec 21:45): a route drops from the tab you're on, runs left and
+    // becomes the line down the tab's cards, in the tab's colour. It follows the strip as it scrolls sideways.
+    const tr = el("span", { class: "tt-route", id: "tt-route", "aria-hidden": "true" }); sticky.append(tr);
+    tripRoute = () => {
+      const on = nav.querySelector(".on"); if (!on || !sticky.offsetWidth) return;
+      const r = on.getBoundingClientRect(), o = sticky.getBoundingClientRect();
+      tr.style.width = Math.max(0, Math.round(r.left + r.width / 2 - o.left - sticky.clientLeft)) + "px";
+    };
+    nav.addEventListener("scroll", () => tripRoute(), { passive: true }); window.addEventListener("resize", () => tripRoute());
     // The trip at a glance joins the to-do card (his screenshot 15 Dec 21:14, "need to be merged"): a few facts, each a
     // figure over its label. The route and the old date line stay in the page for the ticket's code, out of view: the
     // title card already shows the dates.
@@ -675,6 +690,7 @@
       const b = $("#tab-" + t); b.setAttribute("aria-selected", on ? "true" : "false"); b.setAttribute("tabindex", on ? "0" : "-1"); b.classList.toggle("on", on);
       if (on) b.querySelector(".tab-dot").hidden = true;
     }
+    tripRoute(); requestAnimationFrame(() => tripRoute());
     if (k === "trip" && tripMap) setTimeout(() => { try { tripMap.invalidateSize(); fitMap(); } catch (_) { /* map not ready */ } }, 50);
   }
   function dotTab(k) { if (tabsOn && !$("#tab-" + k).classList.contains("on")) $("#tab-" + k + " .tab-dot").hidden = false; }
