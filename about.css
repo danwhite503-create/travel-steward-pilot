@@ -54,3 +54,15 @@ a{color:var(--blue);text-underline-offset:.18em}
 .ab-photo figcaption{padding:8px 4px 0;font-size:12px;color:var(--muted);background:#fff}
 .ab-foot{padding:24px calc(var(--g) + max(24px,env(safe-area-inset-right))) max(32px,env(safe-area-inset-bottom)) calc(var(--g) + 56px);font-size:13px;color:var(--muted);border-top:1px solid var(--rule)}
 @media (min-width:600px){.ab h1{font-size:64px}.ab h2{font-size:38px}}
+/* Dark mode (his pick 16 Dec 19:43: black and slate). The white sections turn slate (#2c2c2e) and the black stay black,
+   1.5:1 between them, with a hairline between sections; the line and its labels take lighter shades so every label
+   reads at 4.5:1 or more on both (red 5.5 on slate, blue 5.8, purple 5.1, orange 5.3, green 6.3, yellow 8.3). */
+@media (prefers-color-scheme:dark){
+  :root{--ink:#ffffff;--muted:#c7c7cc;--rule:#3a3a3c;--red:#ff7a66;--green:#6bbf8e;--green-lt:#6bbf8e;--blue:#7ea6ff;--blue-lt:#7ea6ff;--purple:#b48ae0;color-scheme:dark}
+  body{background:#2c2c2e}
+  .ab-stop,.ab-list li::before,.ab-head::after{background:#2c2c2e}
+  .ab-sec+.ab-sec{box-shadow:inset 0 1px 0 #3a3a3c}
+  .ab-cta{background:#fff;color:#000}
+  .ab-photo{background:#3a3a3c}.ab-photo figcaption{background:#2c2c2e}
+  a{color:var(--blue)}
+}
