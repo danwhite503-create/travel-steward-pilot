@@ -233,7 +233,8 @@
     // Closed pilot: Supabase refuses a Google account whose email Daniel hasn't added
     // (sign-ups are off in the project), and the page asks for nothing beyond Google's basic sign-in.
     try {
-      const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
+      // Always show Google's account chooser (his phone, 18 Dec 06:27: no way to switch if the wrong account was picked).
+      const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: "select_account" } } });
       if (error) { store(PENDING); flash(explain(error), "bad"); }
     } catch (err) { store(PENDING); flash(explain(err), "bad"); }
   });
