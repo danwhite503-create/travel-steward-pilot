@@ -2096,3 +2096,47 @@ details.todo-bar>section ul{list-style:none;padding-left:0}
 #view-app [data-panel="about"]{overflow-x:visible;background:none}
 #about-host>main{max-width:none;margin:0;padding:0;width:auto}
 #view-app:has([data-panel="about"]:not([hidden])) .line-rail{display:none}
+
+/* ---------- Explore, cleaned up (his note 18 Dec 06:48): About's language, one line through stations ---------- */
+#view-app [data-panel="explore"]{padding-left:0;--fd-edge:max(16px, calc((100vw - 760px) / 2 + 16px));--fd-c:var(--red);--fd-k:var(--red);--fd-band:var(--bg)}
+#view-app [data-panel="explore"]::before{content:none}
+#view-app [data-panel="explore"] h2:first-of-type::before{content:none}
+#view-app:has([data-panel="explore"]:not([hidden])) .line-rail{display:none}
+[data-panel="explore"] .fd-sec{margin:0 calc(50% - 50vw);padding-left:calc(var(--fd-edge) + 40px);padding-right:var(--fd-edge)}
+[data-panel="explore"] .fd-sec::before{left:calc(var(--fd-edge) + 8px)}
+[data-panel="explore"] .fd-stop{left:calc(var(--fd-edge) - 4px)}
+.ex-hero{--fd-c:var(--red);--fd-k:var(--red);padding-top:36px;padding-bottom:40px}
+.ex-hero h2{font-size:clamp(2.4rem,9vw,3.6rem);line-height:1.02;letter-spacing:-.04em;margin:8px 0 12px}
+.ex-hero::before{top:80px}
+.ex-ask{margin-top:22px}
+.ex-box{background:var(--surface)}
+.fd-purple{--fd-c:var(--purple);--fd-k:#b48ae0}
+.ex-ideas{--fd-p:var(--red)}.ex-find{--fd-p:var(--yellow)}.ex-budget{--fd-p:var(--blue)}.ex-event{--fd-p:var(--green)}
+.ex-ideas.fd-red{--fd-c:var(--yellow);--fd-k:#f2c230}
+.ex-ideas::before,.ex-find::before,.ex-budget::before,.ex-event::before{background:linear-gradient(var(--fd-p) 0 71px,var(--fd-c) 71px)}
+.ex-list{gap:0}
+.ex-list li{border-bottom:1px solid var(--rule)}
+.fd-dark .ex-list li{border-color:#2c2c2e}
+.ex-stop{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:14px 0;background:none;border:0;color:inherit;text-align:left;cursor:pointer;font:inherit}
+.ex-stop-t{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ex-stop-t strong{font-size:1.08rem;line-height:1.25}
+.ex-stop-t span{font-size:var(--step--1);color:var(--muted)}
+.fd-dark .ex-stop-t span{color:#b8b8bc}
+.ex-stop-go{font-size:1.5rem;color:var(--fd-k);flex:none}
+.ex-more{margin-top:14px;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.ex-photo{display:block;position:relative;height:210px;border-radius:18px;overflow:hidden;margin:0 0 16px;background:var(--surface)}
+.ex-photo .montage{position:absolute;inset:0}
+.ex-go{border:0;cursor:pointer;width:100%}
+.fd-dark .ex-go{background:#fff;color:#0b0b0c}
+.ex-find p,.ex-event p{margin:0 0 6px;max-width:52ch}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .ex-hero,:root:not([data-theme=light]) .ex-budget{--fd-band:#2c2c2e}
+  :root:not([data-theme=light]) .ex-find{--fd-band:#000000;--fd-k:#7ea6ff}:root:not([data-theme=light]) .ex-budget{--fd-k:#6bbf8e}:root:not([data-theme=light]) .ex-hero{--fd-k:#ff7a66}
+  :root:not([data-theme=light]) [data-panel="explore"] .fd-sec+.fd-sec{box-shadow:inset 0 1px 0 #3a3a3c}
+  :root:not([data-theme=light]) .ex-box{background:#000}}
+:root[data-theme=dark] .ex-hero,:root[data-theme=dark] .ex-budget{--fd-band:#2c2c2e}
+:root[data-theme=dark] .ex-find{--fd-band:#000000;--fd-k:#7ea6ff}:root[data-theme=dark] .ex-budget{--fd-k:#6bbf8e}:root[data-theme=dark] .ex-hero{--fd-k:#ff7a66}
+
+/* On the Home Screen the status bar is see-through: a black strip behind it, so scrolled content never sits under the
+   clock (his screenshot 18 Dec 06:46). */
+@media (display-mode: standalone){body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:#000;z-index:50;pointer-events:none}}
+.fd-dark .ex-more{color:#fff}

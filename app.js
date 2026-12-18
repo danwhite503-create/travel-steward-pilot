@@ -596,9 +596,12 @@
         out.append(all);
       }
     });
-    // At the top at first; docked above the tab bar once its place has scrolled away, and back when it returns.
-    // Docked, the box moves out of the page into the app's own layer: a page can be mid-swipe (a transform), which would
-    // carry a fixed box with it. Its place keeps its height, so nothing jumps; focus stays in the box.
+    dockOnScroll(sec, box);
+    return sec;
+  }
+  // At the top at first; docked above the tab bar once its place has scrolled away, and back when it returns. Docked,
+  // the box moves out of the page into the app's own layer (a page mid-swipe is a transform, which would carry it).
+  function dockOnScroll(sec, box) {
     new IntersectionObserver(([en]) => {
       const dock = !en.isIntersecting && en.boundingClientRect.top < 0 && !sec.closest("[hidden]");
       if (dock === box.classList.contains("docked")) return;
@@ -608,7 +611,6 @@
       box.classList.toggle("docked", dock);
       if (typing) typing.focus({ preventScroll: true });
     }, { threshold: 0 }).observe(sec);
-    return sec;
   }
   const deskLine = (a) => a.type === "pref" ? a.line
     : a.type === "traveler" ? ((travelerRows || []).some((t) => foldName(t.first_name) === foldName(a.first_name)) ? "Update " : "Add ") + [a.first_name, a.last_name].filter(Boolean).join(" ")
@@ -2082,11 +2084,28 @@
     const f = $("#trip-new"); const x = f && f.querySelector("input[name=title]");
     if (x) { if (text) x.value = text.slice(0, 120); f.scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => x.focus(), 300); }
   }
+  // Explore (his note 18 Dec 06:48): Arlo's box up top, as on Team and You, then one line through four stations: ideas
+  // for the month, help finding somewhere, budget, and an event. Every tap starts a trip with Arlo on Trips; nothing is
+  // sent until he taps Start.
   {
-    const f = $("#explore-search");
-    if (f) f.addEventListener("submit", (e) => { e.preventDefault(); const v = $("#explore-where").value.replace(/\s+/g, " ").trim(); if (!v) return $("#explore-where").focus();
-      const nk = neverKept(v); if (nk) return flash("Not used: this looks like " + nk + ", which the pilot never keeps.", "bad");
-      $("#explore-where").value = ""; exploreStart(v); });
+    const host = $("#explore-ask");
+    if (host) {
+      const input = el("input", { type: "text", class: "dc-in", id: "explore-where", maxlength: "200", autocomplete: "off", placeholder: "Lisbon in spring, by train…", "aria-label": "Where to? Tell Arlo" });
+      const send = el("button", { type: "submit", class: "dc-send", "aria-label": "Start with Arlo" }, "↑");
+      const info = el("button", { type: "button", class: "dc-info", "aria-expanded": "false", "aria-label": "How this works" }, "i");
+      const form = el("form", { class: "dc-form", id: "explore-search", autocomplete: "off", role: "search" }, input, info, send);
+      const chips = el("div", { class: "dc-chips" }, ...["Lisbon in spring, by train", "A long weekend within 4 hours of home", "Somewhere quiet by the sea"].map((c) => { const b = el("button", { type: "button", class: "dc-chip" }, c); b.addEventListener("click", () => { input.value = c; input.focus(); }); return b; }));
+      const help = el("div", { class: "dc-help", hidden: "" }, ...[
+        ["What happens", "Your words open a new trip with Arlo on Trips, already typed in. Nothing is sent until you tap Start."],
+        ["What Arlo keeps to", "Trains first, no flights under 1,000 km where there's a surface option, and the day's carbon limit. Your preferences decide what's suggested first."],
+        ["Not sure where?", "Use Help me find somewhere below: Arlo suggests places by season, budget and feel."]].map(([h, t]) => el("div", { class: "dc-h" }, el("strong", {}, h), el("p", {}, t))));
+      const box = el("div", { class: "dc-box ex-box" }, form, chips, help);
+      info.addEventListener("click", () => { help.hidden = !help.hidden; info.setAttribute("aria-expanded", String(!help.hidden)); });
+      form.addEventListener("submit", (e) => { e.preventDefault(); const v = input.value.replace(/\s+/g, " ").trim(); if (!v) return input.focus();
+        const nk = neverKept(v); if (nk) return flash("Not used: this looks like " + nk + ", which the pilot never keeps.", "bad");
+        input.value = ""; exploreStart(v); });
+      host.append(box); dockOnScroll(host, box);
+    }
   }
   // About, in the app: the story from about.html (one source), its own styles scoped to the panel (about-app.css).
   let aboutLoaded = null;
@@ -2100,30 +2119,30 @@
     }).catch(() => { aboutLoaded = null; host.replaceChildren(el("p", { class: "muted ab-fail" }, "The story didn't load. ", el("a", { href: "about.html" }, "Open it on its own page"), ".")); });
     return aboutLoaded;
   }
+  const station = (cls, kicker, title, ...kids) => el("section", { class: "fd-sec " + cls }, el("span", { class: "fd-stop", "aria-hidden": "true" }), el("p", { class: "fd-kicker" }, kicker), el("h3", {}, title), ...kids);
+  const stopRow = (title, sub, go) => el("li", {}, el("button", { type: "button", class: "ex-stop", onclick: go }, el("span", { class: "ex-stop-t" }, el("strong", {}, title), sub ? el("span", {}, sub) : null), el("span", { class: "ex-stop-go", "aria-hidden": "true" }, "›")));
   function paintExplore() {
     const box = $("#explore-body"); if (!box) return;
     const m = new Date().getMonth(), month = new Date().toLocaleString("en-US", { month: "long" });
-    const ideas = el("div", { class: "ex-chips", role: "group", "aria-label": "Ideas for " + month });
-    const fill = () => ideas.replaceChildren(...shuffle(SEASON[m]).slice(0, 4).map((c) => el("button", { type: "button", class: "ex-chip", onclick: () => exploreStart("Something like: " + c.charAt(0).toLowerCase() + c.slice(1)) }, c)),
-      el("button", { type: "button", class: "ex-chip more", onclick: fill, "aria-label": "Show more ideas" }, "More ideas"));
+    const ideas = el("ol", { class: "fd-list ex-list", "aria-label": "Ideas for " + month });
+    const fill = () => ideas.replaceChildren(...shuffle(SEASON[m]).slice(0, 4).map((c) => stopRow(c, "Ask Arlo", () => exploreStart("Something like: " + c.charAt(0).toLowerCase() + c.slice(1)))));
     fill();
-    const budget = el("div", { class: "ex-chips", role: "group", "aria-label": "Budget" }, ...BUDGET.map(([label, words]) => el("button", { type: "button", class: "ex-chip", onclick: () => exploreStart("Somewhere " + words) }, label)));
-    // The discovery card, moved from Trips: a montage of rail journeys, and Arlo's "help me find somewhere".
-    const disc = el("span", { class: "hero-photo disc-photo ph-empty", "aria-hidden": "true" });
+    // Help me find somewhere: rail journeys behind it, credited, the way About carries its photos.
+    const disc = el("span", { class: "hero-photo disc-photo ex-photo ph-empty", "aria-hidden": "true" });
     if (trips.length) {
-      disc._fill = async () => { if (fillMontage(disc, await Promise.all(DISCOVER_SCENES.map((p) => photosFor({ place: p, scenic: true, trip_id: trips[0].id }).then((r) => ({ p, r })))), 3)) disc.classList.add("tinted", "tint-blue"); };
+      disc._fill = async () => { if (fillMontage(disc, await Promise.all(DISCOVER_SCENES.map((p) => photosFor({ place: p, scenic: true, trip_id: trips[0].id }).then((r) => ({ p, r })))), 3)) disc.classList.add("tinted"); };
       if (photoSeen) photoSeen.observe(disc); else disc._fill();
     }
-    const card = el("button", { type: "button", class: "link idea-card discover-card", onclick: () => exploreStart("", "explore") },
-      disc,
-      el("span", { class: "idea-top" }, el("span", { class: "idea-eyebrow" }, "Exploring ideas"), el("span", { class: "idea-title" }, "Help me find somewhere")),
-      el("span", { class: "idea-foot" }, el("span", { class: "idea-meta" }, "Arlo suggests places by season, budget and feel"), el("span", { class: "idea-open", "aria-hidden": "true" }, "Explore")));
-    const event = el("button", { type: "button", class: "ex-row", onclick: () => exploreStart("", "event") }, el("span", {}, el("strong", {}, "Planning around an event?"), el("span", { class: "muted small" }, "A festival, a match, a concert or a show: Arlo builds the trip around it")), el("span", { "aria-hidden": "true" }, "›"));
+    const BUDGET_WHY = { Shoestring: "Hostels and guesthouses, regional trains, free museums", "Mid-range": "Independent hotels, intercity trains, a dinner out", Treat: "A special stay, first class by rail, one meal to remember" };
     box.replaceChildren(
-      el("section", { class: "ex-sec" }, el("h3", { class: "home-h" }, "Ideas for " + month), el("p", { class: "muted small ex-note" }, "Kept to the trip rules: trains first, and the day's carbon limit."), ideas),
-      el("section", { class: "ex-sec" }, card),
-      el("section", { class: "ex-sec" }, el("h3", { class: "home-h" }, "By budget"), budget),
-      el("section", { class: "ex-sec" }, event));
+      station("fd-dark fd-red ex-ideas", "This month", "Ideas for " + month, ideas,
+        el("button", { type: "button", class: "link ex-more", onclick: fill }, "More ideas")),
+      station("fd-blue ex-find", "Not sure where?", "Help me find somewhere", disc,
+        el("p", {}, "Arlo suggests places by season, budget and feel, and says what each costs in time and carbon."),
+        el("button", { type: "button", class: "fd-go ex-go", onclick: () => exploreStart("", "explore") }, "Start exploring")),
+      station("fd-green ex-budget", "By budget", "What do you want to spend?", el("ol", { class: "fd-list ex-list" }, ...BUDGET.map(([label, words]) => stopRow(label, BUDGET_WHY[label], () => exploreStart("Somewhere " + words))))),
+      station("fd-dark fd-purple ex-event", "Around an event", "Planning around something?", el("p", {}, "A festival, a match, a concert or a show: Arlo builds the trip around it."),
+        el("button", { type: "button", class: "fd-go ex-go", onclick: () => exploreStart("", "event") }, "Plan around an event")));
   }
 
   {   // New trip: the start form below (Arlo, or the plain form without the live steward)

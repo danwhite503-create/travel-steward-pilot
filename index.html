@@ -17,18 +17,18 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
 <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261218c">
-<link rel="stylesheet" href="about-app.css?v=20261218c">
+<link rel="stylesheet" href="style.css?v=20261218d">
+<link rel="stylesheet" href="about-app.css?v=20261218d">
 <script src="config.js"></script>
 <script src="vendor/supabase-js-2.45.4/supabase.js"></script>
 <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
-<script src="avatar.js?v=20261218c" defer></script>
-<script src="team.js?v=20261218c" defer></script>
-<script src="cities.js?v=20261218c" defer></script>
-<script src="citylayers.js?v=20261218c" defer></script>
-<script src="storyart.js?v=20261218c" defer></script>
-<script src="storymap.js?v=20261218c" defer></script>
-<script src="app.js?v=20261218c" defer></script>
+<script src="avatar.js?v=20261218d" defer></script>
+<script src="team.js?v=20261218d" defer></script>
+<script src="cities.js?v=20261218d" defer></script>
+<script src="citylayers.js?v=20261218d" defer></script>
+<script src="storyart.js?v=20261218d" defer></script>
+<script src="storymap.js?v=20261218d" defer></script>
+<script src="app.js?v=20261218d" defer></script>
 </head>
 <body>
 <div id="draft-banner" class="banner" hidden>Draft: this notice hasn't been approved yet, so sign-up is off.</div>
@@ -134,15 +134,16 @@
 
     <!-- Explore (his pick 17 Dec 17:21, from the mockups): where to next, ideas for the season, and Arlo's help finding somewhere. -->
     <div data-panel="explore" hidden>
-      <p class="coll-eyebrow page-eyebrow">Find your next trip</p>
-      <h2 class="page-title">Explore</h2>
-      <form id="explore-search" class="ex-search" autocomplete="off" role="search">
-        <label class="sr-only" for="explore-where">Where to?</label>
-        <span class="ex-glass" aria-hidden="true">⌕</span>
-        <input id="explore-where" name="where" maxlength="200" placeholder="Where to? A city, a region or a feeling">
-        <button type="submit" class="ex-go">Go</button>
-      </form>
-      <div id="explore-body" class="trips-home"></div>
+      <!-- Explore, cleaned up (his note 18 Dec 06:48): the About page's language, one line through stations, and
+           Airbnb's single search up top, which here is Arlo's box. Painted by paintExplore(). -->
+      <section class="fd-sec fd-hero ex-hero" aria-labelledby="ex-title">
+        <span class="fd-stop" aria-hidden="true"></span>
+        <p class="fd-kicker">Find your next trip</p>
+        <h2 id="ex-title">Where next?</h2>
+        <p class="lede">Tell Arlo a city, a season or a feeling. He plans it trains first, within your values.</p>
+        <div class="ex-ask" id="explore-ask"></div>
+      </section>
+      <div id="explore-body"></div>
     </div>
 
     <div data-panel="trips">
