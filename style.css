@@ -2081,6 +2081,11 @@ details.todo-bar>section ul{list-style:none;padding-left:0}
 .page-title{font:800 clamp(2rem,7vw,2.6rem)/1.05 var(--board);letter-spacing:-.005em}
 [data-panel=explore]>.page-title{margin:0 0 8px}[data-panel=explore]>.page-eyebrow{margin:8px 0 2px}
 
+/* ---------- On the Home Screen (route 1, his go 17 Dec 23:05) ---------- */
+/* Full screen, the status bar sits over the black sign band: the band grows by the notch's height so nothing hides
+   under the clock. Safari's address bar is gone, so the tab bar sits on the home indicator's margin alone. */
+.sign{padding-top:env(safe-area-inset-top)}
+@media (display-mode: standalone){body{overscroll-behavior-y:none}}
 /* About in the app (his ask 17 Dec 22:56): full width like the stand-alone page; its own line, not the app's. */
 #view-app [data-panel="about"]{padding-left:0;--pl:var(--yellow)}
 #view-app [data-panel="about"]::before{content:none}
