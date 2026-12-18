@@ -2140,3 +2140,25 @@ details.todo-bar>section ul{list-style:none;padding-left:0}
    clock (his screenshot 18 Dec 06:46). */
 @media (display-mode: standalone){body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:#000;z-index:50;pointer-events:none}}
 .fd-dark .ex-more{color:#fff}
+
+/* ---------- See and pick your team (his ask 18 Dec 10:37) ---------- */
+.dc-pick{margin:0 0 10px}
+.dc-pick-h{margin:2px 4px 8px;font:600 13px/1.2 var(--board);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.dc-team{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 6px;scroll-snap-type:x proximity}
+.dc-team::-webkit-scrollbar{display:none}
+.dc-mate{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:64px;padding:6px 2px;border:0;background:none;color:var(--ink);cursor:pointer;border-radius:14px;scroll-snap-align:start}
+.dc-mate .face{width:46px;height:46px;border-radius:50%;overflow:hidden;display:block;background:var(--bg);box-shadow:0 0 0 2px var(--rule)}
+.dc-mate .face svg{width:100%;height:100%;display:block}
+.dc-mate[aria-checked=true] .face{box-shadow:0 0 0 3px var(--ink)}
+.dc-mate[aria-checked=true] .dc-mate-n{font-weight:800}
+.dc-mate-n{font:600 12px/1.1 var(--sans)}
+.dc-who{margin:2px 4px 0;font-size:var(--step--1);color:var(--muted)}
+.dc-who strong{color:var(--ink)}
+.team .knows{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--bg)}
+.team .knows-h{margin:0;font-weight:700;font-size:var(--step--1)}
+.team .knows ul{margin:6px 0 0;padding-left:18px;font-size:var(--step--1)}
+.team .knows li{margin:2px 0}
+.team .tell{margin-top:10px;border:1px solid var(--rule);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 14px;font:700 var(--step--1) var(--sans);cursor:pointer;min-height:36px}
+.team .tell:hover{border-color:var(--ink)}
+.dc-box.docked .dc-pick{display:none}
+.team .knows li{display:list-item;background:none;border:0;padding:0;margin:2px 0;grid-template-columns:none}

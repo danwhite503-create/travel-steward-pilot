@@ -303,6 +303,7 @@
     for (const p of $$("[data-panel]")) p.hidden = p.dataset.panel !== b.dataset.tab;
     if (b.dataset.tab === "profile" && user) paintPoints();   // the You tab's wallet stays current with edits made in a trip
     if (b.dataset.tab === "profile" && user) loadTravellers();   // Travelers, on You, current on open (a notice or store change shows here)
+    undockAll();
     if (b.dataset.tab === "explore") paintExplore();
     if (b.dataset.tab === "profile" || b.dataset.tab === "about") loadAbout();   // ready before the swipe from You
   });
@@ -538,7 +539,7 @@
   // day's count; the last six turns of each box live only in this page.
   const DESK = {
     team: { ph: "Tell a teammate what you like…", chips: ["Tell Amara: independent hotels under $250", "Tell Mateo: no tasting menus", "Tell Giulia: quiet coach on long trains"],
-      help: [["Change a teammate's preferences", "Name them and say what you like: \"Tell Amara: breakfast out, at a local spot.\" It's saved as a line in the preferences that teammate reads, under Preferences in More."],
+      help: [["Change a teammate's preferences", "Pick them in Your team, or name them: \"Tell Amara: breakfast out, at a local spot.\" It's saved as a line in the preferences that teammate reads, shown on their card below and under Preferences in More. Their recommendations use it from the next plan."],
         ["What a preference can't change", "It changes what's suggested first, never what's disclosed, and never the firm rules: rail first, no flights under 1,000 km where there's a surface option, the daily carbon limit, the rental rule, and an easy arrival day."],
         ["Amara's settings", "Her price, kind of place, walk to a station and more are also set by hand under her card's settings."]] },
     travelers: { ph: "Add or update a traveler…", chips: ["Add my partner Sam, British", "Ally's passport expires 2031-05-20", "Add my friend Chrissy from Chicago"],
@@ -555,17 +556,53 @@
   const DESK_COMMON = [["Nothing saves until you tap Save", "Arlo proposes each change as a card. Save writes it with your sign-in; Undo takes it back. Arlo never books, buys or sends."],
     ["What Arlo reads", "Your message, the last few lines in this box, your travelers' names, nationalities and whether a passport date is set, your programmes' names and tiers, your preference lines and your home city. Never contact details or balances. Messages here count toward the day's 40."]];
   const deskHist = { team: [], travelers: [], you: [] };
+  // See and pick your team (his ask 18 Dec 10:37): on Team, the box opens on a row of the teammates; picking one sends
+  // what he says to that teammate's preferences, which is what their recommendations read from the next plan on.
+  const AGENT_TRY = {
+    steward: ["Keep first days light", "Fewer, longer stays", "Ask before early starts"],
+    rail: ["Quiet coach on long trains", "First class over 3 hours", "No changes under 15 minutes"],
+    air: ["Aisle seat, nonstop only", "No red-eyes", "One alliance when it's close"],
+    stay: ["Independent hotels under $250", "A bathtub when possible", "Walkable to a station"],
+    dining: ["No tasting menus", "Natural wine bars", "Early dinners, 6 to 7 pm"],
+    events: ["Live music when it's on", "A match over a museum", "Skip the big festivals"],
+    around: ["Bike over taxi under 5 km", "Day passes when they pay off", "Walk up to 30 minutes"],
+    impact: ["Keep well under the carbon limit", "Away from the crowds", "Locally owned first"],
+    booking: ["Pay later when the rate allows", "Free cancellation first", "Remind me 3 days before"],
+    suitcase: ["Carry-on only", "I run most mornings", "Plan a laundry stop midway"] };
+  let deskAgent = null, pickAgent = () => {};
   function deskChat(page) {
     const d = DESK[page];
-    const input = el("input", { type: "text", class: "dc-in", maxlength: "700", autocomplete: "off", placeholder: d.ph, "aria-label": "Ask or tell Arlo" });
+    const input = el("input", { type: "text", class: "dc-in", maxlength: "700", autocomplete: "off", placeholder: d.ph, "aria-label": "Ask or tell an agent" });
     const send = el("button", { type: "submit", class: "dc-send", "aria-label": "Send" }, "↑");
     const info = el("button", { type: "button", class: "dc-info", "aria-expanded": "false", "aria-label": "How this works" }, "i");
     const form = el("form", { class: "dc-form", autocomplete: "off" }, input, info, send);
     const chips = el("div", { class: "dc-chips" }, ...d.chips.map((c) => { const b = el("button", { type: "button", class: "dc-chip" }, c); b.addEventListener("click", () => { input.value = c; input.focus(); }); return b; }));
     const out = el("div", { class: "dc-out", "aria-live": "polite" });
     const help = el("div", { class: "dc-help", hidden: "" }, ...d.help.concat(DESK_COMMON).map(([h, t]) => el("div", { class: "dc-h" }, el("strong", {}, h), el("p", {}, t))));
-    const box = el("div", { class: "dc-box" }, form, chips, out, help);
-    const sec = el("section", { class: "desk-chat", "data-desk": page, "aria-label": "Ask or tell Arlo" }, box);
+    const kids = [form, chips, out, help];
+    const T = window.TravelTeam;
+    if (page === "team" && T) {
+      const who = el("p", { class: "dc-who" });
+      const row = el("div", { class: "dc-team", role: "radiogroup", "aria-label": "Your team: pick who to tell" });
+      const fill = (key) => {
+        const m = key && T.TEAM.find((x) => x.key === key);
+        who.replaceChildren(m ? el("span", {}, "Telling ", el("strong", {}, m.name), ", " + m.role.toLowerCase() + ". Their next recommendations use it.") : el("span", {}, "Pick a teammate, or name one in what you say."));
+        input.placeholder = m ? "Tell " + m.name + " what you like…" : d.ph;
+        chips.replaceChildren(...(m ? AGENT_TRY[key] : d.chips).map((c) => { const b = el("button", { type: "button", class: "dc-chip" }, c); b.addEventListener("click", () => { input.value = c; input.focus(); }); return b; }));
+        for (const b of row.children) b.setAttribute("aria-checked", String(b.dataset.agent === key));
+      };
+      for (const m of T.TEAM.filter((x) => AGENT_TRY[x.key])) {
+        const face = el("span", { class: "face" }); face.innerHTML = T.svg(m.key);
+        const b = el("button", { type: "button", role: "radio", class: "dc-mate", "data-agent": m.key, "aria-checked": "false", "aria-label": m.name + ", " + m.role }, face, el("span", { class: "dc-mate-n" }, m.name));
+        b.addEventListener("click", () => { deskAgent = deskAgent === m.key ? null : m.key; fill(deskAgent); });
+        row.append(b);
+      }
+      pickAgent = (key) => { deskAgent = key; fill(key); const sec = $("[data-desk=team]"); if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => input.focus({ preventScroll: true }), 350); };
+      fill(null);
+      kids.unshift(el("div", { class: "dc-pick" }, el("p", { class: "dc-pick-h" }, "Your team"), row, who));
+    }
+    const box = el("div", { class: "dc-box" }, ...kids);
+    const sec = el("section", { class: "desk-chat", "data-desk": page, "aria-label": "Ask or tell an agent" }, box);
     info.addEventListener("click", () => { help.hidden = !help.hidden; info.setAttribute("aria-expanded", String(!help.hidden)); });
     let busy = false;
     form.addEventListener("submit", async (e) => {
@@ -574,7 +611,7 @@
       const nk = neverKept(text);
       if (nk) { out.replaceChildren(el("p", { class: "dc-note bad" }, "Not sent: this looks like " + nk + ", which the pilot never keeps. Reword it and try again.")); return; }
       busy = true; send.disabled = true; out.replaceChildren(el("p", { class: "dc-you" }, text), el("p", { class: "dc-note" }, "Arlo is thinking…"));
-      const { data, error } = await sb.functions.invoke("steward-chat", { body: { scope: "desk", page, text, history: deskHist[page].slice(-6) } });
+      const { data, error } = await sb.functions.invoke("steward-chat", { body: { scope: "desk", page, text, history: deskHist[page].slice(-6), ...(page === "team" && deskAgent ? { agent: deskAgent } : {}) } });
       busy = false; send.disabled = false;
       if (error) {
         const st = error.context && error.context.status;
@@ -601,16 +638,21 @@
   }
   // At the top at first; docked above the tab bar once its place has scrolled away, and back when it returns. Docked,
   // the box moves out of the page into the app's own layer (a page mid-swipe is a transform, which would carry it).
+  const dockers = [];
+  // A page switch puts every docked box back in its place: an observer only fires on a change, and a box docked on one
+  // tab would otherwise stay up over the next (seen on Explore with Team's box, 18 Dec).
+  function undockAll() { for (const f of dockers) f(false); }
   function dockOnScroll(sec, box) {
-    new IntersectionObserver(([en]) => {
-      const dock = !en.isIntersecting && en.boundingClientRect.top < 0 && !sec.closest("[hidden]");
+    const set = (dock) => {
       if (dock === box.classList.contains("docked")) return;
       const typing = box.contains(document.activeElement) ? document.activeElement : null;
       if (dock) { sec.style.minHeight = sec.offsetHeight + "px"; ($("#view-app") || document.body).append(box); }
       else { sec.append(box); sec.style.minHeight = ""; }
       box.classList.toggle("docked", dock);
       if (typing) typing.focus({ preventScroll: true });
-    }, { threshold: 0 }).observe(sec);
+    };
+    dockers.push(set);
+    new IntersectionObserver(([en]) => set(!en.isIntersecting && en.boundingClientRect.top < 0 && !sec.closest("[hidden]")), { threshold: 0 }).observe(sec);
   }
   const deskLine = (a) => a.type === "pref" ? a.line
     : a.type === "traveler" ? ((travelerRows || []).some((t) => foldName(t.first_name) === foldName(a.first_name)) ? "Update " : "Add ") + [a.first_name, a.last_name].filter(Boolean).join(" ")
@@ -699,6 +741,8 @@
     const card = (m, cls) => {
       const face = el("span", { class: "face" }); face.innerHTML = T.svg(m.key);
       const body = el("div", { class: "member-body" }, el("p", { class: "role" }, m.role), el("span", { class: "who" }, m.name), el("p", { class: "does" }, m.does));
+      // What this teammate knows about you (his ask 18 Dec 10:37): their preference lines, and a way to tell them more.
+      if (AGENT_TRY[m.key]) body.append(el("div", { class: "knows", "data-knows": m.key }), el("button", { type: "button", class: "tell", onclick: () => pickAgent(m.key) }, "Tell " + m.name));
       if (AGENT_LEVERS[m.key]) body.append(leverSheet(m));
       return el("li", { class: "member " + cls + " tm-" + m.key }, face, body);
     };
@@ -1836,6 +1880,7 @@
     if (error) return flash(explain(error), "bad");
     const by = Object.fromEntries((data || []).map((r) => [r.section, r.items || []]));
     ready.prefSections = new Set(Object.keys(by).filter((k) => (by[k] || []).length)); paintReady();
+    paintKnows(by);
     const wrap = $("#prefs-wrap"); wrap.replaceChildren();
     for (const [key, label] of SECTIONS) {
       const ta = el("textarea", { rows: "3", maxlength: "2000", "aria-label": label });
@@ -1850,6 +1895,18 @@
         flash("Saved.", "ok"); items.length ? ready.prefSections.add(key) : ready.prefSections.delete(key); paintReady();
       });
       wrap.append(form);
+    }
+  }
+
+  // Each teammate's card lists the preference lines written for them ("Amara: …", from this box or by hand).
+  function paintKnows(by) {
+    const T = window.TravelTeam; if (!T) return;
+    for (const box of $$("[data-knows]")) {
+      const m = T.TEAM.find((x) => x.key === box.dataset.knows); if (!m) continue;
+      const pre = m.name.toLowerCase() + ":";
+      const lines = Object.values(by).flat().map((i) => (typeof i === "string" ? i : (i && i.label) || "")).filter((l) => l.toLowerCase().startsWith(pre)).map((l) => l.slice(pre.length).trim()).filter(Boolean);
+      box.replaceChildren(...(lines.length ? [el("p", { class: "knows-h" }, "What " + m.name + " knows about you"), el("ul", {}, ...lines.slice(0, 6).map((l) => el("li", {}, l))), lines.length > 6 ? el("p", { class: "muted small" }, "and " + (lines.length - 6) + " more, under Preferences in More") : ""]
+        : [el("p", { class: "knows-h muted" }, "Nothing told to " + m.name + " yet.")]));
     }
   }
 
@@ -2090,15 +2147,15 @@
   {
     const host = $("#explore-ask");
     if (host) {
-      const input = el("input", { type: "text", class: "dc-in", id: "explore-where", maxlength: "200", autocomplete: "off", placeholder: "Lisbon in spring, by train…", "aria-label": "Where to? Tell Arlo" });
-      const send = el("button", { type: "submit", class: "dc-send", "aria-label": "Start with Arlo" }, "↑");
+      const input = el("input", { type: "text", class: "dc-in", id: "explore-where", maxlength: "200", autocomplete: "off", placeholder: "Lisbon in spring, by train…", "aria-label": "Where to? Ask an agent" });
+      const send = el("button", { type: "submit", class: "dc-send", "aria-label": "Ask an agent" }, "↑");
       const info = el("button", { type: "button", class: "dc-info", "aria-expanded": "false", "aria-label": "How this works" }, "i");
       const form = el("form", { class: "dc-form", id: "explore-search", autocomplete: "off", role: "search" }, input, info, send);
       const chips = el("div", { class: "dc-chips" }, ...["Lisbon in spring, by train", "A long weekend within 4 hours of home", "Somewhere quiet by the sea"].map((c) => { const b = el("button", { type: "button", class: "dc-chip" }, c); b.addEventListener("click", () => { input.value = c; input.focus(); }); return b; }));
       const help = el("div", { class: "dc-help", hidden: "" }, ...[
-        ["What happens", "Your words open a new trip with Arlo on Trips, already typed in. Nothing is sent until you tap Start."],
-        ["What Arlo keeps to", "Trains first, no flights under 1,000 km where there's a surface option, and the day's carbon limit. Your preferences decide what's suggested first."],
-        ["Not sure where?", "Use Help me find somewhere below: Arlo suggests places by season, budget and feel."]].map(([h, t]) => el("div", { class: "dc-h" }, el("strong", {}, h), el("p", {}, t))));
+        ["What happens", "Your words open a new trip on Trips, already typed in for your agents. Nothing is sent until you tap Start."],
+        ["What every agent keeps to", "Trains first, no flights under 1,000 km where there's a surface option, and the day's carbon limit. Your preferences decide what's suggested first."],
+        ["Not sure where?", "Use Help me find somewhere below: an agent suggests places by season, budget and feel."]].map(([h, t]) => el("div", { class: "dc-h" }, el("strong", {}, h), el("p", {}, t))));
       const box = el("div", { class: "dc-box ex-box" }, form, chips, help);
       info.addEventListener("click", () => { help.hidden = !help.hidden; info.setAttribute("aria-expanded", String(!help.hidden)); });
       form.addEventListener("submit", (e) => { e.preventDefault(); const v = input.value.replace(/\s+/g, " ").trim(); if (!v) return input.focus();
@@ -2125,7 +2182,7 @@
     const box = $("#explore-body"); if (!box) return;
     const m = new Date().getMonth(), month = new Date().toLocaleString("en-US", { month: "long" });
     const ideas = el("ol", { class: "fd-list ex-list", "aria-label": "Ideas for " + month });
-    const fill = () => ideas.replaceChildren(...shuffle(SEASON[m]).slice(0, 4).map((c) => stopRow(c, "Ask Arlo", () => exploreStart("Something like: " + c.charAt(0).toLowerCase() + c.slice(1)))));
+    const fill = () => ideas.replaceChildren(...shuffle(SEASON[m]).slice(0, 4).map((c) => stopRow(c, "Ask an agent", () => exploreStart("Something like: " + c.charAt(0).toLowerCase() + c.slice(1)))));
     fill();
     // Help me find somewhere: rail journeys behind it, credited, the way About carries its photos.
     const disc = el("span", { class: "hero-photo disc-photo ex-photo ph-empty", "aria-hidden": "true" });
@@ -2138,10 +2195,10 @@
       station("fd-dark fd-red ex-ideas", "This month", "Ideas for " + month, ideas,
         el("button", { type: "button", class: "link ex-more", onclick: fill }, "More ideas")),
       station("fd-blue ex-find", "Not sure where?", "Help me find somewhere", disc,
-        el("p", {}, "Arlo suggests places by season, budget and feel, and says what each costs in time and carbon."),
+        el("p", {}, "Ask an agent: they suggest places by season, budget and feel, and say what each costs in time and carbon."),
         el("button", { type: "button", class: "fd-go ex-go", onclick: () => exploreStart("", "explore") }, "Start exploring")),
       station("fd-green ex-budget", "By budget", "What do you want to spend?", el("ol", { class: "fd-list ex-list" }, ...BUDGET.map(([label, words]) => stopRow(label, BUDGET_WHY[label], () => exploreStart("Somewhere " + words))))),
-      station("fd-dark fd-purple ex-event", "Around an event", "Planning around something?", el("p", {}, "A festival, a match, a concert or a show: Arlo builds the trip around it."),
+      station("fd-dark fd-purple ex-event", "Around an event", "Planning around something?", el("p", {}, "A festival, a match, a concert or a show: ask an agent to build the trip around it."),
         el("button", { type: "button", class: "fd-go ex-go", onclick: () => exploreStart("", "event") }, "Plan around an event")));
   }
 
