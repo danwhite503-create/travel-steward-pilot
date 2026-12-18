@@ -303,6 +303,7 @@
     if (b.dataset.tab === "profile" && user) paintPoints();   // the You tab's wallet stays current with edits made in a trip
     if (b.dataset.tab === "profile" && user) loadTravellers();   // Travelers, on You, current on open (a notice or store change shows here)
     if (b.dataset.tab === "explore") paintExplore();
+    if (b.dataset.tab === "profile" || b.dataset.tab === "about") loadAbout();   // ready before the swipe from You
   });
 
   // A bar at the foot of the screen on a phone (his ask 14 Dec 13:01, from the mockup; Apple-style, five places at most):
@@ -377,10 +378,12 @@
       sheet.append(b);
     }
     // About (his ask 16 Dec 19:30): the brand page, its own file, opened from More.
-    sheet.append(el("a", { href: "about.html", role: "menuitem", class: "more-link" }, "About Travel Steward"));
+    { const a = el("a", { href: "about.html", role: "menuitem", class: "more-link" }, "About Travel Steward");
+      a.addEventListener("click", (e) => { e.preventDefault(); sheet.hidden = true; more.setAttribute("aria-expanded", "false"); tab("about").click(); window.scrollTo({ top: 0, behavior: "instant" }); });
+      sheet.append(a); }
     const mark = () => {
       const on = (top.querySelector('[aria-selected="true"]') || {}).dataset || {};
-      for (const b of bar.querySelectorAll("button")) b.setAttribute("aria-current", String(b.dataset.go === on.tab || (b.dataset.go === "more" && (on.tab === "prefs" || on.tab === "data")) ? "page" : "false"));
+      for (const b of bar.querySelectorAll("button")) b.setAttribute("aria-current", String(b.dataset.go === on.tab || (b.dataset.go === "more" && (on.tab === "prefs" || on.tab === "data" || on.tab === "about")) ? "page" : "false"));
       route();
     };
     // The page's left line runs into the bar and along it to the station you're on (Nav A, his pick 16 Dec 21:45): the
@@ -417,10 +420,10 @@
     // Swipe between the main places too (his ask 16 Dec 15:28): Trips, Team, Travelers, You, as on the bar. Not inside an
     // open trip (its own tabs swipe).
     // Past You, the About page (his ask 16 Dec 21:33: "swipe in and out of the about page"); it swipes back to here.
+    // About is a page of the app now (his ask 17 Dec 22:56): the same slide as every other tab, and back to You.
     const order = items.map(([k]) => k).filter((k) => tab(k)).concat(["about"]);
     try { const back = sessionStorage.getItem("ts.returnTab"); if (back && tab(back)) { sessionStorage.removeItem("ts.returnTab"); tab(back).click(); } } catch (e) { /* no storage */ }
     swipePager($$("[data-panel]"), (pn) => pn.dataset.panel, () => order, (k) => {
-      if (k === "about") { try { sessionStorage.setItem("ts.returnTab", "profile"); } catch (e) { /* no storage */ } location.href = "about.html"; return; }
       sheet.hidden = true; tab(k).click(); window.scrollTo({ top: 0, behavior: "instant" }); },
       "#trip-detail, input, textarea, select, iframe, .leaflet-container, .story-wrap, [data-noswipe], .more-sheet");
     document.addEventListener("click", (e) => { if (!sheet.hidden && !e.target.closest(".more-sheet, [data-go=more]")) { sheet.hidden = true; more.setAttribute("aria-expanded", "false"); } });
@@ -2083,6 +2086,18 @@
     if (f) f.addEventListener("submit", (e) => { e.preventDefault(); const v = $("#explore-where").value.replace(/\s+/g, " ").trim(); if (!v) return $("#explore-where").focus();
       const nk = neverKept(v); if (nk) return flash("Not used: this looks like " + nk + ", which the pilot never keeps.", "bad");
       $("#explore-where").value = ""; exploreStart(v); });
+  }
+  // About, in the app: the story from about.html (one source), its own styles scoped to the panel (about-app.css).
+  let aboutLoaded = null;
+  function loadAbout() {
+    const host = $("#about-host"); if (!host || aboutLoaded) return aboutLoaded;
+    aboutLoaded = fetch("about.html", { cache: "no-cache" }).then((r) => r.ok ? r.text() : Promise.reject(r.status)).then((html) => {
+      const doc = new DOMParser().parseFromString(html, "text/html"), main = doc.querySelector(".ab main");
+      if (!main) throw "no story";
+      for (const x of main.querySelectorAll("script, a[href='index.html']")) x.remove();
+      host.replaceChildren(document.importNode(main, true));
+    }).catch(() => { aboutLoaded = null; host.replaceChildren(el("p", { class: "muted ab-fail" }, "The story didn't load. ", el("a", { href: "about.html" }, "Open it on its own page"), ".")); });
+    return aboutLoaded;
   }
   function paintExplore() {
     const box = $("#explore-body"); if (!box) return;

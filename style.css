@@ -2080,3 +2080,14 @@ details.todo-bar>section ul{list-style:none;padding-left:0}
 
 .page-title{font:800 clamp(2rem,7vw,2.6rem)/1.05 var(--board);letter-spacing:-.005em}
 [data-panel=explore]>.page-title{margin:0 0 8px}[data-panel=explore]>.page-eyebrow{margin:8px 0 2px}
+
+/* About in the app (his ask 17 Dec 22:56): full width like the stand-alone page; its own line, not the app's. */
+#view-app [data-panel="about"]{padding-left:0;--pl:var(--yellow)}
+#view-app [data-panel="about"]::before{content:none}
+#about-host{margin:0 calc(50% - 50vw)}
+#about-host main>.ab-sec:first-child{padding-top:40px}
+.ab-fail{padding:24px 16px}
+#view-app [data-panel="about"] h2:first-of-type::before{content:none}
+#view-app [data-panel="about"]{overflow-x:visible;background:none}
+#about-host>main{max-width:none;margin:0;padding:0;width:auto}
+#view-app:has([data-panel="about"]:not([hidden])) .line-rail{display:none}
