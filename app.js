@@ -1184,7 +1184,8 @@
   async function paintPlaces() { await paintPlacesIn("food"); await paintPlacesIn("culture"); }
   // The Places map (D-585 stage 4, Apple MapKit JS): on once his MapKit token is in config.js and notice v9 is in force,
   // since the map sends each place's name and address to Apple to find it.
-  const mapOn = () => !!CFG.MAPKIT_TOKEN && noticeAtLeast(9);
+  // The Apple map waits for the notice that names Apple (v11, not yet approved): v9 and v10 don't (18 Dec, his token in).
+  const mapOn = () => !!CFG.MAPKIT_TOKEN && noticeAtLeast(11);
   function tripCities(t) {
     // The brief's places first (his screenshot 16 Dec 14:30: a trip named "TEST H" offered "TEST H" as the city); the
     // trip's name only when the brief has none.

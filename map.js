@@ -9,6 +9,9 @@
   const say = (t) => { msg.textContent = t; msg.hidden = !t; };
   if (window.parent === window) { say("Open the map from the Places tab."); return; }
   if (!CFG.MAPKIT_TOKEN) { say("The map isn't set up yet."); return; }
+  // Nothing goes to Apple before the notice names it (v11; 18 Dec): checked here too, for a direct visit to this page.
+  { const m = /^pilot-(\d{4})-(\d{2})-v(\d+)$/.exec(String(CFG.NOTICE_VERSION || ""));
+    if (!m || !(m[1] + m[2] > "202612" || (m[1] + m[2] === "202612" && Number(m[3]) >= 11))) { say("The map starts with the next notice."); return; } }
   const tell = (m) => window.parent.postMessage(m, location.origin);
   let mk = null, map = null, pending = null;
 
