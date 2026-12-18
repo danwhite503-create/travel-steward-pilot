@@ -11,7 +11,7 @@ window.PILOT_CONFIG = {
   CHATS_TRAINING: "aren't",          // training turned off by Claude at his word, 9 Nov (checked after reload)
   // A label starting "draft" shows the draft banner and refuses consent.
   // Set the approved label (e.g. "pilot-2026-11-v1") once the notice is approved.
-  NOTICE_VERSION: "pilot-2026-12-v10",
+  NOTICE_VERSION: "pilot-2026-12-v11",
   NOTICE_URL: "notice.html",
   MAPKIT_TOKEN: "eyJraWQiOiJMVzJMS1czV002IiwidHlwIjoiSldUIiwiYWxnIjoiRVMyNTYifQ.eyJpc3MiOiJaNkRUMjJIMlNNIiwiaWF0IjoxNzk3NjEwMjgxLCJvcmlnaW4iOiJkYW53aGl0ZTUwMy1jcmVhdGUuZ2l0aHViLmlvIiwic2NvcGUiOiJtYXBraXRfanMifQ.r_UGhF_QP6Q7Bkgssm22WDYjudtpAy5xqCFNyNbzitvfFwLCLiPDBTr8E0uRI9NNQmMmayrU_W0wOp0Acck2pw",
   STEWARD_LIVE: true 
