@@ -2109,6 +2109,13 @@ details.todo-bar>section ul{list-style:none;padding-left:0}
 .ex-hero h2{font-size:clamp(2.4rem,9vw,3.6rem);line-height:1.02;letter-spacing:-.04em;margin:8px 0 12px}
 .ex-hero::before{top:80px}
 .ex-ask{margin-top:22px}
+/* The map behind Arlo's box (his pick 21 Dec 19:51, mockup 14): a muted Apple map, the box over its lower edge. */
+.ex-map{position:relative;margin:22px 0 0;height:300px;border-radius:22px;overflow:hidden;background:var(--line)}
+.ex-map-frame{display:block;width:100%;height:100%;border:0}
+.ex-map-note{position:absolute;left:12px;bottom:58px;margin:0;font-size:.8rem;font-weight:600;background:rgba(255,255,255,.9);color:#3a3a3c;border-radius:8px;padding:2px 8px}
+.ex-map-note:empty{display:none}
+.ex-hero.has-map .ex-ask{position:relative;z-index:1;margin-top:-48px;padding:0 10px}
+.ex-hero.has-map .ex-box{box-shadow:0 10px 30px rgba(22,24,29,.18)}
 .ex-box{background:var(--surface)}
 .fd-purple{--fd-c:var(--purple);--fd-k:#b48ae0}
 .ex-ideas{--fd-p:var(--red)}.ex-find{--fd-p:var(--yellow)}.ex-budget{--fd-p:var(--blue)}.ex-event{--fd-p:var(--green)}
@@ -2162,3 +2169,10 @@ details.todo-bar>section ul{list-style:none;padding-left:0}
 .team .tell:hover{border-color:var(--ink)}
 .dc-box.docked .dc-pick{display:none}
 .team .knows li{display:list-item;background:none;border:0;padding:0;margin:2px 0;grid-template-columns:none}
+/* By train from home (his pick 21 Dec 19:52, option B): a chip on the map, the answers under Arlo's box. */
+.ex-map-chip{position:absolute;left:12px;top:12px;z-index:1;min-height:44px;padding:0 16px;border-radius:999px;border:0;background:#0b0b0c;color:#fff;font-family:inherit;font-weight:700;font-size:.9rem;box-shadow:0 4px 14px rgba(22,24,29,.25);cursor:pointer}
+.ex-map-chip:disabled{opacity:.8;cursor:progress}
+.ex-trains{margin-top:18px}
+.ex-trains-h{margin:0 0 6px;font-size:1.05rem}
+.ex-trains-list li{display:block}
+.ex-src{display:inline-block;margin:0 0 8px 2px;font-size:.8rem;color:var(--muted)}

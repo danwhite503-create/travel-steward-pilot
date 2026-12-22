@@ -1642,7 +1642,7 @@
     const f = $("#profile-form");
     f.display_name.value = (data && data.display_name) || "";
     f.home_city.value = (data && data.home_city) || ""; homeCity = f.home_city.value.trim();
-    ready.name = !!f.display_name.value.trim(); ready.city = !!f.home_city.value.trim(); paintReady(); paintYou(); paintPoints();
+    ready.name = !!f.display_name.value.trim(); ready.city = !!f.home_city.value.trim(); paintReady(); paintYou(); paintPoints(); paintExploreMap();
   }
   // Which traveler is you (his note 15 Dec 15:29, "I don't think You should include other people"): marked on the traveler
   // from store v0.2.4; before that, remembered in this browser only.
@@ -1704,7 +1704,7 @@
     const row = { user_id: user.id, display_name: f.display_name.value.trim(), home_city: f.home_city.value.trim() || null, updated_at: new Date().toISOString() };
     const { error } = await sb.from("profiles").upsert(row, { onConflict: "user_id" });
     if (error) return flash(explain(error), "bad");
-    flash("Saved.", "ok"); ready.name = !!row.display_name; ready.city = !!row.home_city; paintReady(); paintYou();
+    flash("Saved.", "ok"); ready.name = !!row.display_name; ready.city = !!row.home_city; homeCity = row.home_city || ""; paintReady(); paintYou(); paintExploreMap();
   });
 
   // ---------- travellers ----------
@@ -1924,7 +1924,7 @@
     for (const r of (pl.data || [])) plans[r.trip_id] = { id: r.id, payload: r.payload || {}, at: r.created_at };
     ready.datedTrip = trips.some((t) => t.owner === user.id && t.date_from && t.date_to);
     ready.brief = trips.some((t) => t.owner === user.id && briefs[t.id]); paintReady();
-    paintHome();
+    paintHome(); paintExploreMap();
   }
   // The Trips home (his choices 14 Dec 19:04–19:13, from the mockups: AB4's Today feed, AB1's tiles, AB5's type, the next
   // trip biggest, AB3's blue idea card): upcoming trips as large photo cards to swipe, ideas (no dates) as blue cards, and
@@ -2179,7 +2179,84 @@
   }
   const station = (cls, kicker, title, ...kids) => el("section", { class: "fd-sec " + cls }, el("span", { class: "fd-stop", "aria-hidden": "true" }), el("p", { class: "fd-kicker" }, kicker), el("h3", {}, title), ...kids);
   const stopRow = (title, sub, go) => el("li", {}, el("button", { type: "button", class: "ex-stop", onclick: go }, el("span", { class: "ex-stop-t" }, el("strong", {}, title), sub ? el("span", {}, sub) : null), el("span", { class: "ex-stop-go", "aria-hidden": "true" }, "›")));
+  // The map behind Arlo's box on Explore (his pick 21 Dec 19:51, "Behind"; mockup 14; option A): home as a station
+  // and a line out to each city on his trips and saved lists, upcoming in red, past in grey. Apple is told only the
+  // city names, so it's on from notice v12, which names this. Tapping a city opens its trip, or asks an agent.
+  const exploreMapOn = () => !!CFG.MAPKIT_TOKEN && noticeAtLeast(12);
+  const toTrip = (id) => { const t = $(".tabs [data-tab=trips]"); if (t) t.click(); openTrip(id); };
+  let exMapFrame = null, exMapStops = [], exMapTimer = 0;
+  function paintExploreMap() { clearTimeout(exMapTimer); exMapTimer = setTimeout(paintExploreMapNow, 120); }
+  async function paintExploreMapNow() {
+    const host = $("#explore-map"), hero = $(".ex-hero"); if (!host) return;
+    if (!exploreMapOn() || !user) { host.hidden = true; if (hero) hero.classList.remove("has-map"); return; }
+    const now = todayUTC(), seen = new Set(), stops = [];
+    const add = (id, name, kind, go, label) => { const n = String(name || "").trim(), k = n.toLowerCase();
+      if (!n || seen.has(k) || (homeCity && k === homeCity.trim().toLowerCase())) return; seen.add(k); stops.push({ id, name: n, kind, go, label: label || "" }); };
+    for (const p of exTrains) add("r" + stops.length, p.city + (p.region ? ", " + p.region : ""), "train", () => exploreStart("A trip to " + p.city + " by train from " + homeCity), p.city + " · " + hm(p.minutes));
+    const dated = trips.filter((t) => t.date_from), isUp = (t) => dayOf(t.date_to || t.date_from) >= now;
+    for (const t of dated.filter(isUp).sort((a, b) => dayOf(a.date_from) - dayOf(b.date_from))) for (const c of tripCities(t)) add("t" + stops.length, c, "up", () => toTrip(t.id));
+    const { data: saved } = await sb.from("places").select("city, status");
+    for (const p of (saved || []).filter((x) => x.status !== "skip")) add("c" + stops.length, p.city, "saved", () => exploreStart("A trip to " + p.city));
+    for (const t of dated.filter((x) => !isUp(x)).sort((a, b) => dayOf(b.date_from) - dayOf(a.date_from))) for (const c of tripCities(t)) add("p" + stops.length, c, "past", () => toTrip(t.id));
+    exMapStops = stops.slice(0, 22);
+    host.hidden = false; if (hero) hero.classList.add("has-map");
+    const msg = { type: "explore", home: homeCity || "", stops: exMapStops.map(({ id, name, kind, label }) => ({ id, name, kind, label })) };
+    if (!exMapFrame) {
+      exMapFrame = el("iframe", { class: "ex-map-frame", title: "Map: your trips and saved places from home", src: "map.html", referrerpolicy: "no-referrer", tabindex: "-1" });
+      const note = el("p", { class: "ex-map-note", "aria-live": "polite" }, "");
+      host.replaceChildren(exMapFrame, note);
+      window.addEventListener("message", (e) => {
+        if (!exMapFrame || e.origin !== location.origin || e.source !== exMapFrame.contentWindow) return;
+        const d = e.data || {};
+        if (d.type === "map-hello") exMapFrame.contentWindow.postMessage(exMapFrame._msg, location.origin);
+        if (d.type === "pick") { const s = exMapStops.find((x) => x.id === d.id); if (s) s.go(); }
+        if (d.type === "explore-shown") note.textContent = d.home ? "" : "Add your home city on You to draw lines from home.";
+        if (d.type === "map-failed") host.hidden = true;
+      });
+    }
+    exMapFrame._msg = msg;
+    if (exMapFrame.contentWindow) exMapFrame.contentWindow.postMessage(msg, location.origin);
+    paintTrainsChip();
+  }
+  // Trains from home (his pick 21 Dec 19:52, option B; notice v12): one tap asks an agent for places a few hours away
+  // by train, each time read on the rail operator's own site. Only his home city is sent (the server reads it from his
+  // profile). One source each, so they show as leads to check before booking.
+  let exTrains = [], exTrainsBusy = false;
+  const hm = (m) => Math.floor(m / 60) ? Math.floor(m / 60) + " h" + (m % 60 ? " " + String(m % 60).padStart(2, "0") : "") : m + " min";
+  function paintTrainsChip() {
+    const host = $("#explore-map"); if (!host || host.hidden) return;
+    let chip = host.querySelector(".ex-map-chip");
+    const on = CFG.STEWARD_LIVE === true && !!homeCity;
+    if (!on) { if (chip) chip.remove(); return; }
+    if (!chip) { chip = el("button", { type: "button", class: "ex-map-chip" }, "By train from home"); chip.addEventListener("click", askTrains); host.append(chip); }
+  }
+  async function askTrains() {
+    if (exTrainsBusy) return; exTrainsBusy = true;
+    const box = $("#explore-trains"), chip = $("#explore-map .ex-map-chip");
+    if (chip) { chip.disabled = true; chip.textContent = "Looking up trains…"; }
+    if (box) { box.hidden = false; box.replaceChildren(el("p", { class: "muted small" }, "An agent is reading the rail operators' timetables for trains from " + homeCity + "…")); }
+    const { data, error } = await sb.functions.invoke("steward-chat", { body: { scope: "trains" } });
+    exTrainsBusy = false; if (chip) { chip.disabled = false; chip.textContent = "By train from home"; }
+    if (!box) return;
+    if (error || !data) {
+      const st = error && error.context && error.context.status;
+      const why = st === 409 ? "Trains from home start with the next notice." : st === 400 ? "Add your home city on You first." : st === 429 ? "That's today's limit for messages. Try again tomorrow." : st === 403 ? "Please agree to the updated notice first (reload the page)." : "Couldn't look up trains just now. Try again in a minute.";
+      return box.replaceChildren(el("p", { class: "muted small" }, why));
+    }
+    exTrains = Array.isArray(data.places) ? data.places : [];
+    if (!exTrains.length) return box.replaceChildren(el("p", { class: "muted small" }, "No trains from " + (data.home || homeCity) + " came back with a time read on an operator's own site. Try again later, or ask an agent above."));
+    box.replaceChildren(el("h3", { class: "ex-trains-h" }, "By train from " + (data.home || homeCity)),
+      el("ol", { class: "fd-list ex-list ex-trains-list" }, ...exTrains.map((p) => el("li", {},
+        el("button", { type: "button", class: "ex-stop", onclick: () => exploreStart("A trip to " + p.city + " by train from " + homeCity) },
+          el("span", { class: "ex-stop-t" }, el("strong", {}, p.city + (p.region ? ", " + p.region : "")),
+            el("span", {}, hm(p.minutes) + " by train" + (p.train ? " · " + p.train : "") + " · " + p.operator)),
+          el("span", { class: "ex-stop-go", "aria-hidden": "true" }, "›")),
+        el("a", { class: "ex-src", href: p.page, target: "_blank", rel: "noopener noreferrer" }, "Time from " + p.host)))),
+      el("p", { class: "muted small" }, "Each time is from one operator page, read " + (data.checked ? new Date(data.checked + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "today") + ": a lead to check before you book."));
+    paintExploreMap();
+  }
   function paintExplore() {
+    paintExploreMap();
     const box = $("#explore-body"); if (!box) return;
     const m = new Date().getMonth(), month = new Date().toLocaleString("en-US", { month: "long" });
     const ideas = el("ol", { class: "fd-list ex-list", "aria-label": "Ideas for " + month });

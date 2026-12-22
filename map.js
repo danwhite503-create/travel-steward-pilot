@@ -21,7 +21,8 @@
     map = new mk.Map("map", { showsPointsOfInterest: false, isRotationEnabled: false });
     say("");
     tell({ type: "map-ready" });
-    if (pending) { const p = pending; pending = null; show(p); }
+    if (pending) { const p = pending; pending = null; Array.isArray(p) ? show(p) : explore(p); }
+    if (wantPick) pickable();
   };
   const s = document.createElement("script");
   s.src = "https://cdn.apple-mapkit.com/mk/6/mapkit.core.js";
@@ -59,10 +60,55 @@
     say(shown.length ? "" : "None of these places could be found on the map.");
     tell({ type: "map-shown", shown: shown.length, missing });
   }
+  // Explore (his pick 21 Dec 19:51, "Behind"; mockup 14): a muted map behind Arlo's box, home as a capsule station
+  // and a line out to each place on his trips and saved lists. Only city names go to Apple's search; nothing it
+  // finds comes back but a place's id when he taps it.
+  const station = (big, label, dark) => () => {
+    const d = document.createElement("div");
+    d.className = "st" + (big ? " st-home" : "") + (dark ? " st-past" : "");
+    const dot = document.createElement("span"); dot.className = "st-dot"; d.appendChild(dot);
+    const t = document.createElement("span"); t.className = "st-label"; t.textContent = label; d.appendChild(t);
+    return d;
+  };
+  async function findCity(name) {
+    try {
+      const r = await new mk.Search({ includePointsOfInterest: false }).search(String(name));
+      const h = r && r.places && r.places[0];
+      return h && h.coordinate ? h.coordinate : null;
+    } catch (_) { return null; }
+  }
+  let overlays = [];
+  async function explore(d) {
+    if (!map) { pending = d; return; }
+    const MT = mk.Map && mk.Map.MapTypes; if (MT && MT.MutedStandard) map.mapType = MT.MutedStandard;
+    map.removeAnnotations(shown); shown = [];
+    if (overlays.length) map.removeOverlays(overlays); overlays = [];
+    const home = d.home ? await findCity(d.home) : null;
+    const missing = [];
+    for (const s of d.stops) {
+      const at = await findCity(s.name);
+      if (!at) { missing.push(s.id); continue; }
+      const a = new mk.Annotation(at, station(false, s.label || s.name, s.kind === "past"), { title: s.name, anchorOffset: new DOMPoint(0, 7) });
+      a.data = { id: s.id };
+      shown.push(a);
+      if (home && mk.PolylineOverlay && mk.Style) overlays.push(new mk.PolylineOverlay([home, at], { style: new mk.Style({ strokeColor: s.kind === "past" ? "#8e8e93" : "#d6452f", lineWidth: 5, lineCap: "round" }) }));
+    }
+    if (home) { const h = new mk.Annotation(home, station(true, "Home", false), { title: "Home", anchorOffset: new DOMPoint(0, 10) }); h.data = { home: true }; shown.push(h); }
+    if (overlays.length) map.addOverlays(overlays);
+    if (shown.length) map.showItems(shown, { animate: false, padding: { top: 56, right: 40, bottom: 72, left: 40 } });
+    say(shown.length ? "" : "Add a home city on You, or a trip, to see your map.");
+    tell({ type: "explore-shown", shown: shown.length - (home ? 1 : 0), home: !!home, missing });
+  }
+  let wantPick = false, wired = false;
+  function pickable() {
+    wantPick = true; if (wired || !map) return; wired = true;
+    map.addEventListener("select", (e) => { const a = e.annotation; if (a && a.data && a.data.id) tell({ type: "pick", id: a.data.id }); });
+  }
   window.addEventListener("message", (e) => {
     if (e.origin !== location.origin || e.source !== window.parent) return;
     const d = e.data;
     if (d && d.type === "pins" && Array.isArray(d.pins)) show(d.pins.slice(0, 60));
+    if (d && d.type === "explore" && Array.isArray(d.stops)) { document.body.classList.add("explore"); pickable(); explore({ home: d.home ? String(d.home).slice(0, 80) : "", stops: d.stops.slice(0, 22).map((x) => ({ id: String(x.id), name: String(x.name).slice(0, 80), kind: String(x.kind), label: x.label ? String(x.label).slice(0, 60) : "" })) }); }
   });
   tell({ type: "map-hello" });
 })();
