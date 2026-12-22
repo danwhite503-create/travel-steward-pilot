@@ -184,6 +184,9 @@
   }
   const draft = /^draft/i.test(CFG.NOTICE_VERSION || "draft");
   // Notice versions compared by number: "pilot-2026-12-v10" is after v9 (a string compare would put it before).
+  // The map page carries this release's cache tag (his recording 21 Dec 21:01: Safari kept an old map.html, so the
+  // previous map code ran). The tag is the one on app.js's own script line.
+  const MAP_SRC = (() => { const m = /[?&]v=([\w-]+)/.exec((document.querySelector("script[src*='app.js']") || {}).src || ""); return "map.html" + (m ? "?v=" + m[1] : ""); })();
   function noticeAtLeast(n) { const m = /^pilot-(\d{4})-(\d{2})-v(\d+)$/.exec(String(CFG.NOTICE_VERSION || "")); return !!m && (m[1] + m[2] > "202612" || (m[1] + m[2] === "202612" && Number(m[3]) >= n)); }
 
   // ---------- config text ----------
@@ -1347,7 +1350,7 @@
     const pins = rows.map((p) => ({ id: p.id, name: String(p.name), kind: p.kind, kindLabel: PLACE_KIND[p.kind], area: p.area || "", address: p.address || "", city: p.city }))
       .concat(stays.map((b) => ({ id: b.id, name: String(b.title || b.vendor), hotel: true, cities })));
     const note = el("p", { class: "muted small", "aria-live": "polite" }, pins.length ? "Finding " + pins.length + (pins.length === 1 ? " place" : " places") + " on Apple's map…" : "Nothing to show yet: save places, or add your stay under Bookings.");
-    const frame = el("iframe", { class: "places-map", title: "Map of your places", src: "map.html", loading: "lazy", referrerpolicy: "no-referrer" });
+    const frame = el("iframe", { class: "places-map", title: "Map of your places", src: MAP_SRC, loading: "lazy", referrerpolicy: "no-referrer" });
     const links = el("ul", { class: "map-links" }, ...pins.map((p) => el("li", {}, el("span", {}, (p.hotel ? "★ " : "") + p.name),
       extLink("https://maps.apple.com/?q=" + encodeURIComponent([p.name, p.address || p.area, p.city || ""].filter(Boolean).join(", ")), "Directions", "linkish"))));
     const onMsg = (e) => {
@@ -2224,20 +2227,30 @@
       for (const [c, names] of Object.entries(by)) add({ id: "s" + items.length, name: c, kind: "saved", label: c, title: c, sub: names.length + (names.length === 1 ? " saved place" : " saved places"), go: () => exploreStart("A trip to " + c), act: "Plan a trip" });
     } else {
       for (const p of exTrains.filter((x) => exFilter === "u2" ? x.minutes <= 120 : exFilter === "u4" ? x.minutes > 120 && x.minutes <= 240 : true))
-        add({ id: "r" + p.city, name: p.city + (p.region ? ", " + p.region : ""), kind: "train", label: hm(p.minutes), title: p.city, p,
+        add({ id: "r" + p.city, name: p.city + (p.region ? ", " + p.region : ""), kind: "train", label: hm(p.minutes), title: p.city, at: p.at || "", p,
           sub: (p.kept ? "about " : "") + hm(p.minutes) + " by train", go: () => exploreStart("A trip to " + p.city + " by train from " + homeCity), act: "Plan a trip" });
     }
     exItems = items.slice(0, 22); if (!exItems.some((x) => x.id === exSel)) exSel = "";
     wrap.hidden = false; if (hero) hero.classList.add("has-map");
+    exFit();
     if (!exMapFrame) buildExploreMap(host);
-    exMapFrame._msg = { type: "explore", home: homeCity || "", dark: darkNow(), stops: exItems.map(({ id, name, kind, label }) => ({ id, name, kind, label })) };
+    exMapFrame._msg = { type: "explore", home: homeCity || "", dark: darkNow(), bottom: (parseInt(document.documentElement.style.getPropertyValue("--ex-bar")) || 110) + 210, stops: exItems.map(({ id, name, kind, label, title, at }) => ({ id, name, kind, label, title, at: at || "" })) };
     if (exMapFrame.contentWindow) exMapFrame.contentWindow.postMessage(exMapFrame._msg, location.origin);
     for (const b of host.querySelectorAll(".ex-chip")) b.setAttribute("aria-pressed", String(b.dataset.f === exFilter));
     const pill = host.querySelector(".ex-search small"); if (pill) pill.textContent = homeCity ? "By train from " + homeCity + " · any week" : "Add your home city on You";
     paintExploreCards();
   }
+  // The map fills the screen between the page's header and the floating tab bar, and the cards sit just above the bar
+  // (his recording 21 Dec 21:01: the cards were behind it).
+  function exFit() {
+    const hd = $(".sign"), tabs = $("nav.tabs"), r = document.documentElement.style;
+    const top = hd ? Math.round(hd.getBoundingClientRect().height) : 0;
+    const bar = tabs ? Math.max(0, Math.round(innerHeight - tabs.getBoundingClientRect().top)) : 0;
+    r.setProperty("--ex-top", top + "px"); r.setProperty("--ex-bar", Math.min(bar, 160) + "px");
+  }
+  addEventListener("resize", () => { if (exMapFrame) exFit(); });
   function buildExploreMap(host) {
-    exMapFrame = el("iframe", { class: "ex-map-frame", title: "Map: places by train from home", src: "map.html", referrerpolicy: "no-referrer" });
+    exMapFrame = el("iframe", { class: "ex-map-frame", title: "Map: places by train from home", src: MAP_SRC, referrerpolicy: "no-referrer" });
     const search = el("button", { type: "button", class: "ex-search" },
       el("span", { class: "ex-search-i", "aria-hidden": "true" }, "⌕"), el("span", { class: "ex-search-t" }, el("strong", {}, "Where to?"), el("small", {}, "")));
     search.addEventListener("click", () => { const i = $("#explore-where"); if (i) { i.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => i.focus(), 250); } });
@@ -2278,10 +2291,11 @@
       const r = await photosFor({ ...q, trip_id: trips[0].id }), x = r && r.photos && r.photos[0];
       if (!x || !safeLink(x.url)) return;
       const img = el("img", { src: x.url, alt: it.title, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" });
-      const credit = photoCredit(x, r.source); credit.classList.add("ex-card-credit");
+      // Credited on the photo itself, as text: the card is one button, and a link can't sit inside it.
+      const credit = el("span", { class: "ex-card-credit" }, x.credit && x.credit.author ? "Photo: " + String(x.credit.author).slice(0, 40) + " · " + String(x.credit.licence || "").slice(0, 20) : "Photo: " + (r.source || "Wikimedia Commons"));
       img.addEventListener("error", () => { img.remove(); credit.remove(); tile.classList.remove("has-photo"); }, { once: true });
       tile.classList.add("has-photo"); tile.append(img);
-      const go = card.querySelector(".ex-card-go"); if (go) go.before(credit); else card.append(credit);
+      tile.append(credit);
     };
     if (photoSeen) photoSeen.observe(tile); else tile._fill();
   }
@@ -2290,10 +2304,11 @@
     const cards = exItems.map((it) => {
       const c = el("div", { class: "ex-card" + (it.id === exSel ? " on" : ""), role: "listitem", "data-id": it.id },
         el("button", { type: "button", class: "ex-card-hit", "aria-label": "Show " + it.title + " on the map" },
-          el("span", { class: "ex-card-tile ex-k-" + it.kind, "aria-hidden": "true", "data-time": it.kind === "train" ? it.label : "" }, it.kind === "train" ? it.label : it.title.slice(0, 1)),
-          el("span", { class: "ex-card-b" }, el("strong", {}, it.title), el("span", {}, it.sub),
-            it.p ? el("small", {}, [it.p.train, it.p.operator + (it.p.station ? " · " + it.p.station : "")].filter(Boolean).join(" · ")) : "")),
-        el("button", { type: "button", class: "link ex-card-go", onclick: it.go }, it.act + " ›"));
+          el("span", { class: "ex-card-tile ex-k-" + it.kind, "aria-hidden": "true" }, el("span", { class: "ex-card-init" }, it.title.slice(0, 1)),
+            it.kind === "train" ? el("span", { class: "ex-card-time" }, it.label) : ""),
+          el("span", { class: "ex-card-b" }, el("strong", {}, it.title + (it.p && it.p.region ? ", " + it.p.region : "")), el("span", {}, it.kind === "train" ? hm(it.p.minutes) + " by train" : it.sub),
+            it.p ? el("small", {}, [it.p.train && it.p.train.replace(/ \(.*\)$/, ""), it.p.operator === "Amtrak" ? "" : it.p.operator, it.p.station ? "to " + it.p.station : ""].filter(Boolean).join(" · ")) : "")),
+        el("button", { type: "button", class: "ex-card-go", onclick: it.go, "aria-label": it.act + ": " + it.title }, it.act === "Open trip" ? "Open" : "Plan"));
       c.querySelector(".ex-card-hit").addEventListener("click", () => selectExplore(it.id, true));
       exCardPhoto(c, it);
       return c;
