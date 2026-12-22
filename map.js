@@ -60,14 +60,13 @@
     say(shown.length ? "" : "None of these places could be found on the map.");
     tell({ type: "map-shown", shown: shown.length, missing });
   }
-  // Explore (his pick 21 Dec 19:51, "Behind"; mockup 14): a muted map behind Arlo's box, home as a capsule station
-  // and a line out to each place on his trips and saved lists. Only city names go to Apple's search; nothing it
-  // finds comes back but a place's id when he taps it.
-  const station = (big, label, dark) => () => {
-    const d = document.createElement("div");
-    d.className = "st" + (big ? " st-home" : "") + (dark ? " st-past" : "");
-    const dot = document.createElement("span"); dot.className = "st-dot"; d.appendChild(dot);
-    const t = document.createElement("span"); t.className = "st-label"; t.textContent = label; d.appendChild(t);
+  // Explore, Airbnb-style (his note 21 Dec 20:29, board 17): a pill per place showing its time by train (black when
+  // tapped), home as a capsule station, his trips and saved cities as dots with names. Only city names go to Apple's
+  // search; nothing it finds comes back but a place's id when he taps it.
+  const mark = (cls, text) => () => {
+    const d = document.createElement("div"); d.className = cls;
+    if (cls.includes("st")) { const dot = document.createElement("span"); dot.className = "st-dot"; d.appendChild(dot); }
+    if (text) { const t = document.createElement("span"); t.className = cls.includes("st") ? "st-label" : "pill-t"; t.textContent = text; d.appendChild(t); }
     return d;
   };
   async function findCity(name) {
@@ -77,27 +76,32 @@
       return h && h.coordinate ? h.coordinate : null;
     } catch (_) { return null; }
   }
-  let overlays = [];
+  const byId = {};
   async function explore(d) {
     if (!map) { pending = d; return; }
     const MT = mk.Map && mk.Map.MapTypes; if (MT && MT.MutedStandard) map.mapType = MT.MutedStandard;
+    const CS = mk.Map && mk.Map.ColorSchemes; if (CS) map.colorScheme = d.dark ? CS.Dark : CS.Light;
+    document.body.classList.toggle("dark", !!d.dark);
     map.removeAnnotations(shown); shown = [];
-    if (overlays.length) map.removeOverlays(overlays); overlays = [];
+    for (const k of Object.keys(byId)) delete byId[k];
     const home = d.home ? await findCity(d.home) : null;
     const missing = [];
     for (const s of d.stops) {
       const at = await findCity(s.name);
       if (!at) { missing.push(s.id); continue; }
-      const a = new mk.Annotation(at, station(false, s.label || s.name, s.kind === "past"), { title: s.name, anchorOffset: new DOMPoint(0, 7) });
-      a.data = { id: s.id };
+      const pill = s.kind === "train";
+      const el = mark(pill ? "pill" : "st" + (s.kind === "saved" ? " st-saved" : ""), s.label || s.name)();
+      const a = new mk.Annotation(at, () => el, { title: s.name, anchorOffset: new DOMPoint(0, pill ? 16 : 7) });
+      a.data = { id: s.id }; a._el = el; byId[s.id] = a;
+      a.addEventListener && a.addEventListener("select", () => el.classList.add("on"));
+      a.addEventListener && a.addEventListener("deselect", () => el.classList.remove("on"));
       shown.push(a);
-      if (home && mk.PolylineOverlay && mk.Style) overlays.push(new mk.PolylineOverlay([home, at], { style: new mk.Style({ strokeColor: s.kind === "past" ? "#8e8e93" : "#d6452f", lineWidth: 5, lineCap: "round" }) }));
     }
-    if (home) { const h = new mk.Annotation(home, station(true, "Home", false), { title: "Home", anchorOffset: new DOMPoint(0, 10) }); h.data = { home: true }; shown.push(h); }
-    if (overlays.length) map.addOverlays(overlays);
-    if (shown.length) map.showItems(shown, { animate: false, padding: { top: 56, right: 40, bottom: 72, left: 40 } });
+    const items = shown.slice();
+    if (home) { const h = new mk.Annotation(home, mark("st st-home", "Home"), { title: "Home", anchorOffset: new DOMPoint(0, 10), enabled: false }); h.data = { home: true }; shown.push(h); }
+    if (shown.length) map.showItems(shown, { animate: false, padding: { top: 150, right: 40, bottom: 70, left: 40 } });
     say(shown.length ? "" : "Add a home city on You, or a trip, to see your map.");
-    tell({ type: "explore-shown", shown: shown.length - (home ? 1 : 0), home: !!home, missing });
+    tell({ type: "explore-shown", shown: items.length, home: !!home, missing });
   }
   let wantPick = false, wired = false;
   function pickable() {
@@ -108,7 +112,8 @@
     if (e.origin !== location.origin || e.source !== window.parent) return;
     const d = e.data;
     if (d && d.type === "pins" && Array.isArray(d.pins)) show(d.pins.slice(0, 60));
-    if (d && d.type === "explore" && Array.isArray(d.stops)) { document.body.classList.add("explore"); pickable(); explore({ home: d.home ? String(d.home).slice(0, 80) : "", stops: d.stops.slice(0, 22).map((x) => ({ id: String(x.id), name: String(x.name).slice(0, 80), kind: String(x.kind), label: x.label ? String(x.label).slice(0, 60) : "" })) }); }
+    if (d && d.type === "explore" && Array.isArray(d.stops)) { document.body.classList.add("explore"); pickable(); explore({ home: d.home ? String(d.home).slice(0, 80) : "", dark: d.dark === true, stops: d.stops.slice(0, 22).map((x) => ({ id: String(x.id), name: String(x.name).slice(0, 80), kind: String(x.kind), label: x.label ? String(x.label).slice(0, 60) : "" })) }); }
+    if (d && d.type === "select" && map && byId[d.id]) { map.selectedAnnotation = byId[d.id]; }
   });
   tell({ type: "map-hello" });
 })();

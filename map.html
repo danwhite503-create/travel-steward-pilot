@@ -13,16 +13,22 @@
   html, body { margin: 0; height: 100%; font: 14px/1.4 -apple-system, system-ui, sans-serif; background: #f2f2f2; }
   #map { position: absolute; inset: 0; }
   #msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: #555; }
-  /* Explore's stations (mockup 14): white capsules with a black rim, as on the About page's line. */
+  /* Explore, Airbnb-style (board 17): time pills, the tapped one black; home a capsule station; cities as dots. */
+  body.explore #msg { color: #8e8e93; }
+  body.explore.dark { background: #1c1c1e; }
+  .pill { position: relative; cursor: pointer; transform: translateX(-50%); display: inline-block; font: 800 13px/1 -apple-system, system-ui, sans-serif; color: #0b0b0c; background: #fff; border-radius: 999px; padding: 8px 11px; box-shadow: 0 2px 10px rgba(22,24,29,.25); white-space: nowrap; transition: transform .12s; }
+  .pill.on { background: #0b0b0c; color: #fff; transform: translateX(-50%) scale(1.08); z-index: 2; }
   .st { position: relative; cursor: pointer; }
   .st-dot { display: block; width: 14px; height: 14px; box-sizing: border-box; border-radius: 7px; border: 3px solid #0b0b0c; background: #fff; }
+  .st-saved .st-dot { border-color: #d6452f; }
   .st-home .st-dot { width: 30px; height: 20px; border-radius: 10px; border-width: 5px; }
-  .st-label { font: 800 12px/1.2 -apple-system, system-ui, sans-serif; color: #0b0b0c; background: #fff; border-radius: 9px; padding: 3px 8px; box-shadow: 0 2px 8px rgba(22,24,29,.18); white-space: nowrap; position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%); }
+  .st-label { position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%); font: 800 12px/1.2 -apple-system, system-ui, sans-serif; color: #0b0b0c; background: #fff; border-radius: 9px; padding: 3px 8px; box-shadow: 0 2px 8px rgba(22,24,29,.18); white-space: nowrap; }
   .st-home .st-label { background: #0b0b0c; color: #fff; }
-  .st-past .st-dot { border-color: #8e8e93; }
+  .st.on .st-label { background: #0b0b0c; color: #fff; }
+  @media (prefers-reduced-motion: reduce) { .pill { transition: none; } }
 </style>
 <script src="config.js"></script>
-<script src="map.js?v=20261221a" defer></script>
+<script src="map.js?v=20261221b" defer></script>
 </head>
 <body>
 <div id="map" aria-label="Map of your places"></div>
