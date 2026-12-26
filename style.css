@@ -2284,3 +2284,28 @@ li.card.binder .leg-foot:not(:has(>:not([hidden]):not(.planned-mark))){border-to
 .ex-card::after{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--k);pointer-events:none;z-index:1}
 .ex-card-b .binder-kind{font-size:.66rem}
 .ex-card-b strong{font-weight:800}
+
+/* Binder cards, stage 3 (his pick 26 Dec): the Wallet's bookings, the team's cards in the chat and "Where things
+   stand" take the same card. No booking references: the pilot never keeps them (the notice; the add form says so). */
+.book-list>li.book-card{--k:var(--k-other);background:var(--card);border:1px solid var(--rule);box-shadow:0 4px 16px rgba(22,24,29,.10);border-radius:18px;padding:14px 16px 12px 20px;gap:4px}
+.book-list>li.book-card.bk-stay{--k:var(--k-stay)}.book-list>li.book-card.bk-rail,.book-list>li.book-card.bk-coach,.book-list>li.book-card.bk-ferry{--k:var(--k-train)}.book-list>li.book-card.bk-air{--k:var(--k-air)}.book-list>li.book-card.bk-event{--k:var(--k-event)}.book-list>li.book-card.bk-dining{--k:var(--k-table)}
+.book-list>li.book-card::before{left:0;right:auto;top:0;bottom:0;width:6px;height:auto;background:var(--k)}
+.book-card .bk-top .tag,.book-card.bk-rail .tag,.book-card.bk-stay .tag,.book-card.bk-air .tag,.book-card.bk-event .tag,.book-card.bk-dining .tag{background:none;color:var(--k);padding:0;border-radius:0;font-size:.72rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;line-height:1.4}
+.book-card .bk-top .state-chip{margin-left:auto;font-size:.72rem;font-weight:700;line-height:1;padding:5px 10px;border-radius:999px;border:1px solid var(--rule);background:var(--card);color:var(--ink);white-space:nowrap}
+.book-card .bk-top .state-chip[data-state=booked]{background:var(--k-train);border-color:var(--k-train);color:#fff}
+.book-card .bk-top .bk-remove{order:9}
+.book-card .who{font:800 1.02rem/1.25 Inter, system-ui, sans-serif;letter-spacing:0}
+.book-card .bk-vendor{font-weight:500;color:var(--muted);font-size:.9rem}
+.book-card .bk-money{border-top:1px solid var(--rule);padding-top:8px;margin-top:6px}
+.book-card .bk-money strong{font:800 1rem/1 Inter, system-ui, sans-serif}
+#thread>li.msg.agent.proposal[class]{flex-shrink:0;background:var(--card);border:1px solid var(--rule);border-radius:18px;box-shadow:0 4px 16px rgba(22,24,29,.10);padding-left:20px;position:relative;overflow:hidden}
+#thread>li.msg.agent.proposal::after{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--ac,var(--k-other));pointer-events:none}
+#thread>li.proposal .msg-who{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#thread>li.proposal .badge-prop{margin-left:auto;font-size:.72rem;font-weight:700;line-height:1;padding:5px 10px;border-radius:999px;border:1px solid var(--rule);background:var(--card);color:var(--ink);text-transform:none;letter-spacing:0}
+#thread>li.proposal .chips{border-top:1px solid var(--rule);padding-top:10px;margin-top:8px}
+.journey:not(.j-full) .j-line{display:grid;gap:8px}
+.journey:not(.j-full) .j-stop{padding:10px 12px 10px 18px;min-height:0;border-radius:14px;background:var(--card);border:1px solid var(--rule);overflow:hidden}
+.journey:not(.j-full) .j-stop::before{left:0;top:0;bottom:0;width:6px;opacity:1;border-radius:0;background:var(--ac,var(--k-other))}
+.journey:not(.j-full) .j-stop:last-child::before{display:block}
+.journey:not(.j-full) .j-dot{display:none}
+.journey:not(.j-full) .j-text strong{font-weight:800;font-size:.95rem}

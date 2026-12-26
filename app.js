@@ -997,7 +997,8 @@
       const when = [b.date_from && fmtDate(b.date_from), b.date_to && b.date_to !== b.date_from && fmtDate(b.date_to)].filter(Boolean).join(" – ");
       const cost = money(b.amount, b.currency).trim();
       const li = el("li", { class: "book-card bk-" + (BOOK_KIND[b.kind] ? b.kind : "other") + (b.status === "cancelled" ? " cancelled" : "") },
-        el("div", { class: "bk-top" }, el("span", { class: "tag" }, BOOK_KIND[b.kind] || "Other"), b.status && b.status !== "booked" ? el("span", { class: "fold-pill p-none" }, String(b.status)) : "",
+        el("div", { class: "bk-top" }, el("span", { class: "tag" }, BOOK_KIND[b.kind] || "Other"),
+          el("span", { class: "state-chip", "data-state": !b.status || b.status === "booked" ? "booked" : "other" }, !b.status || b.status === "booked" ? "Booked" : String(b.status).replace(/^./, (c) => c.toUpperCase())),
           tripCanWrite ? el("button", { type: "button", class: "link small bk-remove", "aria-label": "Remove " + b.title, onclick: async () => {
             if (!(await confirmBox("Remove this booking from the trip? This doesn't cancel it with the seller."))) return;
             const r = await sb.from("bookings").delete().eq("id", b.id); r.error ? flash(explain(r.error), "bad") : paintBookings();
