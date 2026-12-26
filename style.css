@@ -1860,6 +1860,8 @@ details.todo-bar>section ul{list-style:none;padding-left:0}
 
 /* Swipeable pages (16 Dec): the browser keeps vertical scrolling and pinch; sideways gestures come to the page */
 .swipe-page{touch-action:pan-y pinch-zoom;will-change:transform}
+/* Not around the chat: a standing will-change makes the panel a containing block, so the chat box could not stay put (25 Dec). */
+.swipe-page:has(#talk-dock){will-change:auto}
 /* The bar eases with Safari's toolbar as it grows and shrinks, rather than jumping (his recording 16 Dec 16:00) */
 .bottom-bar{transition:bottom .22s cubic-bezier(.2,.8,.2,1)}
 @media (prefers-reduced-motion: reduce){.bottom-bar{transition:none}}
@@ -2212,3 +2214,21 @@ details.todo-bar>section ul{list-style:none;padding-left:0}
 .ex-trains-h{margin:0 0 6px;font-size:1.05rem}
 .ex-trains-list li{display:block}
 .ex-src{display:inline-block;margin:0 0 8px 2px;font-size:.8rem;color:var(--muted)}
+/* Where things stand (his recording 25 Dec 16:22): the latest choice on each question; the full run on tap. */
+.j-topic{font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.j-times{font-weight:600;color:var(--muted)}
+.j-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:2px}
+.j-all{font-size:.86rem;font-weight:700}
+/* The chat box stays in one place (his recording 25 Dec 16:22): on a phone it floats just above the tab bar, like a
+   messaging app, and rides up with the keyboard; the thread leaves room for it. */
+@media (max-width:720px){
+  #talk .talk-dock{position:fixed;left:max(10px, env(safe-area-inset-left));right:max(10px, env(safe-area-inset-right));bottom:calc(max(10px, env(safe-area-inset-bottom)) + var(--vv-lift, 0px) + 76px);z-index:8;margin:0;padding:8px 10px;border:1px solid var(--rule);border-radius:22px;background:var(--surface);box-shadow:0 8px 28px rgba(22,24,29,.18);transition:bottom .22s cubic-bezier(.2,.8,.2,1)}
+  #talk .talk-dock .quick-bar{margin:0;padding:2px 0}
+  #talk{padding-bottom:calc(var(--dock-h, 72px) + 24px)}
+  #talk #talk-note:empty{display:none}
+}
+@media (max-width:720px) and (prefers-reduced-motion: reduce){#talk .talk-dock{transition:none}}
+@media (max-width:720px){
+  /* The floor behind the tab bar rises behind the chat box too, so the page doesn't show through between them. */
+  body:has(#trip-detail[data-tab="chat"]:not([hidden]) #talk-dock) .bb-floor{height:calc(200px + max(10px, env(safe-area-inset-bottom)) + var(--vv-lift, 0px) + 34px + var(--dock-h, 62px) + 4px)}
+}

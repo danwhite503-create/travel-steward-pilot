@@ -921,6 +921,7 @@
       if (on) b.querySelector(".tab-dot").hidden = true;
     }
     tripRoute(); requestAnimationFrame(() => tripRoute());
+    if (k === "chat") toLatest();
     if (k === "trip" && tripMap) setTimeout(() => { try { tripMap.invalidateSize(); fitMap(); } catch (_) { /* map not ready */ } }, 50);
   }
   function dotTab(k) { if (tabsOn && !$("#tab-" + k).classList.contains("on")) $("#tab-" + k + " .tab-dot").hidden = false; }
@@ -2684,6 +2685,19 @@
     $("#talk").hidden = CFG.STEWARD_LIVE !== true;   // shown only once he switches the live steward on (D-557)
     $("#talk-form").hidden = !canWrite; $("#talk-text").disabled = !canWrite; $("#talk-note").textContent = "";
     await Promise.all([loadItems(), loadShare(), loadThread()]);
+    toLatest();
+  }
+  // Back into a trip, the chat opens at its latest message, just above the chat box (his recording 25 Dec 16:22: it
+  // opened at the top, the box over the summary). Nothing takes the focus, so the keyboard stays down until he taps.
+  function toLatest() {
+    talkDock();
+    const talk = $("#talk"), last = $("#thread") && $("#thread").lastElementChild;
+    if (!talk || talk.offsetParent === null || !last) return;
+    requestAnimationFrame(() => {
+      const dock = $("#talk-dock"), top = dock && getComputedStyle(dock).position === "fixed" ? dock.getBoundingClientRect().top : innerHeight - 24;
+      const gap = last.getBoundingClientRect().bottom - (top - 12);
+      if (gap > 0) window.scrollBy(0, gap);
+    });
   }
   // ---------- talk to the steward (D-557, S1) ----------
   // The thread lives in the store (messages); the steward-chat function writes the traveler's message as them,
@@ -2760,7 +2774,7 @@
   // The journey map at the head of the chat (his screenshot 16 Dec 00:18): like a rail line running down the page, a stop
   // for each decision (what was chosen, by whom, when), from the trip's start to now; under it, the button that unfolds
   // the earlier messages. Earlier messages are hidden, not removed, so every card in them still works once unfolded.
-  let journeyOpen = new Set();
+  let journeyOpen = new Set(), journeyAll = new Set();
   function paintJourney(ol, rows, earlierIds, decisions) {
     // Pick rows, handoff lines and cards don't all carry a message id: everything above his last message folds.
     const keepFrom = [...ol.children].find((li) => li.dataset && li.dataset.id && !earlierIds.has(li.dataset.id) && rows.some((m) => m.id === li.dataset.id));
@@ -2773,15 +2787,35 @@
     if (!fold.length && !decisions.length) return;
     const T = window.TravelTeam, who = (k) => { const m = T && T.TEAM.find((x) => x.key === k); return m ? m.name : "You"; };
     const day = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
-    const stops = [{ cls: "j-start", label: "Trip started", sub: rows[0] ? day(rows[0].created_at) : "" },
-      ...decisions.map((d) => { const p = d.payload || {}; return { cls: "j-dec by-" + (p.by || "steward"), label: (p.topic ? String(p.topic).replace(/^(Item|Stay): /, "") + ": " : "") + (p.chosen || "decided"), sub: who(p.by) + (p.decided_at || d.created_at ? " · " + day(p.decided_at || d.created_at) : "") }; }),
-      { cls: "j-now", label: "Now", sub: "the latest below" }];
-    const btn = fold.length ? el("button", { type: "button", class: "secondary small j-toggle", "aria-expanded": open ? "true" : "false" }, open ? "Fold the earlier chat" : "Show the whole chat (" + fold.filter((li) => li.classList.contains("msg") || li.classList.contains("proposal")).length + " earlier)") : "";
+    // Where things stand (his recording 25 Dec 16:22): the latest choice on each question, newest first, instead of
+    // every decision in turn ("Which way: Two neighbourhoods" five times). The full run is one tap away, with repeats
+    // gathered ("×5").
+    const topicOf = (p) => p.topic ? String(p.topic).replace(/^(Item|Stay): /, "").trim() : "";
+    const rowOf = (d) => { const p = d.payload || {}; return { topic: topicOf(p), chosen: String(p.chosen || "decided"), by: p.by || "steward", when: day(p.decided_at || d.created_at) }; };
+    const latest = new Map();
+    for (const d of decisions) { const r = rowOf(d), k = (r.topic || r.chosen).toLowerCase(); latest.delete(k); latest.set(k, r); }
+    const settled = [...latest.values()].reverse();
+    const all = journeyAll.has(current.id), SHOW = 4;
+    const stand = (r) => el("li", { class: "j-stop j-dec by-" + r.by }, el("span", { class: "j-dot", "aria-hidden": "true" }),
+      el("span", { class: "j-text" }, r.topic ? el("span", { class: "j-topic" }, r.topic) : "", el("strong", {}, r.chosen), el("span", { class: "j-sub" }, who(r.by) + (r.when ? " · " + r.when : ""))));
+    let list;
+    if (all) {
+      const runs = [];
+      for (const d of decisions) { const r = rowOf(d), last = runs[runs.length - 1];
+        if (last && last.topic === r.topic && last.chosen === r.chosen) { last.n += 1; last.when = r.when; } else runs.push({ ...r, n: 1 }); }
+      list = [el("li", { class: "j-stop j-start" }, el("span", { class: "j-dot", "aria-hidden": "true" }), el("span", { class: "j-text" }, el("strong", {}, "Trip started"), el("span", { class: "j-sub" }, rows[0] ? day(rows[0].created_at) : ""))),
+        ...runs.map((r) => { const li = stand(r); if (r.n > 1) li.querySelector("strong").append(el("span", { class: "j-times" }, " ×" + r.n)); return li; })];
+    } else list = settled.slice(0, SHOW).map(stand);
+    const allBtn = decisions.length > Math.min(SHOW, settled.length) || all ? el("button", { type: "button", class: "link j-all", "aria-expanded": all ? "true" : "false" },
+      all ? "Show where things stand" : "All " + decisions.length + (decisions.length === 1 ? " decision" : " decisions") + (settled.length > SHOW ? " · " + (settled.length - SHOW) + " more settled" : "")) : "";
+    if (allBtn) allBtn.addEventListener("click", () => { if (journeyAll.has(current.id)) journeyAll.delete(current.id); else journeyAll.add(current.id); loadThread(); });
+    const btn = fold.length ? el("button", { type: "button", class: "secondary small j-toggle", "aria-expanded": open ? "true" : "false" }, open ? "Fold the earlier chat" : "Show the earlier chat (" + fold.filter((li) => li.classList.contains("msg") || li.classList.contains("proposal")).length + ")") : "";
     if (btn) btn.addEventListener("click", () => { if (journeyOpen.has(current.id)) journeyOpen.delete(current.id); else journeyOpen.add(current.id); loadThread(); });
-    const map = el("li", { class: "journey", "aria-label": "The trip so far" },
-      el("div", { class: "j-head" }, el("span", { class: "j-title" }, "The journey so far"), el("span", { class: "j-count" }, decisions.length + (decisions.length === 1 ? " decision" : " decisions"))),
-      el("ol", { class: "j-line" }, ...stops.map((x) => el("li", { class: "j-stop " + x.cls }, el("span", { class: "j-dot", "aria-hidden": "true" }), el("span", { class: "j-text" }, el("strong", {}, x.label), el("span", { class: "j-sub" }, x.sub))))),
-      btn);
+    const map = el("li", { class: "journey" + (all ? " j-full" : ""), "aria-label": "Where the trip stands" },
+      el("div", { class: "j-head" }, el("span", { class: "j-title" }, all ? "The journey so far" : "Where things stand"),
+        el("span", { class: "j-count" }, settled.length ? settled.length + " settled" : "Nothing settled yet")),
+      list.length ? el("ol", { class: "j-line" }, ...list) : el("p", { class: "muted small" }, "As you and the team decide things, they show here."),
+      el("div", { class: "j-foot" }, allBtn, btn));
     ol.prepend(map);
   }
   // Arlo's proposals (D-558): a card that writes nothing until the owner taps it; then the page writes the record with
@@ -3609,7 +3643,11 @@
   // phone, above the bar, so the next answer is always a thumb away.
   function talkDock() {
     let dock = $("#talk-dock"); const form = $("#talk-form");
-    if (!dock && form) { dock = el("div", { id: "talk-dock", class: "talk-dock" }, el("div", { class: "quick-bar", role: "group", "aria-label": "Quick replies" })); form.before(dock); dock.append(form); }
+    if (!dock && form) { dock = el("div", { id: "talk-dock", class: "talk-dock" }, el("div", { class: "quick-bar", role: "group", "aria-label": "Quick replies" })); form.before(dock); dock.append(form);
+      // What the team is doing and the photo chip ride with the box, so they're seen where he's typing.
+      for (const id of ["talk-photo-chip", "talk-note"]) { const x = $("#" + id); if (x) dock.append(x); }
+      // The thread keeps room for the box, however tall it grows (quick replies, a photo).
+      try { new ResizeObserver(() => document.documentElement.style.setProperty("--dock-h", Math.round(dock.getBoundingClientRect().height) + "px")).observe(dock); } catch (_) { /* old browsers */ } }
     return dock;
   }
   function paintQuick(chips) {
