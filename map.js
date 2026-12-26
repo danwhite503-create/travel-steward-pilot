@@ -21,7 +21,7 @@
     map = new mk.Map("map", { showsPointsOfInterest: false, isRotationEnabled: false });
     say("");
     tell({ type: "map-ready" });
-    if (pending) { const p = pending; pending = null; Array.isArray(p) ? show(p) : explore(p); }
+    if (pending) { const p = pending; pending = null; Array.isArray(p) ? show(p) : p.lines ? trip(p) : explore(p); }
     if (wantPick) pickable();
   };
   const s = document.createElement("script");
@@ -119,6 +119,37 @@
     say(shown.length ? "" : "Add a home city on You, or a trip, to see your map.");
     tell({ type: "explore-shown", shown: items.length, home: !!home, missing });
   }
+  // The trip's own line (board 15; notice v13): the stops come with their coordinates from the plan, so nothing is
+  // searched and no place name goes to Apple; MapKit draws them on the device. Each stop is a station on the line, in
+  // the About page's style: booked legs solid, tentative dashed, flights grey.
+  const tripOn = () => { const m = /^pilot-(\d{4})-(\d{2})-v(\d+)$/.exec(String(CFG.NOTICE_VERSION || "")); return !!m && (m[1] + m[2] > "202612" || (m[1] + m[2] === "202612" && Number(m[3]) >= 13)); };
+  const LINE = { rail: "#2f6f4e", air: "#8e8e93", other: "#0071e3" };
+  async function trip(d) {
+    if (!map) { pending = d; return; }
+    const MT = mk.Map && mk.Map.MapTypes; if (MT && MT.MutedStandard) map.mapType = MT.MutedStandard;
+    const CS = mk.Map && mk.Map.ColorSchemes; if (CS) map.colorScheme = d.dark ? CS.Dark : CS.Light;
+    document.body.classList.toggle("dark", !!d.dark);
+    if (overlaysOn()) map.removeOverlays(map.overlays);
+    map.removeAnnotations(shown); shown = [];
+    for (const k of Object.keys(byId)) delete byId[k];
+    const C = (p) => new mk.Coordinate(p[0], p[1]);
+    const lines = [];
+    if (mk.PolylineOverlay && mk.Style) for (const l of d.lines) {
+      const kind = l.by === "air" ? "air" : /^(rail|train)$/.test(l.by) ? "rail" : "other";
+      lines.push(new mk.PolylineOverlay(l.path.map(C), { style: new mk.Style({ strokeColor: LINE[kind], lineWidth: kind === "air" ? 3 : 5, lineCap: "round",
+        lineDash: l.booked ? [] : (kind === "air" ? [2, 8] : [10, 8]), strokeOpacity: 0.95 }) }));
+    }
+    if (lines.length) map.addOverlays(lines);
+    for (const s of d.stops) {
+      const el = stationEl(s.name, "st-trip" + (s.booked ? " st-booked" : "") + (s.ends ? " st-end" : ""));
+      const a = new mk.Annotation(C(s.at), () => el, { title: s.name, anchorOffset: new DOMPoint(0, 7), displayPriority: s.ends ? 1000 : 750 });
+      a.data = { id: s.id }; a._el = el; byId[s.id] = a;
+      if (a.addEventListener) { a.addEventListener("select", () => el.classList.add("on")); a.addEventListener("deselect", () => el.classList.remove("on")); }
+      shown.push(a);
+    }
+    if (shown.length) map.showItems(shown, { animate: false, padding: { top: 40, right: 90, bottom: 40, left: 40 } });
+    say(""); tell({ type: "trip-shown", shown: shown.length });
+  }
   const overlaysOn = () => map && Array.isArray(map.overlays) && map.overlays.length && typeof map.removeOverlays === "function";
   // Places close together gather into one pill (his recording: 1 h 37 and 1 h 25 sat on top of each other).
   function clusters() {
@@ -146,6 +177,16 @@
     if (d && d.type === "pins" && Array.isArray(d.pins)) show(d.pins.slice(0, 60));
     if (d && d.type === "explore" && Array.isArray(d.stops)) { document.body.classList.add("explore"); pickable(); clusters(); explore({ home: d.home ? String(d.home).slice(0, 80) : "", dark: d.dark === true, bottom: Number(d.bottom) > 0 ? Math.min(420, Number(d.bottom)) : 0,
       stops: d.stops.slice(0, 22).map((x) => ({ id: String(x.id), name: String(x.name).slice(0, 80), kind: String(x.kind), label: x.label ? String(x.label).slice(0, 60) : "", title: x.title ? String(x.title).slice(0, 60) : "", at: x.at ? String(x.at).slice(0, 80) : "", minutes: Number.isInteger(x.minutes) ? x.minutes : 0 })) }); }
+    const num = (v, lim) => Number.isFinite(v) && Math.abs(v) <= lim;
+    const pt = (p) => Array.isArray(p) && num(p[0], 90) && num(p[1], 180) ? [p[0], p[1]] : null;
+    if (d && d.type === "trip" && Array.isArray(d.stops) && Array.isArray(d.lines)) {
+      if (!tripOn()) { say("The map starts with the next notice."); return; }
+      document.body.classList.add("explore"); pickable();
+      trip({ dark: d.dark === true,
+        stops: d.stops.slice(0, 40).map((x) => ({ id: String(x.id), name: String(x.name).slice(0, 60), at: pt(x.at), booked: x.booked === true, ends: x.ends === true })).filter((x) => x.at),
+        lines: d.lines.slice(0, 40).map((x) => ({ path: (Array.isArray(x.path) ? x.path.slice(0, 30) : []).map(pt).filter(Boolean), by: String(x.by || "").toLowerCase().slice(0, 12), booked: x.booked === true })).filter((x) => x.path.length >= 2) });
+    }
+    if (d && d.type === "fit" && map && Array.isArray(d.ids)) { const a = d.ids.map((i) => byId[i]).filter(Boolean); if (a.length) map.showItems(a, { animate: true, padding: { top: 60, right: 90, bottom: 60, left: 60 } }); }
     if (d && d.type === "select" && map && byId[d.id]) {
       const a = byId[d.id];
       try { map.setCenterAnimated(a.coordinate, true); } catch (_) { /* older MapKit */ }

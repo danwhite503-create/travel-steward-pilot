@@ -2262,3 +2262,7 @@ li.card.binder .leg-foot{border-top:1px solid var(--rule);padding-top:10px;margi
 li.card.binder .leg-foot:not(:has(>:not([hidden]):not(.planned-mark))){border-top:0;padding-top:0;margin-top:0}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:#1c1c1e;--k-stay:#f2c230;--k-train:#4caf7d;--k-around:#5b9bdc;--k-event:#b58ad6}}
 :root[data-theme="dark"]{--card:#1c1c1e;--k-stay:#f2c230;--k-train:#4caf7d;--k-around:#5b9bdc;--k-event:#b58ad6}
+/* The trip's line on Apple's map (board 15, notice v13). */
+.trip-map.is-apple{position:relative;height:min(52vh,380px);background:var(--line)}
+.trip-map-frame{display:block;width:100%;height:100%;border:0}
+.trip-map-pick{position:absolute;left:10px;right:10px;bottom:10px;padding:10px 12px;border-radius:14px;background:var(--surface);box-shadow:0 6px 20px rgba(22,24,29,.2);display:grid;gap:3px}

@@ -3757,7 +3757,9 @@
     const mids = [...new Set(legs.filter((g) => /^(rail|air|bus|coach|ferry|train)$/i.test(String(g.by))).flatMap((g) => g.places.map((p) => String(p.name).split(",")[0])))].slice(1, -1).slice(0, 3);
     const sub = current.date_from ? fmtDate(current.date_from) + (current.date_to ? " – " + fmtDate(current.date_to) : "") : "";
     window.StoryMap.render(host, { legs, title: current.title, sub, line: mids.join("  ·  "), onCity: (pts) => {
-      const w = $("#trip-map-wrap"); if (!w || w.hidden || !tripMap || !window.L) return;
+      const w = $("#trip-map-wrap"); if (!w || w.hidden) return;
+      if (tripFrame) { w.scrollIntoView({ behavior: "smooth", block: "start" }); tripFit(pts); return; }
+      if (!tripMap || !window.L) return;
       w.scrollIntoView({ behavior: "smooth", block: "start" });
       const b = window.L.latLngBounds(pts.map((p) => [p.lat, p.lng])); if (b.isValid()) tripMap.flyToBounds(b.pad(0.5), { maxZoom: 15, duration: 0.8 });
     } }).catch(() => { host.hidden = true; });
@@ -3770,9 +3772,10 @@
       const ps = (Array.isArray(g.places) ? g.places : []).filter(okPlace); if (!ps.length) continue;
       const booked = bookedTitles.has(String(g.title || "").trim().toLowerCase());
       for (const p of ps) pts.push({ p, g, booked });
-      if (ps.length >= 2) lines.push({ a: ps[0], b: ps[ps.length - 1], booked, by: g.by });
+      if (ps.length >= 2) lines.push({ a: ps[0], b: ps[ps.length - 1], path: ps, booked, by: g.by });
     }
     wrap.hidden = !pts.length; if (!pts.length) return;
+    if (appleTripOn()) { paintAppleTrip(pts, lines); return; }
     if (!tripMap) {
       tripMap = window.L.map("trip-map", { scrollWheelZoom: false, attributionControl: true });
       window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, referrerPolicy: "strict-origin-when-cross-origin",
@@ -3791,6 +3794,46 @@
     }
     $("#trip-map-note").textContent = "Filled pins are booked; hollow ones tentative. Map data from OpenStreetMap; tap a pin to open it in Apple Maps.";
     if (!$("#panel-trip") || !$("#panel-trip").hidden) fitMap();
+  }
+  // The trip's line on Apple's map (board 15, notice v13): the plan's own coordinates are posted to the framed map page,
+  // so nothing is searched and no name goes to Apple. If Apple's map can't load, the OpenStreetMap map comes back.
+  let tripFrame = null, appleTripFailed = false, appleStops = [];
+  const appleTripOn = () => !!CFG.MAPKIT_TOKEN && noticeAtLeast(13) && !appleTripFailed;
+  function paintAppleTrip(pts, lines) {
+    const box = $("#trip-map"); if (!box) return;
+    const seen = new Map();
+    for (const x of pts) { const k = x.p.name + "|" + x.p.lat.toFixed(3) + "|" + x.p.lng.toFixed(3); if (!seen.has(k)) seen.set(k, []); seen.get(k).push(x); }
+    appleStops = [...seen.values()].map((xs, i, all) => ({ id: "s" + i, p: xs[0].p, xs, booked: xs.every((x) => x.booked), ends: i === 0 || i === all.length - 1 }));
+    const msg = { type: "trip", dark: darkNow(),
+      stops: appleStops.map((s) => ({ id: s.id, name: String(s.p.name).split(",")[0], at: [s.p.lat, s.p.lng], booked: s.booked, ends: s.ends })),
+      lines: lines.map((l) => ({ path: l.path.slice(0, 30).map((q) => [q.lat, q.lng]), by: l.by, booked: l.booked })) };
+    if (!tripFrame || !box.contains(tripFrame)) {
+      if (tripMap) { try { tripMap.remove(); } catch (_) { /* gone */ } tripMap = null; mapLayer = null; }
+      tripFrame = el("iframe", { class: "trip-map-frame", title: "Map of the trip", src: MAP_SRC, referrerpolicy: "no-referrer" });
+      box.classList.add("is-apple"); box.replaceChildren(tripFrame, el("div", { id: "trip-map-pick", class: "trip-map-pick", hidden: "" }));
+    }
+    tripFrame._msg = msg;
+    if (tripFrame._ready && tripFrame.contentWindow) tripFrame.contentWindow.postMessage(msg, location.origin);
+    $("#trip-map-note").textContent = "Solid lines and filled stops are booked; dashed ones tentative; flights grey. Tap a stop for its parts.";
+  }
+  window.addEventListener("message", (e) => {
+    if (!tripFrame || e.origin !== location.origin || e.source !== tripFrame.contentWindow) return;
+    const d = e.data || {};
+    if (d.type === "map-hello") { tripFrame._ready = true; if (tripFrame._msg) tripFrame.contentWindow.postMessage(tripFrame._msg, location.origin); }
+    if (d.type === "map-failed") { appleTripFailed = true; const box = $("#trip-map"); tripFrame = null; if (box) { box.classList.remove("is-apple"); box.replaceChildren(); } paintMap(); }
+    if (d.type === "pick") tripPick(d.id);
+  });
+  function tripPick(id) {
+    const s = appleStops.find((x) => x.id === id), box = $("#trip-map-pick"); if (!s || !box) return;
+    const p = s.p;
+    box.replaceChildren(el("strong", {}, p.name), ...s.xs.map((x) => el("div", { class: "small" }, x.g.title + " · " + (x.booked ? "Booked" : "Tentative"))),
+      extLink("https://maps.apple.com/?ll=" + p.lat + "," + p.lng + "&q=" + encodeURIComponent(p.name), "Open in Apple Maps", "small"));
+    box.hidden = false;
+  }
+  function tripFit(pts) {
+    if (!tripFrame || !tripFrame.contentWindow) return false;
+    const ids = appleStops.filter((s) => pts.some((p) => Math.abs(p.lat - s.p.lat) < 1e-6 && Math.abs(p.lng - s.p.lng) < 1e-6)).map((s) => s.id);
+    if (ids.length) tripFrame.contentWindow.postMessage({ type: "fit", ids }, location.origin); return true;
   }
   // The trip at a glance (his choice 16 Nov 23:30 ET): dates, who's going, where the bookings stand, the planning team.
   function paintSummary() {
