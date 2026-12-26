@@ -1160,6 +1160,8 @@
     const m = li.querySelector(".booked-mark"), b = li.querySelector(".booked-btn"), pl = li.querySelector(".planned-mark"), sm = li.querySelector(".started-mark");
     const started = !done && startedLegs.has(li.dataset.legTitle.trim().toLowerCase());
     if (m) m.hidden = !done; if (b) b.hidden = done; if (pl) pl.hidden = done || started; if (sm) sm.hidden = !started;
+    const chip = li.querySelector(".state-chip");
+    if (chip) { chip.textContent = done ? "Booked" : started ? "Booking started" : "Tentative"; chip.dataset.state = done ? "booked" : started ? "started" : "tentative"; }
   }
   // A leg shows Booked once a booking on the trip carries its title (added from the leg, or typed the same).
   function markBookedLegs(titles) {
@@ -3827,6 +3829,9 @@
     todoRefresh();
   }
   const LEG_TAG = { rail: "Train", air: "Flight", stay: "Stay", dining: "Table", events: "Event", around: "Around" };
+  // The binder's colour stripe per kind (his pick 26 Dec, board 19: "I like the cards in the binder"): trains green,
+  // stays yellow, flights grey, tables orange, events purple, getting around blue.
+  const KIND_OF = { rail: "train", train: "train", bus: "train", coach: "train", ferry: "train", air: "air", stay: "stay", dining: "table", events: "event", sight: "event", around: "around" };
   // One part's card: the itinerary's, and the same card on the tabs by kind (his screenshot 16 Dec 13:24: "These should
   // mirror the cards for hotels on other tabs").
   // A dated event's when and tickets (his pick 16 Dec), as the team or the plan wrote them; anything else isn't one.
@@ -3847,9 +3852,9 @@
   }
   function legCard(g) {
     const d = legDate(g);
-    return Object.assign(el("li", { "data-leg-title": g.title, class: "card" }, face(SPECIALIST[g.by] || "steward", "leg-face"), el("div", { class: "leg-body" },   // the plan's grid: face, then the part (phone check 16 Nov)
+    return Object.assign(el("li", { "data-leg-title": g.title, "data-by": KIND_OF[g.by] || "other", class: "card binder" }, face(SPECIALIST[g.by] || "steward", "leg-face"), el("div", { class: "leg-body" },   // the plan's grid: face, then the part (phone check 16 Nov)
         photoSlot(photoQuery(g), false, { tile: g.by === "stay" ? String(g.title || "").replace(/, \d+ nights?$/, "") : (g.by === "rail" || g.by === "train") ? String(g.title || "").replace(/^Train · /, "") : "" }),
-        el("div", { class: "leg-top" }, el("span", { class: "tag" }, LEG_TAG[g.by] || "Other"), g.day ? el("span", { class: "day" }, "Day " + g.day + (d ? " · " + fmtDate(d) : "")) : "", el("span", { class: "leg-title" }, g.title), g.hotel ? el("span", { class: "leg-hotel" }, g.hotel) : "", g.unchecked ? el("span", { class: "muted small" }, " · not yet checked") : ""),
+        el("div", { class: "leg-top" }, el("span", { class: "tag" }, LEG_TAG[g.by] || "Other"), g.day ? el("span", { class: "day" }, "Day " + g.day + (d ? " · " + fmtDate(d) : "")) : "", el("span", { class: "leg-title" }, g.title), g.hotel ? el("span", { class: "leg-hotel" }, g.hotel) : "", g.unchecked ? el("span", { class: "muted small" }, " · not yet checked") : "", el("span", { class: "state-chip" }, "Tentative")),
         eventRow(g),
         el("div", { class: "leg-foot" }, el("span", { class: "planned-mark" }, "Tentative"), el("span", { class: "started-mark", hidden: "" }, "Booking started"), el("span", { class: "booked-mark", hidden: "" }, "Booked"),
           g.book && g.book.url ? extLink(fitted(g.book.url, g), g.book.label || "Book on the seller's site", "book") : "",

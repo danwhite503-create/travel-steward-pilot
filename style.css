@@ -2232,3 +2232,33 @@ details.todo-bar>section ul{list-style:none;padding-left:0}
   /* The floor behind the tab bar rises behind the chat box too, so the page doesn't show through between them. */
   body:has(#trip-detail[data-tab="chat"]:not([hidden]) #talk-dock) .bb-floor{height:calc(200px + max(10px, env(safe-area-inset-bottom)) + var(--vv-lift, 0px) + 34px + var(--dock-h, 62px) + 4px)}
 }
+
+/* The binder card (his pick 26 Dec, board 19, "pulled through all"; stage 1: the trip's parts and the kind tabs).
+   A white card with a colour stripe for its kind, a small capitalised kind label, the title in bold, the when in grey
+   beneath, a Booked / Tentative chip at the top right, and the action in the footer. */
+:root{--card:#ffffff;--k-train:#2f6f4e;--k-stay:#e0b21b;--k-air:#8e8e93;--k-table:#e58a3a;--k-event:#8f5bb8;--k-around:#2b6cb0;--k-other:#5b5f69}
+li.card.binder{--k:var(--k-other)}
+li.card.binder[data-by=train]{--k:var(--k-train)} li.card.binder[data-by=stay]{--k:var(--k-stay)} li.card.binder[data-by=air]{--k:var(--k-air)}
+li.card.binder[data-by=table]{--k:var(--k-table)} li.card.binder[data-by=event]{--k:var(--k-event)} li.card.binder[data-by=around]{--k:var(--k-around)}
+li.card.binder>.leg-body{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--rule);border-radius:18px;box-shadow:0 4px 16px rgba(22,24,29,.10);padding:12px 14px 12px 20px}
+li.card.binder>.leg-body::after{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--k);pointer-events:none}
+li.card.binder .leg-top{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:2px}
+li.card.binder .leg-top .tag{order:0;background:none;color:var(--k);padding:0;border-radius:0;font-size:.72rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;line-height:1.4;margin:0}
+li.card.binder .leg-top .state-chip{order:1;margin-left:auto;font-size:.72rem;font-weight:700;line-height:1;padding:5px 10px;border-radius:999px;border:1px solid var(--rule);background:var(--card);color:var(--ink);white-space:nowrap}
+li.card.binder .leg-top .state-chip[data-state=booked]{background:var(--k-train);border-color:var(--k-train);color:#fff}
+li.card.binder .leg-top .state-chip[data-state=started]{border-color:var(--warn, #8a5a00);color:var(--warn, #8a5a00)}
+li.card.binder .leg-top .leg-title{order:2;flex-basis:100%;font:800 1.02rem/1.25 Inter, system-ui, sans-serif;letter-spacing:0;margin-top:2px}
+li.card.binder .leg-top .leg-hotel{order:3;flex-basis:100%;font-weight:600}
+li.card.binder .leg-top .day{order:4;flex-basis:100%;font:500 .85rem/1.3 Inter, system-ui, sans-serif;color:var(--muted)}
+li.card.binder .leg-top .price{order:5}
+li.card.binder .leg-top>.muted.small{order:4}
+li.card.binder .leg-top .fold-btn{order:1}
+#itinerary li.card.binder .leg-top .fold-pill-row,li.card.binder .leg-top .fold-pill-row{order:1;margin-left:auto;flex:0 0 auto}
+.itin li.card.binder.folded .leg-top .state-chip{display:none}
+li.card.binder .leg-top .details-btn{order:6}
+/* The chip says the state now, so the footer's own Tentative mark goes. */
+li.card.binder .leg-foot .planned-mark{display:none}
+li.card.binder .leg-foot{border-top:1px solid var(--rule);padding-top:10px;margin-top:10px}
+li.card.binder .leg-foot:not(:has(>:not([hidden]):not(.planned-mark))){border-top:0;padding-top:0;margin-top:0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:#1c1c1e;--k-stay:#f2c230;--k-train:#4caf7d;--k-around:#5b9bdc;--k-event:#b58ad6}}
+:root[data-theme="dark"]{--card:#1c1c1e;--k-stay:#f2c230;--k-train:#4caf7d;--k-around:#5b9bdc;--k-event:#b58ad6}
