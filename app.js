@@ -2235,7 +2235,7 @@
     wrap.hidden = false; if (hero) hero.classList.add("has-map");
     exFit();
     if (!exMapFrame) buildExploreMap(host);
-    exMapFrame._msg = { type: "explore", home: homeCity || "", dark: darkNow(), bottom: (parseInt(document.documentElement.style.getPropertyValue("--ex-bar")) || 110) + 210, stops: exItems.map(({ id, name, kind, label, title, at }) => ({ id, name, kind, label, title, at: at || "" })) };
+    exMapFrame._msg = { type: "explore", home: homeCity || "", dark: darkNow(), bottom: (parseInt(document.documentElement.style.getPropertyValue("--ex-bar")) || 110) + 210, stops: exItems.map(({ id, name, kind, label, title, at, p }) => ({ id, name, kind, label, title, at: at || "", minutes: p ? p.minutes : 0 })) };
     if (exMapFrame.contentWindow) exMapFrame.contentWindow.postMessage(exMapFrame._msg, location.origin);
     for (const b of host.querySelectorAll(".ex-chip")) b.setAttribute("aria-pressed", String(b.dataset.f === exFilter));
     const pill = host.querySelector(".ex-search small"); if (pill) pill.textContent = homeCity ? "By train from " + homeCity + " · any week" : "Add your home city on You";

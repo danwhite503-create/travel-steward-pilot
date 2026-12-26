@@ -64,9 +64,10 @@
   // per place with its time by train; tapped, it turns black and names the place. Places close together gather into
   // one "3 places" pill that opens them. Home is a capsule station. A place with a station of its own (Rhinecliff for
   // Rhinebeck) is put at the station. Only place names go to Apple's search; nothing comes back but an id on a tap.
-  const pillEl = (time, name, cls) => {
+  const pillEl = (time, name, cls, count) => {
     const d = document.createElement("div"); d.className = "pill" + (cls ? " " + cls : "");
     const t = document.createElement("span"); t.className = "pill-t"; t.textContent = time; d.appendChild(t);
+    if (count) { const c = document.createElement("span"); c.className = "pill-c"; c.textContent = String(count); d.appendChild(c); }
     if (name) { const n = document.createElement("span"); n.className = "pill-n"; n.textContent = name; d.prepend(n); }
     return d;
   };
@@ -108,7 +109,7 @@
       const el = pill ? pillEl(s.label, s.title || s.name) : stationEl(s.label || s.name, s.kind === "saved" ? "st-saved" : "");
       const a = new mk.Annotation(at, () => el, { title: s.name, anchorOffset: new DOMPoint(0, pill ? 18 : 7),
         clusteringIdentifier: pill ? "places" : null, ...(CM ? { collisionMode: CM.Circle } : {}), displayPriority: 750 });
-      a.data = { id: s.id }; a._el = el; byId[s.id] = a;
+      a.data = { id: s.id, minutes: s.minutes || 0 }; a._el = el; byId[s.id] = a;
       if (a.addEventListener) { a.addEventListener("select", () => el.classList.add("on")); a.addEventListener("deselect", () => el.classList.remove("on")); }
       shown.push(a);
     }
@@ -122,9 +123,13 @@
   // Places close together gather into one pill (his recording: 1 h 37 and 1 h 25 sat on top of each other).
   function clusters() {
     if (!map || map._clusters) return; map._clusters = true;
+    // A group says what's in it (his recording 21 Dec 21:52: "3 places" told him nothing): the range of times, then how
+    // many places, e.g. "1 h 25–1 h 58 · 3".
+    const hm = (m) => Math.floor(m / 60) ? Math.floor(m / 60) + " h" + (m % 60 ? " " + String(m % 60).padStart(2, "0") : "") : m + " min";
     map.annotationForCluster = (c) => {
-      const n = (c.memberAnnotations || []).length;
-      const a = new mk.Annotation(c.coordinate, () => pillEl(n + " places", "", "pill-cluster"), { title: n + " places", anchorOffset: new DOMPoint(0, 18) });
+      const ms = (c.memberAnnotations || []).map((x) => x.data && x.data.minutes).filter((x) => x > 0).sort((a, b) => a - b), n = (c.memberAnnotations || []).length;
+      const range = ms.length ? (ms[0] === ms[ms.length - 1] ? hm(ms[0]) : hm(ms[0]) + "–" + hm(ms[ms.length - 1])) : n + " places";
+      const a = new mk.Annotation(c.coordinate, () => pillEl(range, "", "pill-cluster", n), { title: n + " places", anchorOffset: new DOMPoint(0, 18) });
       a.data = { cluster: true }; return a;
     };
   }
@@ -140,8 +145,14 @@
     const d = e.data;
     if (d && d.type === "pins" && Array.isArray(d.pins)) show(d.pins.slice(0, 60));
     if (d && d.type === "explore" && Array.isArray(d.stops)) { document.body.classList.add("explore"); pickable(); clusters(); explore({ home: d.home ? String(d.home).slice(0, 80) : "", dark: d.dark === true, bottom: Number(d.bottom) > 0 ? Math.min(420, Number(d.bottom)) : 0,
-      stops: d.stops.slice(0, 22).map((x) => ({ id: String(x.id), name: String(x.name).slice(0, 80), kind: String(x.kind), label: x.label ? String(x.label).slice(0, 60) : "", title: x.title ? String(x.title).slice(0, 60) : "", at: x.at ? String(x.at).slice(0, 80) : "" })) }); }
-    if (d && d.type === "select" && map && byId[d.id]) { map.selectedAnnotation = byId[d.id]; }
+      stops: d.stops.slice(0, 22).map((x) => ({ id: String(x.id), name: String(x.name).slice(0, 80), kind: String(x.kind), label: x.label ? String(x.label).slice(0, 60) : "", title: x.title ? String(x.title).slice(0, 60) : "", at: x.at ? String(x.at).slice(0, 80) : "", minutes: Number.isInteger(x.minutes) ? x.minutes : 0 })) }); }
+    if (d && d.type === "select" && map && byId[d.id]) {
+      const a = byId[d.id];
+      try { map.setCenterAnimated(a.coordinate, true); } catch (_) { /* older MapKit */ }
+      if (mk.CoordinateRegion && mk.CoordinateSpan && map.region && map.region.span && map.region.span.latitudeDelta > 1.2) {
+        try { map.setRegionAnimated(new mk.CoordinateRegion(a.coordinate, new mk.CoordinateSpan(1.2, 1.2)), true); } catch (_) { /* keep the view */ } }
+      setTimeout(() => { map.selectedAnnotation = a; }, 450);
+    }
   });
   tell({ type: "map-hello" });
 })();
