@@ -2266,3 +2266,21 @@ li.card.binder .leg-foot:not(:has(>:not([hidden]):not(.planned-mark))){border-to
 .trip-map.is-apple{position:relative;height:min(52vh,380px);background:var(--line)}
 .trip-map-frame{display:block;width:100%;height:100%;border:0}
 .trip-map-pick{position:absolute;left:10px;right:10px;bottom:10px;padding:10px 12px;border-radius:14px;background:var(--surface);box-shadow:0 6px 20px rgba(22,24,29,.2);display:grid;gap:3px}
+
+/* Binder cards, stage 2 (his pick 26 Dec): Places and Explore take the same card: white, a stripe for the kind, a small
+   capitalised kind label, the name in bold, the state chip at the top right, actions under a rule. */
+.binder-kind{font-size:.72rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;line-height:1.4;color:var(--k, var(--k-other))}
+.place-list>li.place-card{--k:var(--k-table);background:var(--card);border:1px solid var(--rule);box-shadow:0 4px 16px rgba(22,24,29,.10);gap:6px}
+.place-card.pk-drink{--k:var(--k-event)} .place-card.pk-see{--k:var(--k-around)}
+.place-card::before,.place-card.pk-drink::before,.place-card.pk-see::before{background:var(--k)}
+.place-kicker{display:flex;align-items:center;gap:8px}
+.place-kicker .state-chip{margin-left:auto;font-size:.72rem;font-weight:700;line-height:1;padding:5px 10px;border-radius:999px;border:1px solid var(--rule);background:var(--card);color:var(--ink);white-space:nowrap}
+.place-kicker .state-chip[data-state=booked]{background:var(--k-train);border-color:var(--k-train);color:#fff}
+.place-card .place-name{font:800 1.02rem/1.25 Inter, system-ui, sans-serif;letter-spacing:0}
+.place-card .place-acts{border-top:1px solid var(--rule);padding-top:10px;margin-top:2px}
+.place-card .place-pills:not(:has(>*)){display:none}
+.ex-card{--k:var(--k-table)} .ex-card:has(.ex-k-train){--k:var(--k-train)} .ex-card:has(.ex-k-trip){--k:var(--k-stay)} .ex-card:has(.ex-k-saved){--k:var(--k-event)}
+.ex-card{background:var(--card);border:1px solid var(--rule)}
+.ex-card::after{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--k);pointer-events:none;z-index:1}
+.ex-card-b .binder-kind{font-size:.66rem}
+.ex-card-b strong{font-weight:800}

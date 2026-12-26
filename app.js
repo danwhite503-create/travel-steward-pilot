@@ -1225,9 +1225,10 @@
       const url = safeLink(p.url);
       const maps = "https://maps.apple.com/?q=" + encodeURIComponent([p.name, p.address || p.area, p.city].filter(Boolean).join(", "));
       list.append(el("li", { class: "place-card pk-" + p.kind + (p.status === "been" ? " been" : "") },
+        el("div", { class: "place-kicker" }, el("span", { class: "binder-kind" }, PLACE_KIND[p.kind] || "Place"), el("span", { class: "state-chip", "data-state": p.status === "been" ? "booked" : "tentative" }, p.status === "been" ? "Been" : "Want to try")),
         el("div", { class: "place-top" }, el("span", { class: "place-name" }, String(p.name)),
           el("span", { class: "place-meta" }, [p.area, cities.length > 1 ? p.city : "", p.address ? "" : "address not matched yet"].filter(Boolean).join(" · "))),
-        el("div", { class: "place-pills" }, el("span", { class: "fold-pill " + (p.status === "been" ? "p-ok" : "p-watch") }, p.status === "been" ? "Been" : "Want to try"), el("span", { class: "fold-pill p-src" }, PLACE_SOURCE[p.source] || "Added by you")),
+        el("div", { class: "place-pills" }, el("span", { class: "fold-pill p-src" }, PLACE_SOURCE[p.source] || "Added by you")),
         p.address ? el("p", { class: "muted small place-addr" }, String(p.address)) : "",
         p.note ? el("p", { class: "place-note" }, String(p.note)) : "",
         p.kind === "see" && museumsOn() ? museumBox(p, trip) : "",
@@ -2309,7 +2310,7 @@
         el("button", { type: "button", class: "ex-card-hit", "aria-label": "Show " + it.title + " on the map" },
           el("span", { class: "ex-card-tile ex-k-" + it.kind, "aria-hidden": "true" }, el("span", { class: "ex-card-init" }, it.title.slice(0, 1)),
             it.kind === "train" ? el("span", { class: "ex-card-time" }, it.label) : ""),
-          el("span", { class: "ex-card-b" }, el("strong", {}, it.title + (it.p && it.p.region ? ", " + it.p.region : "")), el("span", {}, it.kind === "train" ? hm(it.p.minutes) + " by train" : it.sub),
+          el("span", { class: "ex-card-b" }, el("span", { class: "binder-kind" }, { train: "By train", trip: "Your trip", saved: "Saved" }[it.kind] || "Place"), el("strong", {}, it.title + (it.p && it.p.region ? ", " + it.p.region : "")), el("span", {}, it.kind === "train" ? hm(it.p.minutes) + " by train" : it.sub),
             it.p ? el("small", {}, [it.p.train && it.p.train.replace(/ \(.*\)$/, ""), it.p.operator === "Amtrak" ? "" : it.p.operator, it.p.station ? "to " + it.p.station : ""].filter(Boolean).join(" · ")) : "")),
         el("button", { type: "button", class: "ex-card-go", onclick: it.go, "aria-label": it.act + ": " + it.title }, it.act === "Open trip" ? "Open" : "Plan"));
       c.querySelector(".ex-card-hit").addEventListener("click", () => selectExplore(it.id, true));
