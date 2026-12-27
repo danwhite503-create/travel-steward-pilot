@@ -281,10 +281,12 @@
   }
   async function render(session) {
     user = session && session.user;
+    if (!user && offlineNow() && showOffline(storedUserId())) { renderedFor = undefined; return; }   // no signal and a sign-in that expired here: the saved trips, not the sign-in screen (review 26 Dec)
     if (!user) { showConsent(false); $("#who").textContent = ""; $("#who-badge").hidden = true; $("#head-signout").hidden = true; return; }
     $("#who").textContent = user.email || ""; $("#who-badge").hidden = false; $("#head-signout").hidden = false;
+    if (!navigator.onLine && showOffline()) { renderedFor = undefined; return; }   // no signal: the saved trips, not the sign-in
     let ok = false;
-    try { ok = await ensureConsent(); } catch (e) { flash(explain(e), "bad"); }
+    try { ok = await ensureConsent(); } catch (e) { if (netFail(e) && showOffline()) { renderedFor = undefined; return; } flash(explain(e), "bad"); }   // "connected" but nothing gets through (a hotel Wi-Fi login page): the saved trips (review 26 Dec)
     if (!ok) {
       // Signed in without an agreement on this version: ask for it, write nothing else,
       // and keep download and delete within reach.
@@ -293,7 +295,7 @@
       flash(draft ? "The notice isn't approved yet, so there's nothing to agree to. You can still download or delete your data below." : "Please read and agree to this version before going on.", "bad");
       return;
     }
-    $("#view-consent").hidden = true; $("#view-app").hidden = false;
+    $("#view-consent").hidden = true; $("#view-app").hidden = false; appShown = true;
     await Promise.all([loadProfile(), loadTrips(), loadTravellers(), loadPrefs()]);
   }
 
@@ -383,7 +385,7 @@
       sheet.append(b);
     }
     // About (his ask 16 Dec 19:30): the brand page, its own file, opened from More.
-    { const a = el("a", { href: "about.html", role: "menuitem", class: "more-link" }, "About Travel Steward");
+    { const a = el("a", { href: "about.html", role: "menuitem", class: "more-link" }, "About Stella Duce");
       a.addEventListener("click", (e) => { e.preventDefault(); sheet.hidden = true; more.setAttribute("aria-expanded", "false"); tab("about").click(); window.scrollTo({ top: 0, behavior: "instant" }); });
       sheet.append(a); }
     const mark = () => {
@@ -976,24 +978,15 @@
   const PAY_WORD = { paid: "paid", due: "due later", at_property: "pay at the property" };
   const missingTable = (e) => e && (e.code === "42P01" || e.code === "PGRST205" || /does not exist|Could not find the table/i.test(String(e.message || "")));
   const money = (a, c) => (a == null ? "" : (c || "") + " " + Number(a).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-  let bookPaint = 0;
-  async function paintBookings() {
-    const box = $("#wallet-bookings"); if (!box || !current) return;
-    // Two paints can overlap (the Wallet tab and a booking both ask); only the latest is drawn, all at once (his
-    // screenshot 15 Dec 17:50 showed the empty line twice).
-    const mine = ++bookPaint, trip = current;
-    const { data, error } = await sb.from("bookings").select("id, kind, vendor, title, date_from, date_to, amount, currency, status, pay, note, created_by").eq("trip_id", trip.id).order("date_from");
-    const out = [el("h3", {}, "Bookings")];
-    const draw = () => { if (mine === bookPaint && trip === current) box.replaceChildren(...out); };
-    if (error) { out.push(el("p", { class: "muted small" }, missingTable(error) ? "Bookings come here once the next version of the notice is approved: vendor, dates, amount and status, never booking references or ticket numbers." : explain(error))); return draw(); }
-    const rows = data || [];
-    await loadMyPoints();
-    if (mine !== bookPaint) return;
-    markBookedLegs(new Set(rows.filter((b) => b.status !== "cancelled").flatMap((b) => String(b.title || "").split(" + ").map((t) => t.trim().toLowerCase()))));
-    const ul = el("ul", { class: "list bookings book-list" });
-    // Each booking a card like the rest of the app (his screenshot 15 Dec 17:50): the kind in its line colour, the title
-    // large, the seller, the dates, then the amount and when it's paid.
-    for (const b of rows) {
+  // The binder (board 19, his "Approved" 26 Dec 16:08 PT): the trip's bookings and the picked plan's parts still to book,
+  // grouped by day in time order, with filters. A part counts as booked once a booking on the trip carries its title (D-565);
+  // then only the booking shows. Display only: nothing here books, and no reference is kept (D-614).
+  let bookRows = null, binderLegs = [], binderFilter = "all";
+  const BINDER_GROUP = { rail: "travel", air: "travel", coach: "travel", ferry: "travel", stay: "stays", dining: "tables", event: "tables" };
+  const BINDER_FILTERS = [["all", "All"], ["travel", "Travel"], ["stays", "Stays"], ["tables", "Tables & tickets"], ["other", "Other"]];   // Other shows only when something is in it, so the counts add up (review 26 Dec)
+  const DAY_RANK = (k) => ({ rail: 0, air: 0, coach: 0, ferry: 0, train: 0, stay: 1 }[k] ?? 2);   // within a day: getting there, then the stay, then the rest
+  const LEG_BOOK_KIND = { rail: "rail", train: "rail", bus: "coach", coach: "coach", ferry: "ferry", air: "air", stay: "stay", dining: "dining", events: "event" };
+  function bookingCard(b) {
       const when = [b.date_from && fmtDate(b.date_from), b.date_to && b.date_to !== b.date_from && fmtDate(b.date_to)].filter(Boolean).join(" – ");
       const cost = money(b.amount, b.currency).trim();
       const li = el("li", { class: "book-card bk-" + (BOOK_KIND[b.kind] ? b.kind : "other") + (b.status === "cancelled" ? " cancelled" : "") },
@@ -1011,10 +1004,155 @@
           (() => { const p = programmeFor(b); if (!p) return "";
             return el("div", { class: "book-loyal" }, el("span", {}, "Your " + p.programme + (p.tier ? " · " + p.tier : "") + (p.balance != null ? " · " + Number(p.balance).toLocaleString("en-US") + " " + p.unit : "")),
               el("button", { type: "button", class: "link small", onclick: () => openProgramme(p.programme) }, "Open in You")); })()));
-      ul.append(li);
+      return li;
+  }
+  function partCard(g) {
+    const kind = LEG_BOOK_KIND[g.by], d = legDate(g), started = startedLegs.has(String(g.title).trim().toLowerCase());
+    const url = g.book && g.book.url ? fitted(g.book.url, g) : "";
+    return el("li", { class: "book-card part-card bk-" + kind },
+      el("div", { class: "bk-top" }, el("span", { class: "tag" }, BOOK_KIND[kind] || "Other"),
+        el("span", { class: "state-chip", "data-state": started ? "started" : "tentative" }, started ? "Booking started" : "Not booked")),
+      el("div", { class: "grow" }, el("div", { class: "who" }, String(g.hotel || g.title)),
+        g.hotel ? el("div", { class: "bk-vendor" }, String(g.title)) : "",
+        el("div", { class: "bk-when" }, [g.day ? "Day " + g.day : "", d ? fmtDate(d) : ""].filter(Boolean).join(" · ") || "No date yet"),
+        url ? el("div", { class: "bk-actions small" }, (() => { const a = extLink(url, g.book.label || "Book on the seller's site", "book"); if (a.dataset) a.dataset.leg = String(g.title || "").slice(0, 120); return a; })(),   // the click records Booking started, as on the itinerary (review 26 Dec)
+          tripCanWrite ? el("button", { type: "button", class: "link booked-btn", onclick: () => prefillBooking(g) }, "I've booked this") : "") : ""));
+  }
+  function binderList(rows) {
+    const live = rows.filter((b) => b.status !== "cancelled"), done = new Set(live.flatMap((b) => String(b.title || "").split(" + ").map((t) => t.trim().toLowerCase())));
+    const needsBooking = (g) => { if (!LEG_BOOK_KIND[g.by]) return false; if (g.by !== "dining" && g.by !== "events") return true;
+      const ev = cleanEvent(g.event); return !!(g.book && g.book.url) || !!(ev && ev.tickets !== "free"); };   // a free sight or a walk-in table isn't something to book
+    const partDate = (g) => legDate(g) || (() => { const ev = g.by === "events" ? cleanEvent(g.event) : null; return ev ? String(ev.start).slice(0, 10) : ""; })();
+    const parts = (binderLegs.trip === current ? binderLegs : []).filter((g) => needsBooking(g) && !done.has(String(g.title).trim().toLowerCase()));
+    const items = [...rows.map((b) => ({ date: b.date_from || "", rank: DAY_RANK(b.kind), group: BINDER_GROUP[b.kind] || "other", li: () => bookingCard(b) })),
+      ...parts.map((g) => ({ date: partDate(g), rank: DAY_RANK(LEG_BOOK_KIND[g.by]), group: BINDER_GROUP[LEG_BOOK_KIND[g.by]] || "other", li: () => partCard(g) }))]
+      .map((x, i) => [x, i]).sort((a, b) => (!a[0].date - !b[0].date) || a[0].date.localeCompare(b[0].date) || (a[0].rank - b[0].rank) || (a[1] - b[1])).map((x) => x[0]);
+    const wrap = el("div", { class: "binder-list" });
+    if (!items.length) { wrap.append(el("ul", { class: "list bookings book-list" }, el("li", { class: "empty" }, "Nothing booked yet. Add what you've booked so the whole trip is in one place."))); return wrap; }
+    const count = (k) => k === "all" ? items.length : items.filter((x) => x.group === k).length;
+    if (!count(binderFilter)) binderFilter = "all";
+    const bar = el("div", { class: "seg-bar binder-filters", role: "tablist", "aria-label": "Show in the binder" });
+    for (const [k, w] of BINDER_FILTERS) { const n = count(k); if (k !== "all" && !n) continue;
+      bar.append(el("button", { type: "button", role: "tab", class: "seg", "data-filter": k, "aria-selected": String(k === binderFilter), onclick: () => { binderFilter = k; refreshBinder(); } }, w + " " + n)); }
+    const ul = el("ul", { class: "list bookings book-list" });
+    let day = null;
+    for (const x of items) {
+      if (binderFilter !== "all" && x.group !== binderFilter) continue;
+      const head = x.date ? fmtDate(x.date) : "No date yet";
+      if (head !== day) { ul.append(el("li", { class: "binder-day" }, el("h4", {}, head))); day = head; }
+      ul.append(x.li());
     }
-    if (!rows.length) ul.append(el("li", { class: "empty" }, "Nothing booked yet. Add what you've booked so the whole trip is in one place."));
-    out.push(ul);
+    wrap.append(bar, ul); return wrap;
+  }
+  function refreshBinder() {
+    const box = $("#wallet-bookings"), old = box && box.querySelector(".binder-list");
+    if (!old || !bookRows || bookRows.trip !== current) return;
+    old.replaceWith(binderList(bookRows.rows));
+  }
+  // ---------- offline (board 18, his "Approved" 26 Dec 16:08 PT; on with notice v14) ----------
+  // Each trip he opens is saved on this device: its name and dates, the plan's parts by day with their state, and the
+  // bookings on the trip (kind, seller, title, dates, status, when paid; no amounts, never a reference, which the pilot
+  // never keeps). Kept for the last three trips, for the person signed in; cleared on sign-out and on Delete my data.
+  // With no signal the app shows that copy instead of asking for sign-in. Nothing is sent anywhere.
+  const OFFLINE_KEY = "sd-offline-v1", offlineOn = () => noticeAtLeast(14);
+  function readOffline() { try { const o = JSON.parse(localStorage.getItem(OFFLINE_KEY) || "null"); return o && typeof o === "object" && o.trips ? o : null; } catch (_) { return null; } }
+  function clearOffline() { try { localStorage.removeItem(OFFLINE_KEY); } catch (_) { /* storage off */ } }
+  let appShown = false, dropTimer = null;
+  const offlineNow = () => !navigator.onLine;
+  const netFail = (e) => !!e && (e.name === "TypeError" || e.name === "AuthRetryableFetchError" || /fetch|network|load failed/i.test(String(e.message || e)));
+  // The account id of the sign-in saved in this browser, even if it has expired: with no signal the library can't refresh it.
+  // Read only to match the saved copy's owner; nothing is sent.
+  function storedUserId() {
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!/^sb-.+-auth-token$/.test(k || "")) continue;
+      const v = JSON.parse(localStorage.getItem(k) || "null"), u = v && (v.user || (v.currentSession && v.currentSession.user)); if (u && typeof u.id === "string") return u.id; } } catch (_) { /* storage off */ }
+    return null;
+  }
+  function writeOffline(o) { try { localStorage.setItem(OFFLINE_KEY, JSON.stringify(o)); } catch (_) { /* storage full or off */ } }
+  function dropOffline(ids) {   // a deleted trip, or one no longer shared with him, leaves the copy (review 26 Dec)
+    const o = readOffline(); if (!o) return; const gone = ids.filter((i) => o.trips[i]); if (!gone.length) return;
+    for (const i of gone) delete o.trips[i]; writeOffline(o);
+  }
+  function pruneOffline(liveIds) { const o = readOffline(); if (!o || !user || o.who !== user.id) return; const live = new Set(liveIds); dropOffline(Object.keys(o.trips).filter((i) => !live.has(i))); }
+  const localDay = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  async function signOutHere() {   // with no signal the server never answers, so the sign-in is cleared on this device (review 26 Dec)
+    clearOffline();
+    let r; try { r = await sb.auth.signOut(); } catch (e) { r = { error: e }; }
+    if (r && r.error) { try { await sb.auth.signOut({ scope: "local" }); } catch (_) { /* nothing more to clear */ } }
+  }
+  function saveOffline() {
+    if (!offlineOn() || !user || !current || (binderLegs.length && binderLegs.trip !== current)) return;   // never another trip's parts (review 26 Dec)
+    const t = (x) => String(x || "").trim().toLowerCase();
+    const parts = (binderLegs.trip === current ? binderLegs : []).slice(0, 80).map((g) => ({ day: Number.isInteger(g.day) ? g.day : null, date: legDate(g) || null, kind: LEG_TAG[g.by] || "Other", by: KIND_OF[g.by] || "other",
+      title: String(g.hotel || g.title || "").slice(0, 140), sub: g.hotel ? String(g.title || "").slice(0, 140) : "",
+      state: bookedTitles.has(t(g.title)) ? "booked" : startedLegs.has(t(g.title)) ? "started" : "tentative" }));
+    const books = bookRows && bookRows.trip === current ? bookRows.rows.slice(0, 80).map((b) => ({ kind: BOOK_KIND[b.kind] || "Other", k: b.kind, vendor: String(b.vendor || "").slice(0, 80), title: String(b.title || "").slice(0, 140),
+      from: b.date_from || null, to: b.date_to || null, status: b.status || "booked", pay: b.pay || null })) : null;
+    const o = readOffline(), keep = o && o.who === user.id ? o.trips : {};
+    const prev = keep[current.id] || {};
+    keep[current.id] = { title: String(current.title || "").slice(0, 120), from: current.date_from || null, to: current.date_to || null, parts, books: books || prev.books || [], savedAt: new Date().toISOString() };
+    const ids = Object.keys(keep).sort((a, b) => String(keep[b].savedAt).localeCompare(String(keep[a].savedAt))).slice(0, 3);
+    writeOffline({ v: 1, who: user.id, trips: Object.fromEntries(ids.map((i) => [i, keep[i]])) });
+  }
+  const ago = (iso) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)); return m < 2 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
+  function showOffline(who) {
+    const o = readOffline(), box = $("#offline-view"), me = who || (user && user.id);
+    if (!box || !offlineOn() || !o || !me || o.who !== me) return false;
+    const today = localDay();   // his phone's date, not UTC (review 26 Dec)
+    const list = Object.values(o.trips).sort((a, b) => ((b.from <= today && today <= (b.to || b.from)) - (a.from <= today && today <= (a.to || a.from))) || String(b.savedAt).localeCompare(String(a.savedAt)));
+    if (!list.length) return false;
+    box.replaceChildren(el("div", { class: "offline-banner", role: "status" }, el("strong", {}, "Offline · your trips are on this phone"),
+      el("span", {}, "Saved " + ago(list[0].savedAt) + ". Prices, tables and the team need a connection; the app comes back when you're online.")));
+    for (const tr of list) {
+      const items = [...tr.parts.filter((g) => g.state !== "booked" || !tr.books.length).map((g) => ({ date: g.date || "", rank: DAY_RANK(g.by), li: () => el("li", { class: "book-card bk-" + ({ train: "rail", air: "air", stay: "stay", table: "dining", event: "event" }[g.by] || "other") },
+          el("div", { class: "bk-top" }, el("span", { class: "tag" }, g.kind), el("span", { class: "state-chip", "data-state": g.state }, { booked: "Booked", started: "Booking started", tentative: "Tentative" }[g.state] || "Tentative")),
+          el("div", { class: "who" }, g.title), g.sub ? el("div", { class: "bk-vendor" }, g.sub) : "", el("div", { class: "bk-when" }, [g.day ? "Day " + g.day : "", g.date ? fmtDate(g.date) : ""].filter(Boolean).join(" · "))) })),
+        ...tr.books.map((b) => ({ date: b.from || "", rank: DAY_RANK(b.k), li: () => el("li", { class: "book-card bk-" + (b.k || "other") + (b.status === "cancelled" ? " cancelled" : "") },
+          el("div", { class: "bk-top" }, el("span", { class: "tag" }, b.kind), el("span", { class: "state-chip", "data-state": "booked" }, b.status === "cancelled" ? "Cancelled" : "Booked")),
+          el("div", { class: "who" }, b.title), el("div", { class: "bk-vendor" }, b.vendor),
+          el("div", { class: "bk-when" }, [b.from && fmtDate(b.from), b.to && b.to !== b.from && fmtDate(b.to)].filter(Boolean).join(" – ") + (b.pay ? (b.from ? " · " : "") + PAY_WORD[b.pay] : ""))) }))]
+        .map((x, i) => [x, i]).sort((a, b) => (!a[0].date - !b[0].date) || a[0].date.localeCompare(b[0].date) || (a[0].rank - b[0].rank) || (a[1] - b[1])).map((x) => x[0]);
+      const ul = el("ul", { class: "list book-list" }); let day = null;
+      for (const x of items) { const h = x.date ? (x.date === today ? "Today · " : "") + fmtDate(x.date) : "No date yet"; if (h !== day) { ul.append(el("li", { class: "binder-day" }, el("h4", {}, h))); day = h; } ul.append(x.li()); }
+      if (!items.length) ul.append(el("li", { class: "empty" }, "Nothing planned or booked was saved for this trip."));
+      box.append(el("section", { class: "offline-trip" }, el("h2", {}, tr.title), el("p", { class: "muted small" }, [tr.from && fmtDate(tr.from), tr.to && tr.to !== tr.from && fmtDate(tr.to)].filter(Boolean).join(" – ")), ul));
+    }
+    box.hidden = false; $("#view-consent").hidden = true; $("#view-app").hidden = true;
+    return true;
+  }
+  // A short drop (a tunnel, a lift) keeps the app as it is, with a note; only a drop of more than 10 seconds switches to the
+  // saved trips. Back online, the app returns as he left it (review 26 Dec).
+  window.addEventListener("offline", () => {
+    if (!offlineOn() || !user) return;
+    flash("No signal. What's on screen stays; changes wait until you're back online.", "bad");
+    clearTimeout(dropTimer); dropTimer = setTimeout(() => { if (offlineNow()) showOffline(); }, 10000);
+  });
+  window.addEventListener("online", () => {
+    clearTimeout(dropTimer); const box = $("#offline-view");
+    if (!box || box.hidden) return;
+    if (!appShown) return location.reload();   // it opened offline: load it properly now
+    box.hidden = true; $("#view-app").hidden = false;
+  });
+  if ("serviceWorker" in navigator) {
+    if (offlineOn()) navigator.serviceWorker.register("sw.js").catch(() => { /* not on this browser */ });
+    else navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => { const w = r.active || r.waiting || r.installing; if (w && /\/sw\.js$/.test(new URL(w.scriptURL).pathname)) r.unregister(); })).catch(() => { /* none */ });   // offline switched off: no worker left behind
+  }
+  let bookPaint = 0;
+  async function paintBookings() {
+    const box = $("#wallet-bookings"); if (!box || !current) return;
+    // Two paints can overlap (the Wallet tab and a booking both ask); only the latest is drawn, all at once (his
+    // screenshot 15 Dec 17:50 showed the empty line twice).
+    const mine = ++bookPaint, trip = current;
+    const { data, error } = await sb.from("bookings").select("id, kind, vendor, title, date_from, date_to, amount, currency, status, pay, note, created_by").eq("trip_id", trip.id).order("date_from");
+    const out = [el("h3", {}, "The binder")];
+    const draw = () => { if (mine === bookPaint && trip === current) box.replaceChildren(...out); };
+    if (error) { out.push(el("p", { class: "muted small" }, missingTable(error) ? "Bookings come here once the next version of the notice is approved: vendor, dates, amount and status, never booking references or ticket numbers." : explain(error))); return draw(); }
+    const rows = data || [];
+    await loadMyPoints();
+    if (mine !== bookPaint) return;
+    markBookedLegs(new Set(rows.filter((b) => b.status !== "cancelled").flatMap((b) => String(b.title || "").split(" + ").map((t) => t.trim().toLowerCase()))));
+    bookRows = { trip, rows }; saveOffline();
+    out.push(el("p", { class: "muted small binder-intro" }, "The binder: every booking, and every part of the plan still to book, in time order. Each booking is what you added; references and ticket numbers stay in the seller's email."));
+    out.push(binderList(rows));
     if (!tripCanWrite) return draw();
     const f = el("form", { class: "stack book-add", autocomplete: "off" },
       el("div", { class: "row" },
@@ -1151,7 +1289,7 @@
     if (f.parentElement && f.parentElement.tagName === "DETAILS") f.parentElement.open = true;
     let host = ""; try { host = new URL(g.book.url).hostname.replace(/^www\./, ""); } catch (_) { /* leave blank */ }
     const set = (n, v) => { const x = f.elements.namedItem(n); if (x && v) x.value = v; };
-    set("kind", LEG_KIND[g.by] || "other"); set("vendor", host.slice(0, 80)); set("title", String(g.title || "").slice(0, 120)); set("date_from", legDate(g));
+    set("kind", LEG_BOOK_KIND[g.by] || "other"); set("vendor", host.slice(0, 80)); set("title", String(g.title || "").slice(0, 120)); set("date_from", legDate(g));   // kind from the binder's own mapping: trains, coaches and ferries land in Travel (review 26 Dec)
     flash("Filled from the plan. Check it against the seller's confirmation, add the amount, then Add booking.", "ok");
     const amt = f.elements.namedItem("amount"); if (amt) amt.focus();
     f.scrollIntoView({ block: "start" });
@@ -1924,6 +2062,7 @@
     const { data, error } = await sb.from("trips").select("id, owner, title, date_from, date_to, status, updated_at").order("created_at", { ascending: false });
     if (error) return flash(explain(error), "bad");
     trips = data || [];
+    pruneOffline(trips.map((t) => t.id));   // copies of trips deleted or no longer shared leave this device
     const b = await sb.from("trip_items").select("id, trip_id, payload, created_at, updated_at").eq("kind", "brief").order("created_at");
     briefs = {};
     for (const r of (b.data || [])) briefs[r.trip_id] = { id: r.id, payload: r.payload || {}, at: r.updated_at || r.created_at };
@@ -2674,6 +2813,7 @@
     if (!current || current.id !== id) tapped.clear();   // a tap on another trip's card is never sent with this trip's (found in testing 11 Dec)
     current = trips.find((t) => t.id === id);
     if (!current) return;
+    binderLegs = []; binderFilter = "all"; bookRows = null;   // a new trip starts with an empty binder and on All (review 26 Dec)
     currentPlan = null; currentPlanAt = null; shareLive = false; stageFlags = { brief: false, plan: false, picked: false };
     $("#trip-edit").hidden = true; $("#trip-edit-btn").hidden = current.owner !== user.id;
     $("#trip-list-wrap").hidden = true; $("#trip-detail").hidden = false;
@@ -3021,7 +3161,7 @@
           if (a !== null && (!c || !/^[A-Z]{3}$/.test(c))) { note.textContent = "Currency is a three-letter code, like USD or EUR."; return; }
           const nk = neverKept(v); if (nk) { note.textContent = "Not saved: this looks like " + nk + ", which the pilot never keeps."; return; }
           save.disabled = true;
-          const r = await sb.from("bookings").insert({ trip_id: current.id, kind: LEG_KIND[p.by] || "other", vendor: v, title: String(p.leg).slice(0, 120), date_from: d1 || null, date_to: d2 || null, amount: a, currency: c, status: "booked" });
+          const r = await sb.from("bookings").insert({ trip_id: current.id, kind: LEG_BOOK_KIND[p.by] || "other", vendor: v, title: String(p.leg).slice(0, 120), date_from: d1 || null, date_to: d2 || null, amount: a, currency: c, status: "booked" });
           if (r.error) { save.disabled = false; note.textContent = explain(r.error); return; }
           lockAll(); save.disabled = true;
           finish("I've booked " + p.leg + " with " + v + ".");
@@ -3368,7 +3508,7 @@
       const d = when.replace(/-/g, ""), stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
       const esc = (t) => String(t).replace(/([,;\\])/g, "\\$1").replace(/\n/g, "\\n");
       const title = (st.kind === "wait" ? "Book " : "Check prices: ") + what;
-      const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Travel Steward pilot//EN", "BEGIN:VEVENT", "UID:" + stamp + "-" + Math.random().toString(36).slice(2) + "@travel-steward-pilot",
+      const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Stella Duce pilot//EN", "BEGIN:VEVENT", "UID:" + stamp + "-" + Math.random().toString(36).slice(2) + "@travel-steward-pilot",
         "DTSTAMP:" + stamp, "DTSTART:" + d + "T090000", "DURATION:PT15M", "SUMMARY:" + esc(title), "DESCRIPTION:" + esc((st.on ? "Estimated on sale around now (an estimate from trivago checks). " : "") + (link || "")),
         ...(link ? ["URL:" + link] : []), "BEGIN:VALARM", "TRIGGER:PT0M", "ACTION:DISPLAY", "DESCRIPTION:" + esc(title), "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" })); a.download = "reminder.ics"; document.body.append(a); a.click(); a.remove();
@@ -3927,6 +4067,7 @@
     const legs = [...base, ...extra.map((g) => ({ ...g, unchecked: true }))].map((g, i) => [g, i])
       .sort((a, b) => ((a[0].day == null ? 0 : a[0].day) - (b[0].day == null ? 0 : b[0].day)) || (a[1] - b[1])).map((x) => x[0]);
     itineraryTitles = new Set(legs.map((g) => String(g.title).toLowerCase()));
+    binderLegs = Object.assign(legs.slice(), { trip: current }); refreshBinder(); saveOffline();   // tagged with its trip, so another trip's parts never show (review 26 Dec)
     mapLegs = legs.length ? legs : planMapLegs();
     box.hidden = !pick && !extra.length;
     paintMap(); paintSummary(); paintKinds(legs);
@@ -4834,8 +4975,9 @@
   });
   $("#trip-delete").addEventListener("click", async () => {
     if (!(await confirmBox("Delete “" + current.title + "” and everything on it? This can't be undone.", true))) return;
-    const { error } = await sb.from("trips").delete().eq("id", current.id);
+    const gone = current.id, { error } = await sb.from("trips").delete().eq("id", gone);
     if (error) return flash(explain(error), "bad");
+    dropOffline([gone]);   // its copy on this device goes too (review 26 Dec)
     $("#trip-back").click(); flash("Trip deleted.", "ok");
   });
 
@@ -4858,7 +5000,7 @@
     }
     const { error } = await sb.rpc("pilot_delete_my_data");
     if (error) return flash(explain(error), "bad");
-    store(PENDING);
+    store(PENDING); clearOffline();
     await sb.auth.signOut();
     flash("Your data is deleted. To close your sign-in account too, ask " + (CFG.OPERATOR_NAME || "the operator") + ".", "ok");
   }
@@ -4866,10 +5008,10 @@
   $("#delete-btn").addEventListener("click", deleteMine);
   $("#nc-export").addEventListener("click", exportMine);
   $("#nc-delete").addEventListener("click", deleteMine);
-  $("#signout-btn").addEventListener("click", () => sb.auth.signOut());
+  $("#signout-btn").addEventListener("click", () => { signOutHere(); });
   // Sign out from the header (his phone, 10 Nov): then reload, which also picks up a new release without a hard reload.
-  $("#head-signout").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
-  $("#nc-signout").addEventListener("click", () => sb.auth.signOut());
+  $("#head-signout").addEventListener("click", async () => { await signOutHere(); location.reload(); });
+  $("#nc-signout").addEventListener("click", () => { signOutHere(); });
 
   // ---------- start ----------
   // A Google sign-in that failed comes back with an error; an account not on the list comes back as signup_disabled.

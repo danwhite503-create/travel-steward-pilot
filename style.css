@@ -1,4 +1,4 @@
-/* Travel Steward pilot.
+/* Stella Duce pilot (the name since 26 Dec, his word; was Travel Steward).
    The line system (D-572): a trip is a line with stations. Brand surfaces use four line colours for the
    phases of the trip loop (yellow plan, red book, green travel, blue home), one ink and one cream. A trip
    takes its country's intercity livery on its ticket and trip line once its main country is chosen; before
@@ -2309,3 +2309,19 @@ li.card.binder .leg-foot:not(:has(>:not([hidden]):not(.planned-mark))){border-to
 .journey:not(.j-full) .j-stop:last-child::before{display:block}
 .journey:not(.j-full) .j-dot{display:none}
 .journey:not(.j-full) .j-text strong{font-weight:800;font-size:.95rem}
+/* The binder (board 19, his "Approved" 26 Dec): bookings and parts still to book, by day, with filters. */
+.binder-intro{margin:2px 0 6px}
+.binder-filters .seg{font-size:.85rem;white-space:nowrap}
+.book-list>li.binder-day{list-style:none;margin:10px 0 -2px;padding:0}
+.book-list>li.binder-day:first-child{margin-top:0}
+.binder-day h4{margin:0;font:800 .72rem/1.2 var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.book-card.part-card{border-style:dashed}
+.book-card .bk-top .state-chip[data-state=tentative]{color:var(--muted)}
+.book-card .bk-top .state-chip[data-state=started]{border-color:var(--k);color:var(--k)}
+.part-card .bk-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;padding-top:8px;border-top:1px solid var(--rule)}
+.binder-filters{overflow-x:auto;scrollbar-width:none}.binder-filters .seg{flex:1 0 auto;padding:6px 10px}
+/* Offline (board 18): the saved trips with no signal. */
+.offline-view{display:flex;flex-direction:column;gap:18px;padding:8px 0 24px}
+.offline-banner{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;background:var(--ink);color:var(--bg)}
+.offline-banner span{font-size:.85rem;opacity:.8}
+.offline-trip h2{margin:4px 0 0;font:800 1.4rem/1.15 var(--board)}
