@@ -5,7 +5,7 @@
   "use strict";
   // Each member: who they are on the site, which planner components they stand for, and how they're drawn.
   const TEAM = [
-    { key: "steward", name: "Arlo", role: "Your Steward", does: "Runs your trip: reads your brief, briefs the team, weighs their findings and brings you two to four ways to do it, with the tradeoffs in figures.", parts: "C0, C10",
+    { key: "steward", name: "Arlo", role: "Your travel agent", does: "Runs your trip: reads your brief, briefs the team, weighs their findings and brings you two to four ways to do it, with the tradeoffs in figures.", parts: "C0, C10",
       bg: "#000000", skin: "#c98b5c", hair: "short", hairC: "#1f1a17", outfit: "#5a5f66", collar: "#ffffff", hat: null, prop: "keys", tie: "#c8a24a" },
     { key: "rail", name: "Giulia", role: "Rail", does: "Finds the trains first: checks every rail leg against two sources and shows the time and carbon against flying.", parts: "C4",
       bg: "#ee352e", skin: "#e8b48f", hair: "bun", hairC: "#3b2416", outfit: "#0e2240", collar: "#ffffff", hat: "conductor", prop: "punch" },

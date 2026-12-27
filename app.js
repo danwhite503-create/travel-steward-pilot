@@ -621,7 +621,7 @@
       if (error) {
         const st = error.context && error.context.status;
         let why = "Arlo couldn't answer just now. Try again in a minute.";
-        if (st === 503) why = "The live steward isn't switched on yet.";
+        if (st === 503) why = "Arlo isn't switched on yet.";
         else if (st === 400) why = "That message wasn't sent: it was empty, too long, or looked like a number or code the pilot never keeps.";
         else if (st === 403) why = "Please agree to the updated notice first (reload the page).";
         else if (st === 429) why = "That's today's limit for messages. Try again tomorrow.";
@@ -805,7 +805,7 @@
         onclick: () => { showTab("chat"); const t = $("#talk-text"); if (t.disabled) return; const names = LIVE_TEAM.map((k) => (T.TEAM.find((x) => x.key === k) || {}).name).filter(Boolean);
           const rest = t.value.replace(new RegExp("^(" + names.join("|") + "), ?"), "");   // one name at the front, never a pile (review L12)
           t.value = ALWAYS_ON.has(key) ? rest : m.name + ", " + rest; t.focus(); } },
-        face, el("span", { class: "mate-name" }, m.name), el("span", { class: "mate-role" }, key === "steward" ? "Steward" : m.role)));
+        face, el("span", { class: "mate-name" }, m.name), el("span", { class: "mate-role" }, key === "steward" ? "Travel agent" : m.role)));
     }
     // Two groups (his ask 15 Dec 21:46): who's working on this trip, in colour and larger, and who's on call, smaller and
     // faded. Arlo and Margit are always working; the others join once they've spoken on the trip.
@@ -2865,7 +2865,7 @@
       // A card stays open after he types, until it's answered by a tap or by what he typed (his message 12 Nov 23:25).
       if (m.kind === "proposal") { ol.append(proposalCard(m, wasOpen.has(m.id) || rows.slice(i + 1).every((r) => r.kind !== "user"))); return; }
       const tm = T && T.TEAM.find((x) => x.key === m.agent);
-      const who = mine ? (m.author === user.id ? "You" : "Someone on this trip") : tm ? tm.name + " · " + (m.agent === "steward" ? "Steward" : tm.role) : "The team";
+      const who = mine ? (m.author === user.id ? "You" : "Someone on this trip") : tm ? tm.name + " · " + (m.agent === "steward" ? "Travel agent" : tm.role) : "The team";
       const li = el("li", { class: "msg " + (mine ? "me" : "agent") + (tm && !mine ? " by-" + m.agent : ""), "data-id": m.id }, el("div", { class: "msg-who" }, who), mine ? el("div", { class: "msg-body" }, m.body) : richBody(m.body));
       if (tabsOn && tm && !mine) { const f = el("span", { class: "msg-face", "aria-hidden": "true" }); f.innerHTML = T.svg(m.agent); li.prepend(f); }
       if (m.kind === "suggestion") li.querySelector(".msg-who").append(" ", el("span", { class: "badge-sugg" }, "suggestion"));
@@ -3063,7 +3063,7 @@
   function proposalCard(m, open) {
     const p = m.payload || {}, mine = current && user && current.owner === user.id;
     const T = window.TravelTeam, tm = T && T.TEAM.find((x) => x.key === (((p.type === "choice" || p.type === "book") && p.by) || m.agent || "steward"));   // a choice or book card is Arlo's in the store, from p.by
-    const who = tm ? tm.name + " · " + (tm.key === "steward" ? "Steward" : tm.role) : "Arlo · Steward";
+    const who = tm ? tm.name + " · " + (tm.key === "steward" ? "Travel agent" : tm.role) : "Arlo · Travel agent";
     const badge = p.type === "choice" || p.type === "pick" ? "to decide" : p.type === "share" ? "to send" : p.type === "book" ? "to book" : p.type === "traveler" && p.on_trip !== false ? "who's going" : "to save";
     const li = el("li", { class: "msg agent proposal" + (p.type === "choice" ? " choice" : "") + (typeof m.agent === "string" && /^[a-z]+$/.test(m.agent) ? " by-" + m.agent : ""), ...(p.type === "book" && typeof p.part === "string" && p.part ? { "data-part": p.part.slice(0, 120).toLowerCase(), "data-leg": String(p.leg || "").toLowerCase(), "data-name": String(p.leg || "").slice(0, 120) } : {}) }, el("div", { class: "msg-who" }, who + " ", el("span", { class: "badge-prop" }, badge), p.outside ? el("span", { class: "badge-outside", title: String(p.outside) }, "outside your search") : ""), richBody(m.body, p.type === "book" && p.from === "team"));
     li._msg = m;
@@ -3362,7 +3362,7 @@
     if (error) {
       const st = error.context && error.context.status;
       let why = "Arlo couldn't answer just now. Try again in a minute.";
-      if (st === 503) why = "The live steward isn't switched on yet. The brief below still works, and the planner reads it when you send the trip.";
+      if (st === 503) why = "Arlo isn't switched on yet. The brief below still works, and the planner reads it when you send the trip.";
       else if (st === 404) why = "Arlo couldn't find this trip. Go back to All trips and open it again.";
       else if (st === 400) why = "That message wasn't sent: it was empty, too long, or looked like a number or code the pilot never keeps. Reword it and try again.";
       else if (st === 403) why = "Only the trip's owner and editors can write here.";
