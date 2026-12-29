@@ -1,31 +1,31 @@
 // The planning team: the Steward and the specialists it manages, each drawn as a person in the uniform of
 // the trade whose job they do (original flat art; no real operator's uniform, mark or name).
-// Names are working names, Claude's proposals. Only fixed values from this file reach the SVG.
+// Names: the Roman gods, his pick (29 Dec, "Go with 1"; D-620); each god's tie to the role is Claude's proposal. Only fixed values from this file reach the SVG.
 (function () {
   "use strict";
   // Each member: who they are on the site, which planner components they stand for, and how they're drawn.
   const TEAM = [
-    { key: "steward", name: "Arlo", role: "Your travel agent", does: "Runs your trip: reads your brief, briefs the team, weighs their findings and brings you two to four ways to do it, with the tradeoffs in figures.", parts: "C0, C10",
+    { key: "steward", name: "Mercury", role: "Your travel agent", does: "Runs your trip: reads your brief, briefs the team, weighs their findings and brings you two to four ways to do it, with the tradeoffs in figures.", parts: "C0, C10",
       bg: "#000000", skin: "#c98b5c", hair: "short", hairC: "#1f1a17", outfit: "#5a5f66", collar: "#ffffff", hat: null, prop: "keys", tie: "#c8a24a" },
-    { key: "rail", name: "Giulia", role: "Rail", does: "Finds the trains first: checks every rail leg against two sources and shows the time and carbon against flying.", parts: "C4",
-      bg: "#ee352e", skin: "#e8b48f", hair: "bun", hairC: "#3b2416", outfit: "#0e2240", collar: "#ffffff", hat: "conductor", prop: "punch" },
-    { key: "air", name: "Kenji", role: "Flights", does: "Only for legs rail can't do well: nonstop first, the fare confirmed on three sources, the airline's figure in the plan.", parts: "C4",
-      bg: "#0039a6", skin: "#f6d7c3", hair: "short", hairC: "#111111", outfit: "#1b2a4a", collar: "#ffffff", hat: "pilot", prop: "wings" },
-    { key: "stay", name: "Amara", role: "Places to stay", does: "Searches the hotel guides first, then prices rooms in bands, independent and local places shown beside the rest.", parts: "C6",
+    { key: "rail", name: "Janus", role: "Rail", does: "Finds the trains first: checks every rail leg against two sources and shows the time and carbon against flying.", parts: "C4",
+      bg: "#ee352e", skin: "#e8b48f", hair: "short", hairC: "#3b2416", outfit: "#0e2240", collar: "#ffffff", hat: "conductor", prop: "punch" },
+    { key: "air", name: "Iris", role: "Flights", does: "Only for legs rail can't do well: nonstop first, the fare confirmed on three sources, the airline's figure in the plan.", parts: "C4",
+      bg: "#0039a6", skin: "#f6d7c3", hair: "long", hairC: "#111111", outfit: "#1b2a4a", collar: "#ffffff", hat: "pilot", prop: "wings" },
+    { key: "stay", name: "Vesta", role: "Places to stay", does: "Searches the hotel guides first, then prices rooms in bands, independent and local places shown beside the rest.", parts: "C6",
       bg: "#b933ad", skin: "#5a3825", hair: "curly", hairC: "#1a120d", outfit: "#7a1f3d", collar: "#ffffff", hat: null, prop: "key", badge: true },
-    { key: "dining", name: "Mateo", role: "Food and drink", does: "Local guides and papers first, then the critics: independent places near where you'll be, booked when they need it.", parts: "C3",
-      bg: "#ff6319", skin: "#c98b5c", hair: "short", hairC: "#2b1d14", outfit: "#111111", collar: "#ffffff", hat: null, prop: "bowtie", vest: true },
-    { key: "events", name: "Noor", role: "Events and calendar", does: "What's on while you're there, and what's closed: festivals, games, shows, holidays, with dates checked.", parts: "C3, C17",
-      bg: "#fccc0a", skin: "#8d5a3b", hair: "long", hairC: "#1a120d", outfit: "#5b2d86", collar: null, hat: null, prop: "ticket" },
-    { key: "around", name: "Femi", role: "Getting around", does: "Local transit, walking and bikes from door to door, with the passes and apps you'll need.", parts: "C4",
-      bg: "#00933c", skin: "#5a3825", hair: "short", hairC: "#111111", outfit: "#ff6319", collar: null, hat: "cycling", prop: "stripes" },
-    { key: "impact", name: "Sol", role: "Carbon and local impact", does: "Keeps carbon under the daily limit, counts it per person per day, and spreads your visit away from crowded cores.", parts: "C5, C8",
+    { key: "dining", name: "Ceres", role: "Food and drink", does: "Local guides and papers first, then the critics: independent places near where you'll be, booked when they need it.", parts: "C3",
+      bg: "#ff6319", skin: "#c98b5c", hair: "bun", hairC: "#2b1d14", outfit: "#111111", collar: "#ffffff", hat: null, prop: "bowtie", vest: true },
+    { key: "events", name: "Apollo", role: "Events and calendar", does: "What's on while you're there, and what's closed: festivals, games, shows, holidays, with dates checked.", parts: "C3, C17",
+      bg: "#fccc0a", skin: "#8d5a3b", hair: "short", hairC: "#1a120d", outfit: "#5b2d86", collar: null, hat: null, prop: "ticket" },
+    { key: "around", name: "Abeona", role: "Getting around", does: "Local transit, walking and bikes from door to door, with the passes and apps you'll need.", parts: "C4",
+      bg: "#00933c", skin: "#5a3825", hair: "long", hairC: "#111111", outfit: "#ff6319", collar: null, hat: "cycling", prop: "stripes" },
+    { key: "impact", name: "Tellus", role: "Carbon and local impact", does: "Keeps carbon under the daily limit, counts it per person per day, and spreads your visit away from crowded cores.", parts: "C5, C8",
       bg: "#2f5d3a", skin: "#e8b48f", hair: "long", hairC: "#6b4a2b", outfit: "#4f6b3a", collar: null, hat: "ranger", prop: "leaf" },
-    { key: "booking", name: "Dev", role: "Booking", does: "Builds each booking link and walks you to the seller's page, then stops: you pay. Confirms what you booked from the email.", parts: "C13",
-      bg: "#808183", skin: "#8d5a3b", hair: "short", hairC: "#1a120d", outfit: "#9cc3e6", collar: null, hat: null, prop: "headset" },
-    { key: "suitcase", name: "Tove", role: "Suitcase", does: "Reads what the others settled (weather, nights, dress codes, activities, luggage rules) and suggests what to pack: generic items, no brands.", parts: "D-557",
-      bg: "#6b6b6b", skin: "#f1c9a5", hair: "long", hairC: "#c08a3e", outfit: "#2f4f6f", collar: "#ffffff", hat: null, prop: "key" },
-    { key: "critic", name: "Margit", role: "The inspector", does: "Never sees how the plan was made. Checks it against every rule and scores it before it reaches you.", parts: "C12, C9",
+    { key: "booking", name: "Fides", role: "Booking", does: "Builds each booking link and walks you to the seller's page, then stops: you pay. Confirms what you booked from the email.", parts: "C13",
+      bg: "#808183", skin: "#8d5a3b", hair: "long", hairC: "#1a120d", outfit: "#9cc3e6", collar: null, hat: null, prop: "headset" },
+    { key: "suitcase", name: "Atlas", role: "Suitcase", does: "Reads what the others settled (weather, nights, dress codes, activities, luggage rules) and suggests what to pack: generic items, no brands.", parts: "D-557",
+      bg: "#6b6b6b", skin: "#f1c9a5", hair: "short", hairC: "#c08a3e", outfit: "#2f4f6f", collar: "#ffffff", hat: null, prop: "key" },
+    { key: "critic", name: "Minerva", role: "The inspector", does: "Never sees how the plan was made. Checks it against every rule and scores it before it reaches you.", parts: "C12, C9",
       bg: "#5c5c5c", skin: "#f6d7c3", hair: "bun", hairC: "#9a9a9a", outfit: "#3b3f45", collar: "#ffffff", hat: null, prop: "clipboard", glasses: true }
   ];
 

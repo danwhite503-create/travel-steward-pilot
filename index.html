@@ -17,19 +17,19 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
 <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261226h">
-<link rel="stylesheet" href="about-app.css?v=20261226h">
+<link rel="stylesheet" href="style.css?v=20261226i">
+<link rel="stylesheet" href="about-app.css?v=20261226i">
 <script src="config.js"></script>
 <script src="vendor/supabase-js-2.45.4/supabase.js"></script>
 <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
-<script src="avatar.js?v=20261226h" defer></script>
-<script src="team.js?v=20261226h" defer></script>
-<script src="cities.js?v=20261226h" defer></script>
-<script src="citylayers.js?v=20261226h" defer></script>
-<script src="railfrom.js?v=20261226h" defer></script>
-<script src="storyart.js?v=20261226h" defer></script>
-<script src="storymap.js?v=20261226h" defer></script>
-<script src="app.js?v=20261226h" defer></script>
+<script src="avatar.js?v=20261226i" defer></script>
+<script src="team.js?v=20261226i" defer></script>
+<script src="cities.js?v=20261226i" defer></script>
+<script src="citylayers.js?v=20261226i" defer></script>
+<script src="railfrom.js?v=20261226i" defer></script>
+<script src="storyart.js?v=20261226i" defer></script>
+<script src="storymap.js?v=20261226i" defer></script>
+<script src="app.js?v=20261226i" defer></script>
 </head>
 <body>
 <div id="draft-banner" class="banner" hidden>Draft: this notice hasn't been approved yet, so sign-up is off.</div>
@@ -90,8 +90,8 @@
       <li class="stop s-red"><span class="stop-dot" aria-hidden="true"></span><div class="stop-body"><h4>A small test with friends</h4><p>No lawyer has reviewed this. If that isn't OK with you, please don't sign up; no hard feelings.</p><details><summary>Full wording</summary><p><strong>No lawyer has reviewed this.</strong> I'm running the pilot without legal review, only with people I know. If that isn't OK with you, please don't sign up; there's no hard feeling.</p></details></div></li>
       <li class="stop s-orange"><span class="stop-dot" aria-hidden="true"></span><div class="stop-body"><h4>Your data stays in one place</h4><p>A Supabase database in US East (Virginia), in a project I own.</p><details><summary>Full wording</summary><p><strong>Where your data sits.</strong> In a database run by Supabase, a US company, in its US East (Northern Virginia) data center, in a project I own. It is not run by Anthropic.</p></details></div></li>
       <li class="stop s-yellow"><span class="stop-dot" aria-hidden="true"></span><div class="stop-body"><h4>Who sees it</h4><p>You, anyone you add to a trip, and me (to run and fix the pilot). Google only learns you signed in. If you use the mic, your browser's speech service turns it into text; the pilot never gets the audio.</p><details><summary>Full wording</summary><p>You see your own data. Other pilot travelers can't see yours unless you add them to a trip; then they see that trip.</p><p><strong>Google</strong> handles sign-in, so it learns that you signed in to the pilot. It sees nothing you enter on the site.</p><p><strong>I can see everything you enter,</strong> as the owner of the database. I'll look only to run the pilot and fix problems.</p><p><strong>Other people.</strong> If you add someone traveling with you, you confirm they're OK with it.</p><p><strong>Speaking instead of typing.</strong> If you tap the mic, your browser's own speech service turns your voice into text: Google's in Chrome, Apple's in Safari (or your device itself, if it's set to). The pilot gets only the text, which you see before you send it; it never receives or keeps the audio. If you'd rather not, type, or use your phone keyboard's own mic.</p></details></div></li>
-      <li class="stop s-green"><span class="stop-dot" aria-hidden="true"></span><div class="stop-body"><h4>Claude plans with it</h4><p>The planner runs in my Claude account; Arlo, the live steward, runs on Anthropic's API. Neither trains on it; Anthropic says it deletes Arlo's messages within 30 days, longer only if flagged or the law requires. Arlo never books or sends anything. Live hotel searches use Anthropic's web search and trivago (city, dates, party); a photo you send goes to Anthropic with that message and isn't kept. A screenshot or PDF you add to Places is read once by Anthropic and not kept; museums on your list are checked on their own sites through Anthropic's web search, with nothing about you.</p><details><summary>Full wording</summary><p><strong>Planning runs in my own Claude account (Anthropic).</strong> When you share a trip with the planner, that trip, your travel preferences, and each of your travelers' first name, nationality and passport expiry date go into my Claude chats, and Claude may read it through my account to plan, check and fix the pilot. Anthropic's handling of it follows my account's terms and settings. My Claude account is <span data-cfg="CLAUDE_PLAN">[plan]</span>. Chats <span data-cfg="CHATS_TRAINING">[are / aren't]</span> used to train Anthropic's models.</p><p><strong>Arlo, the live steward, runs on Anthropic's API.</strong> When you or someone on your trip writes to Arlo, that message, the trip's recent messages, its title, dates, brief and plan summary go to Anthropic's API through my server; when the trip's owner writes, also the owner's preferences and the first names and nationalities of the travelers going. Arlo works on a trip only when you and the owner have agreed to this version. Anthropic says it deletes these within 30 days (longer if its safety systems flag them, up to 2 years, or the law requires) and doesn't train on them without permission. Arlo can't book or send anything, and what he says about places, prices or times is a suggestion until checked.</p><p><strong>Live hotel searches and photos.</strong> When Amara looks for hotels, the trip's cities, dates and your question go to Anthropic's web search, and each hotel's name, the city, the dates and how many are going go to trivago for live prices; a price link passes through trivago to the seller. A photo you send of a departure board goes to Anthropic with that one message, with the titles of the trip's bookings, and isn't kept. The map's tiles load from OpenStreetMap, which sees your IP address.</p><p><strong>The Places map.</strong> Opening Map on the Places tab sends each place's name, address and city, and your stays' names, to Apple Maps search, and Apple's map servers see your IP address and the area you view. Notes and anything about you aren't sent, and the map's locations aren't saved. Explore's map sends your home city and your trips' and saved places' city names to Apple the same way. By train from home on Explore sends only your home city, to Anthropic's web search.</p><p><strong>Travelers' details.</strong> Who each traveler is to you, their photo, phone, email and home city are kept for your eyes only; photos in a private storage area. Arlo sees who each is to you, never their contact details or photo.</p><p><strong>Places from a file, and museum checks.</strong> A screenshot, photo or PDF you add on the Places tab goes to Anthropic for that one read, with the trip's city names; the file isn't kept, and only the places you tick are saved. For a museum or gallery on your list, its name, city and website go to Anthropic's web search and web fetch when you add it and about weekly after, to read the current exhibition, dates, hours and ticket page from its own site; nothing about you goes with them.</p></details></div></li>
-      <li class="stop s-blue"><span class="stop-dot" aria-hidden="true"></span><div class="stop-body"><h4>What's kept, and what never is</h4><p>Kept: your sign-in, preferences, travelers (name, nationality, passport expiry; and who they are to you, their photo and contact details if you add them, seen only by you), trips, the bookings you add (seller, dates, amount), your loyalty programmes and balances, and your lists of places to try. Never: passport, visa, card, booking-reference, ticket or member numbers, passwords, a unit number in an address, or your photos.</p><details><summary>Full wording</summary><p><strong>What it keeps:</strong> your Google account's email and account ID, and the name and profile-picture link Google sends when you sign in; a display name and home city; your travel preferences; the people you add as travelers (first and last name, nationality, passport expiry date only); your trips and what the planner writes for them; questions the team passes to the planning team (seen by everyone on the trip); the bookings you add to a trip (what it is, the seller, dates, amount, whether it's paid; seen by people on the trip); your loyalty programmes (name, kind, tier and balance; only you see them; balances and tiers are never sent to Arlo or the planner, and of bookings Arlo's team sees only whether each part of the plan is booked); your lists of places to eat, drink and see, by city (only you see them; not sent to Arlo or the planner); when you shared a trip with the planner; and this agreement.</p><p><strong>What it never keeps:</strong> passport, visa, Known Traveler or redress numbers; booking references, ticket and seat numbers; airline, rail and hotel member numbers; card or bank numbers; passwords or codes; a street address with an apartment or unit number. Please don't type them anywhere on the site. It tries to refuse them automatically, but that check can miss one. Please also keep health details out of notes.</p></details></div></li>
+      <li class="stop s-green"><span class="stop-dot" aria-hidden="true"></span><div class="stop-body"><h4>Claude plans with it</h4><p>The planner runs in my Claude account; Mercury, the travel agent, runs on Anthropic's API. Neither trains on it; Anthropic says it deletes Mercury's messages within 30 days, longer only if flagged or the law requires. Mercury never books or sends anything. Live hotel searches use Anthropic's web search and trivago (city, dates, party); a photo you send goes to Anthropic with that message and isn't kept. A screenshot or PDF you add to Places is read once by Anthropic and not kept; museums on your list are checked on their own sites through Anthropic's web search, with nothing about you.</p><details><summary>Full wording</summary><p><strong>Planning runs in my own Claude account (Anthropic).</strong> When you share a trip with the planner, that trip, your travel preferences, and each of your travelers' first name, nationality and passport expiry date go into my Claude chats, and Claude may read it through my account to plan, check and fix the pilot. Anthropic's handling of it follows my account's terms and settings. My Claude account is <span data-cfg="CLAUDE_PLAN">[plan]</span>. Chats <span data-cfg="CHATS_TRAINING">[are / aren't]</span> used to train Anthropic's models.</p><p><strong>Mercury, the travel agent, runs on Anthropic's API.</strong> When you or someone on your trip writes to Mercury, that message, the trip's recent messages, its title, dates, brief and plan summary go to Anthropic's API through my server; when the trip's owner writes, also the owner's preferences and the first names and nationalities of the travelers going. Mercury works on a trip only when you and the owner have agreed to this version. Anthropic says it deletes these within 30 days (longer if its safety systems flag them, up to 2 years, or the law requires) and doesn't train on them without permission. Mercury can't book or send anything, and what he says about places, prices or times is a suggestion until checked.</p><p><strong>Live hotel searches and photos.</strong> When Vesta looks for hotels, the trip's cities, dates and your question go to Anthropic's web search, and each hotel's name, the city, the dates and how many are going go to trivago for live prices; a price link passes through trivago to the seller. A photo you send of a departure board goes to Anthropic with that one message, with the titles of the trip's bookings, and isn't kept. The map's tiles load from OpenStreetMap, which sees your IP address.</p><p><strong>The Places map.</strong> Opening Map on the Places tab sends each place's name, address and city, and your stays' names, to Apple Maps search, and Apple's map servers see your IP address and the area you view. Notes and anything about you aren't sent, and the map's locations aren't saved. Explore's map sends your home city and your trips' and saved places' city names to Apple the same way. By train from home on Explore sends only your home city, to Anthropic's web search.</p><p><strong>Travelers' details.</strong> Who each traveler is to you, their photo, phone, email and home city are kept for your eyes only; photos in a private storage area. Mercury sees who each is to you, never their contact details or photo.</p><p><strong>Places from a file, and museum checks.</strong> A screenshot, photo or PDF you add on the Places tab goes to Anthropic for that one read, with the trip's city names; the file isn't kept, and only the places you tick are saved. For a museum or gallery on your list, its name, city and website go to Anthropic's web search and web fetch when you add it and about weekly after, to read the current exhibition, dates, hours and ticket page from its own site; nothing about you goes with them.</p></details></div></li>
+      <li class="stop s-blue"><span class="stop-dot" aria-hidden="true"></span><div class="stop-body"><h4>What's kept, and what never is</h4><p>Kept: your sign-in, preferences, travelers (name, nationality, passport expiry; and who they are to you, their photo and contact details if you add them, seen only by you), trips, the bookings you add (seller, dates, amount), your loyalty programmes and balances, and your lists of places to try. Never: passport, visa, card, booking-reference, ticket or member numbers, passwords, a unit number in an address, or your photos.</p><details><summary>Full wording</summary><p><strong>What it keeps:</strong> your Google account's email and account ID, and the name and profile-picture link Google sends when you sign in; a display name and home city; your travel preferences; the people you add as travelers (first and last name, nationality, passport expiry date only); your trips and what the planner writes for them; questions the team passes to the planning team (seen by everyone on the trip); the bookings you add to a trip (what it is, the seller, dates, amount, whether it's paid; seen by people on the trip); your loyalty programmes (name, kind, tier and balance; only you see them; balances and tiers are never sent to Mercury or the planner, and of bookings Mercury's team sees only whether each part of the plan is booked); your lists of places to eat, drink and see, by city (only you see them; not sent to Mercury or the planner); when you shared a trip with the planner; and this agreement.</p><p><strong>What it never keeps:</strong> passport, visa, Known Traveler or redress numbers; booking references, ticket and seat numbers; airline, rail and hotel member numbers; card or bank numbers; passwords or codes; a street address with an apartment or unit number. Please don't type them anywhere on the site. It tries to refuse them automatically, but that check can miss one. Please also keep health details out of notes.</p></details></div></li>
       <li class="stop s-purple"><span class="stop-dot" aria-hidden="true"></span><div class="stop-body"><h4>You're in control</h4><p>Download or delete your data any time. I'll measure rail share, independent nights and carbon per day, without your name, and delete everything when the pilot ends unless you ask me to keep it. There are no backups yet, so keep your own copy of your bookings.</p><details><summary>Full wording</summary><p><strong>You're in control.</strong> Download your data (your sign-in record included), or delete it, at any time from the site. To close your sign-in account too, ask me. You can stop at any time.</p><p><strong>Backups.</strong> The pilot is on Supabase's free plan, so there are no backups: a fault could lose data, and the site goes offline after about a week of little use until I restart it. If I move to a paid plan, Supabase keeps daily backups for 7 days, so something you delete could then stay in a backup for up to 7 days; I'll update this notice first. Keep your own copy of anything you need, especially your bookings.</p><p><strong>What I'll measure:</strong> from your trip, the share of travel by rail, nights in independent places and carbon per person per day; and I'll ask you at the end whether you'd take the trip. I'll keep these figures, without your name, in my planning notes in Claude. Apart from Supabase, Google's sign-in and the planner as above, I won't share your data with anyone.</p><p><strong>When it ends.</strong> At the end of the pilot I'll delete your data unless you ask me to keep it. Either way, I'll delete the Claude chats that hold the trips you shared.</p></details></div></li>
     </ol>
     <p>The full notice: <a id="notice-link" href="notice.html">privacy notice</a>.</p>
@@ -124,8 +124,8 @@
   <!-- Signed in -->
   <section id="view-app" hidden>
     <nav class="tabs" role="tablist">
-      <button role="tab" data-tab="explore" aria-selected="false">Explore</button>
-      <button role="tab" data-tab="trips" aria-selected="true">Trips</button>
+      <button role="tab" data-tab="explore" aria-selected="true">Explore</button>
+      <button role="tab" data-tab="trips" aria-selected="false">Trips</button>
       <button role="tab" data-tab="team">Team</button>
       <button role="tab" data-tab="profile">You</button>
       <button role="tab" data-tab="travellers" hidden>Travelers</button>
@@ -134,10 +134,10 @@
       <button role="tab" data-tab="about" hidden>About</button>
     </nav>
 
-    <!-- Explore (his pick 17 Dec 17:21, from the mockups): where to next, ideas for the season, and Arlo's help finding somewhere. -->
-    <div data-panel="explore" hidden>
+    <!-- Explore (his pick 17 Dec 17:21, from the mockups): where to next, ideas for the season, and Mercury's help finding somewhere. -->
+    <div data-panel="explore">
       <!-- Explore, cleaned up (his note 18 Dec 06:48): the About page's language, one line through stations, and
-           Airbnb's single search up top, which here is Arlo's box. Painted by paintExplore(). -->
+           Airbnb's single search up top, which here is Mercury's box. Painted by paintExplore(). -->
       <!-- Map first, Airbnb-style (his note 21 Dec 20:29, board 17): the map with a search pill, filter chips and time
            pills, cards under it that move with the pins. On from notice v12, which names it. -->
       <div class="ex-mapfirst" id="explore-mapfirst" hidden>
@@ -155,25 +155,25 @@
       <div id="explore-body"></div>
     </div>
 
-    <div data-panel="trips">
+    <div data-panel="trips" hidden>
       <div id="trip-list-wrap">
         <div class="home-head"><div><p class="home-date" id="home-date"></p><h2>Trips</h2></div><button type="button" id="home-new" class="home-new"><span aria-hidden="true">+</span> New trip</button></div>
         <div id="trip-list" class="trips-home"></div>
         <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
         <form id="trip-start" class="panel talk start start-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="start-title">
           <button type="button" class="sheet-close" id="sheet-close" aria-label="Close">Close</button>
-          <div class="start-head"><span class="avatar-slot" id="start-avatar" aria-hidden="true"></span><div><h3 id="start-title">Start a trip with Arlo</h3>
+          <div class="start-head"><span class="avatar-slot" id="start-avatar" aria-hidden="true"></span><div><h3 id="start-title">Start a trip with Mercury</h3>
           <p class="muted small">Pick a way in, or just tell him. He sets up the trip, then asks one thing at a time.</p></div></div>
           <div class="doors" role="group" aria-label="How would you like to start?">
-            <button type="button" class="door" data-door="mind"><span class="door-dot s-red" aria-hidden="true"></span><span><strong>I have a trip in mind</strong><span class="door-sub">Tell Arlo where, when and who</span></span></button>
+            <button type="button" class="door" data-door="mind"><span class="door-dot s-red" aria-hidden="true"></span><span><strong>I have a trip in mind</strong><span class="door-sub">Tell Mercury where, when and who</span></span></button>
             <button type="button" class="door" data-door="explore"><span class="door-dot s-green" aria-hidden="true"></span><span><strong>Help me find somewhere</strong><span class="door-sub" id="door-explore-sub">Ideas by season, budget and feel</span></span></button>
           </div>
           <button type="button" class="linkish door-event" data-door="event">Planning around an event?</button>
           <p class="or-line"><span>or just tell him</span></p>
-          <label class="sr-only" for="start-text">Tell Arlo about your trip</label>
+          <label class="sr-only" for="start-text">Tell Mercury about your trip</label>
           <textarea id="start-text" name="text" rows="3" maxlength="1000" placeholder="London to Paris in March, about a week, two of us"></textarea>
           <div class="start-tools"><button type="button" class="mic" data-for="start-text" aria-label="Speak instead of typing" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><span class="muted small mic-hint" id="start-mic-hint"></span></div>
-          <button type="submit" id="start-send">Start with Arlo</button>
+          <button type="submit" id="start-send">Start with Mercury</button>
           <p class="muted small" id="start-note" aria-live="polite"></p>
         </form>
         <form id="trip-new" class="stack panel">
@@ -205,14 +205,14 @@
         <section id="plan-stale" class="docs-warn" hidden aria-label="Plan out of date"></section>
         <section id="trip-docs" class="docs-warn" hidden aria-label="Travel documents"></section>
         <section id="talk" class="panel talk" aria-label="Talk to your travel agent">
-          <h3>Talk to Arlo, your travel agent</h3>
-          <p class="muted small" id="talk-intro">Tell Arlo about the trip in your own words. He asks one thing at a time and fills in the trip brief as you go. Places, prices and times he mentions are suggestions until the team checks them.</p>
+          <h3>Talk to Mercury, your travel agent</h3>
+          <p class="muted small" id="talk-intro">Tell Mercury about the trip in your own words. He asks one thing at a time and fills in the trip brief as you go. Places, prices and times he mentions are suggestions until the team checks them.</p>
           <ol id="thread" class="thread" aria-live="polite"></ol>
           <div class="tiles" id="explore-tiles" hidden></div>
           <div id="talk-progress" hidden></div>
           <form id="talk-form" class="talk-form">
-            <label class="sr-only" for="talk-text">Message Arlo</label>
-            <input id="talk-text" name="text" maxlength="1000" autocomplete="off" placeholder="Ask or tell Arlo…" enterkeyhint="send">
+            <label class="sr-only" for="talk-text">Message Mercury</label>
+            <input id="talk-text" name="text" maxlength="1000" autocomplete="off" placeholder="Ask or tell Mercury…" enterkeyhint="send">
             <button type="button" class="mic" data-for="talk-text" aria-label="Speak instead of typing" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button type="button" class="mic photo-btn" id="talk-photo" aria-label="Send a photo of a board or sign"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><input type="file" id="talk-photo-file" accept="image/*" capture="environment" hidden><button type="submit">Send</button>
           </form>
           <p class="photo-chip small" id="talk-photo-chip" hidden><img id="talk-photo-thumb" alt="The photo you're sending"><span>Photo ready: say what you need, or just Send. It's read for this message and not kept.</span><button type="button" class="link" id="talk-photo-clear">Remove</button></p>
@@ -220,8 +220,8 @@
         </section>
         <section id="work" class="work" aria-label="Your team on this trip"></section>
         <section id="packing" class="panel packing" hidden aria-label="Packing list">
-          <h3><span id="pack-title">Packing</span> <span class="muted small">· Tove</span></h3>
-          <p class="muted small">Ideas from Tove, generic items only, not checked against a forecast. Tick what's packed; add your own.</p>
+          <h3><span id="pack-title">Packing</span> <span class="muted small">· Atlas</span></h3>
+          <p class="muted small">Ideas from Atlas, generic items only, not checked against a forecast. Tick what's packed; add your own.</p>
           <ul id="pack-list" class="pack-list"></ul>
           <form id="pack-add" class="pack-add" autocomplete="off">
             <input name="item" maxlength="60" placeholder="Add an item" aria-label="Add an item to the packing list" required>
@@ -316,7 +316,7 @@
     <div data-panel="team" hidden>
       <p class="coll-eyebrow team-eyebrow">Planning, never booking</p>
       <h2 class="team-title">Your planning team</h2>
-      <p class="muted team-lede">See your team, pick one and tell them what you like: it goes into the preferences their recommendations read. Arlo runs each trip, and the inspector checks the whole plan before it reaches you. Nobody here books or pays.</p>
+      <p class="muted team-lede">See your team, pick one and tell them what you like: it goes into the preferences their recommendations read. Mercury runs each trip, and the inspector checks the whole plan before it reaches you. Nobody here books or pays.</p>
       <ul id="team-list" class="team"></ul>
     </div>
 

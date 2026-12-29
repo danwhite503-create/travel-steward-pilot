@@ -53,7 +53,7 @@
   const countryInText = (c) => { const n = countryName(c); return THE.has(String(c).toUpperCase()) && !/^the /i.test(n) && !/^Czechia$/.test(n) ? "the " + n : n; };
   // The brief of each trip, by trip id: { id, payload }. Kept as a trip item of kind "brief".
   let briefs = {};
-  // Arlo's cards answered in this page load: id → what was said. Declared here, before anything can render the thread.
+  // Mercury's cards answered in this page load: id → what was said. Declared here, before anything can render the thread.
   const cardDone = new Map();
   const openCards = new Set(), cardRows = new Map(), tapped = new Map();   // open now; id → card; tapped, not yet told
   let plans = {};
@@ -296,6 +296,8 @@
       return;
     }
     $("#view-consent").hidden = true; $("#view-app").hidden = false; appShown = true;
+    // The app opens on Explore, the first tab (his report 29 Dec 06:21 ET: it kept landing on Trips). A link to a trip still opens it.
+    if (!landed) { landed = true; const ex = $(".tabs [data-tab=explore]"); if (ex && !new URLSearchParams(location.search + "&" + location.hash.replace(/^#/, "")).get("trip")) ex.click(); }
     await Promise.all([loadProfile(), loadTrips(), loadTravellers(), loadPrefs()]);
   }
 
@@ -498,7 +500,7 @@
   // ---------- levers on an agent (his observations 15 Dec, D-586, P-21's pilot) ----------
   // Settings each person sets on a teammate, kept as lines in their own preferences (the section the agent reads), so the
   // team reads them on that person's turns as it reads any preference (notice v6: the owner's travel preferences). A lever
-  // changes what's suggested first, never what's disclosed, and never a Tier A rule. Amara first.
+  // changes what's suggested first, never what's disclosed, and never a Tier A rule. Vesta first.
   const AGENT_LEVERS = {
     stay: { section: "lodging", levers: [
       { key: "stay.price", q: "Price a night, per room", opts: [["", "No preference"], ["150", "Up to $150"], ["250", "Up to $250"], ["400", "Up to $400"], ["600", "Up to $600"]], label: (v) => "Up to $" + v + " a night per room" },
@@ -539,27 +541,27 @@
 
   // ---------- the desk chat on Team, Travelers and You (his ask 17 Dec 08:07) ----------
   // A box at the top of each page that drops to the lower third, above the tab bar, once he scrolls past it. He says what
-  // to change; Arlo answers and proposes each change as a card. Nothing is written until he taps Save, which writes it
+  // to change; Mercury answers and proposes each change as a card. Nothing is written until he taps Save, which writes it
   // with his own sign-in (row security applies), repaints the page and offers Undo. The server keeps nothing but the
   // day's count; the last six turns of each box live only in this page.
   const DESK = {
-    team: { ph: "Tell a teammate what you like…", chips: ["Tell Amara: independent hotels under $250", "Tell Mateo: no tasting menus", "Tell Giulia: quiet coach on long trains"],
-      help: [["Change a teammate's preferences", "Pick them in Your team, or name them: \"Tell Amara: breakfast out, at a local spot.\" It's saved as a line in the preferences that teammate reads, shown on their card below and under Preferences in More. Their recommendations use it from the next plan."],
+    team: { ph: "Tell a teammate what you like…", chips: ["Tell Vesta: independent hotels under $250", "Tell Ceres: no tasting menus", "Tell Janus: quiet coach on long trains"],
+      help: [["Change a teammate's preferences", "Pick them in Your team, or name them: \"Tell Vesta: breakfast out, at a local spot.\" It's saved as a line in the preferences that teammate reads, shown on their card below and under Preferences in More. Their recommendations use it from the next plan."],
         ["What a preference can't change", "It changes what's suggested first, never what's disclosed, and never the firm rules: rail first, no flights under 1,000 km where there's a surface option, the daily carbon limit, the rental rule, and an easy arrival day."],
-        ["Amara's settings", "Her price, kind of place, walk to a station and more are also set by hand under her card's settings."]] },
+        ["Vesta's settings", "Her price, kind of place, walk to a station and more are also set by hand under her card's settings."]] },
     travelers: { ph: "Add or update a traveler…", chips: ["Add my partner Sam, British", "Ally's passport expires 2031-05-20", "Add my friend Chrissy from Chicago"],
       help: [["Add a traveler", "Say their first name, and anything you know: last name, nationality, how you know them, their home city. Or use Add a traveler at the end of the list."],
         ["Passports", "Only the expiry date is kept, never the number, so the team can flag a passport that runs out before a trip. Type the date as 2031-05-20."],
         ["Phone and email", "Added by hand with Edit on their card, never through this box."],
-        ["Who's on a trip", "Tick them in the trip's brief, or tell Arlo in the trip's chat."]] },
+        ["Who's on a trip", "Tick them in the trip's brief, or tell Mercury in the trip's chat."]] },
     you: { ph: "Add a traveler, update your rewards…", chips: ["Add my partner Sam, British", "Add Marriott Bonvoy, Gold, 120,000 points", "My home city is Brooklyn"],
       help: [["Add a traveler", "Say their first name, and anything you know: last name, nationality, how you know them, their home city. Or use Add a traveler under Who you travel with."],
         ["Passports", "Only the expiry date is kept, never the number, so the team can flag a passport that runs out before a trip. Type the date as 2031-05-20."],
         ["Phone and email", "Added by hand with Edit on a traveler's card, never through this box."],["Rewards and loyalty", "Say the programme, your tier and your balance: \"Hilton Honors, Diamond, 80,000 points.\" Membership and card numbers are never kept: leave them out."],
         ["Home city", "A city only, never a street address. The team plans door to door from there."],
         ["Your account", "Your name, badge and agreements are changed on this page by hand; deleting your data is under Your data in More."]] } };
-  const DESK_COMMON = [["Nothing saves until you tap Save", "Arlo proposes each change as a card. Save writes it with your sign-in; Undo takes it back. Arlo never books, buys or sends."],
-    ["What Arlo reads", "Your message, the last few lines in this box, your travelers' names, nationalities and whether a passport date is set, your programmes' names and tiers, your preference lines and your home city. Never contact details or balances. Messages here count toward the day's 40."]];
+  const DESK_COMMON = [["Nothing saves until you tap Save", "Mercury proposes each change as a card. Save writes it with your sign-in; Undo takes it back. Mercury never books, buys or sends."],
+    ["What Mercury reads", "Your message, the last few lines in this box, your travelers' names, nationalities and whether a passport date is set, your programmes' names and tiers, your preference lines and your home city. Never contact details or balances. Messages here count toward the day's 40."]];
   const deskHist = { team: [], travelers: [], you: [] };
   // See and pick your team (his ask 18 Dec 10:37): on Team, the box opens on a row of the teammates; picking one sends
   // what he says to that teammate's preferences, which is what their recommendations read from the next plan on.
@@ -615,13 +617,13 @@
       const text = input.value.trim(); if (!text || busy) return;
       const nk = neverKept(text);
       if (nk) { out.replaceChildren(el("p", { class: "dc-note bad" }, "Not sent: this looks like " + nk + ", which the pilot never keeps. Reword it and try again.")); return; }
-      busy = true; send.disabled = true; out.replaceChildren(el("p", { class: "dc-you" }, text), el("p", { class: "dc-note" }, "Arlo is thinking…"));
+      busy = true; send.disabled = true; out.replaceChildren(el("p", { class: "dc-you" }, text), el("p", { class: "dc-note" }, "Mercury is thinking…"));
       const { data, error } = await sb.functions.invoke("steward-chat", { body: { scope: "desk", page, text, history: deskHist[page].slice(-6), ...(page === "team" && deskAgent ? { agent: deskAgent } : {}) } });
       busy = false; send.disabled = false;
       if (error) {
         const st = error.context && error.context.status;
-        let why = "Arlo couldn't answer just now. Try again in a minute.";
-        if (st === 503) why = "Arlo isn't switched on yet.";
+        let why = "Mercury couldn't answer just now. Try again in a minute.";
+        if (st === 503) why = "Mercury isn't switched on yet.";
         else if (st === 400) why = "That message wasn't sent: it was empty, too long, or looked like a number or code the pilot never keeps.";
         else if (st === 403) why = "Please agree to the updated notice first (reload the page).";
         else if (st === 429) why = "That's today's limit for messages. Try again tomorrow.";
@@ -631,7 +633,7 @@
       deskHist[page].push({ role: "user", text }, { role: "assistant", text: data.reply || "" });
       const acts = Array.isArray(data.actions) ? data.actions : [];
       const cards = acts.map((a) => deskCard(a));
-      out.replaceChildren(el("p", { class: "dc-you" }, text), el("p", { class: "dc-reply" }, el("strong", {}, "Arlo "), data.reply || ""), ...cards);
+      out.replaceChildren(el("p", { class: "dc-you" }, text), el("p", { class: "dc-reply" }, el("strong", {}, "Mercury "), data.reply || ""), ...cards);
       if (cards.length > 1) {
         const all = el("button", { type: "button", class: "secondary small dc-all" }, "Save all " + cards.length);
         all.addEventListener("click", async () => { all.disabled = true; for (const c of cards) { const b = c.querySelector(".dc-save"); if (b && !b.disabled) await b._go(); } all.remove(); });
@@ -739,7 +741,7 @@
   // ---------- the planning team (see team.js) ----------
   (function paintTeam() {
     const T = window.TravelTeam; if (!T) return;
-    // In the redesign (his screenshot 15 Dec 13:53): Arlo as a dark lead card, the specialists as one grouped list,
+    // In the redesign (his screenshot 15 Dec 13:53): Mercury as a dark lead card, the specialists as one grouped list,
     // the inspector on her own card; section titles like the other tabs.
     const ul = $("#team-list");
     const head = (t, sub) => el("li", { class: "team-h", role: "presentation" }, el("h3", {}, t), sub ? el("p", { class: "muted small" }, sub) : "");
@@ -754,7 +756,7 @@
     const lead = T.TEAM.find((m) => m.key === "steward"), critic = T.TEAM.find((m) => m.key === "critic");
     const specs = T.TEAM.filter((m) => m !== lead && m !== critic);
     if (lead) ul.append(card(lead, "lead"));
-    ul.append(head("The specialists", specs.length + " of them, each on one part of the trip. Arlo briefs whoever the trip needs."));
+    ul.append(head("The specialists", specs.length + " of them, each on one part of the trip. Mercury briefs whoever the trip needs."));
     specs.forEach((m, i) => ul.append(card(m, "spec" + (i === 0 ? " first" : "") + (i === specs.length - 1 ? " last" : ""))));
     if (critic) { ul.append(head("Before a plan reaches you")); ul.append(card(critic, "inspector")); }
   })();
@@ -763,8 +765,8 @@
   // With the live steward on, a trip opens on tabs: Chat · Trip · Wallet & passport · Suitcase. The chat stays one
   // thread; the team sits beside it (a strip on a phone, a column on a computer) and whoever spoke last comes forward.
   // The other parts of the trip page are moved into the tabs, not rebuilt, so every existing control keeps working.
-  const LIVE_TEAM = ["steward", "critic", "stay", "rail", "air", "dining", "events", "around", "suitcase"];   // his message 14 Nov 11:21; Margit, the inspector, 15 Dec 21:46
-  const ALWAYS_ON = new Set(["steward", "critic"]);   // Arlo runs the trip and Margit checks every plan: always working (his ask 15 Dec 21:46)
+  const LIVE_TEAM = ["steward", "critic", "stay", "rail", "air", "dining", "events", "around", "suitcase"];   // his message 14 Nov 11:21; Minerva, the inspector, 15 Dec 21:46
+  const ALWAYS_ON = new Set(["steward", "critic"]);   // Mercury runs the trip and Minerva checks every plan: always working (his ask 15 Dec 21:46)
   // Tabs by kind (his ask 15 Dec; "Move sequentially through all of these", 16 Dec 10:43): the plan's parts sorted into
   // Lodging, Transport (between cities / getting around), Food & drink and Culture & sites, each with its teammates.
   const TAB_KEYS = ["chat", "trip", "stays", "transport", "food", "culture", "wallet", "suitcase"];   // Places folded into Food & drink and Culture & sites (his screenshot 16 Dec 14:30)
@@ -808,7 +810,7 @@
         face, el("span", { class: "mate-name" }, m.name), el("span", { class: "mate-role" }, key === "steward" ? "Travel agent" : m.role)));
     }
     // Two groups (his ask 15 Dec 21:46): who's working on this trip, in colour and larger, and who's on call, smaller and
-    // faded. Arlo and Margit are always working; the others join once they've spoken on the trip.
+    // faded. Mercury and Minerva are always working; the others join once they've spoken on the trip.
     const W = el("div", { class: "rail-group working", id: "rail-working" }, el("span", { class: "rail-label" }, "Working")),
       I = el("div", { class: "rail-group idle", id: "rail-idle" }, el("span", { class: "rail-label" }, "On call"));
     for (const b of [...rail.querySelectorAll(".mate")]) { (ALWAYS_ON.has(b.dataset.agent) ? W : I).append(b); b.classList.toggle("working", ALWAYS_ON.has(b.dataset.agent)); }
@@ -909,7 +911,7 @@
     { const todo = $("#trip-todo"); if (todo) sticky.before(todo); }
     $("#talk h3").textContent = "Talk to your team";
     $("#talk h3").classList.add("talk-title");
-    $("#talk-intro").textContent = "One chat with the whole team. Arlo leads and brings in whoever a question is for; they fill the Trip, Wallet & passport and Suitcase tabs as you go. Places, prices and times are suggestions until the team checks them.";
+    $("#talk-intro").textContent = "One chat with the whole team. Mercury leads and brings in whoever a question is for; they fill the Trip, Wallet & passport and Suitcase tabs as you go. Places, prices and times are suggestions until the team checks them.";
     $("#talk-text").placeholder = "Ask or tell the team…";
     showTab("chat");
   }
@@ -927,7 +929,7 @@
     if (k === "trip" && tripMap) setTimeout(() => { try { tripMap.invalidateSize(); fitMap(); } catch (_) { /* map not ready */ } }, 50);
   }
   function dotTab(k) { if (tabsOn && !$("#tab-" + k).classList.contains("on")) $("#tab-" + k + " .tab-dot").hidden = false; }
-  // Who's speaking: the last team voice comes forward; while a message is out, Arlo is "thinking".
+  // Who's speaking: the last team voice comes forward; while a message is out, Mercury is "thinking".
   function paintRail(rows, thinking) {
     if (!tabsOn) return;
     const last = [...(rows || [])].reverse().find((m) => m.kind !== "user" && m.kind !== "handoff" && m.agent);
@@ -968,7 +970,7 @@
         el("span", { class: "muted grow pass-meta" }, [t.nationality, t.passport_expires ? "passport expires " + fmtDate(t.passport_expires).replace(/^[A-Za-z]{3}, /, "") : "passport expiry not added"].filter(Boolean).join(", ")),
         el("span", { class: "fold-pill pass-pill p-" + kind }, word)));
     });
-    box.append(ul, el("p", { class: "muted small" }, "Entry rules for the countries on the route are checked by the planning team at the source; Arlo's chat can't confirm them."));
+    box.append(ul, el("p", { class: "muted small" }, "Entry rules for the countries on the route are checked by the planning team at the source; Mercury's chat can't confirm them."));
   }
   // Bookings and points (store v0.2.0, his choice 11 Nov). Until the store has them (the change waits for notice v5),
   // the sections say so. Vendor, dates, amount, status and payment only: never a booking reference, ticket or member
@@ -1057,7 +1059,7 @@
   const OFFLINE_KEY = "sd-offline-v1", offlineOn = () => noticeAtLeast(14);
   function readOffline() { try { const o = JSON.parse(localStorage.getItem(OFFLINE_KEY) || "null"); return o && typeof o === "object" && o.trips ? o : null; } catch (_) { return null; } }
   function clearOffline() { try { localStorage.removeItem(OFFLINE_KEY); } catch (_) { /* storage off */ } }
-  let appShown = false, dropTimer = null;
+  let appShown = false, dropTimer = null, landed = false;
   const offlineNow = () => !navigator.onLine;
   const netFail = (e) => !!e && (e.name === "TypeError" || e.name === "AuthRetryableFetchError" || /fetch|network|load failed/i.test(String(e.message || e)));
   // The account id of the sign-in saved in this browser, even if it has expired: with no signal the library can't refresh it.
@@ -1943,7 +1945,7 @@
         el("label", { class: "field" }, "Phone", el("input", { type: "tel", name: "phone", maxlength: "24", autocomplete: "off", placeholder: "+1 503 555 0142" })),
         el("label", { class: "field" }, "Email", el("input", { type: "email", name: "email", maxlength: "254", autocomplete: "off" }))),
       el("label", { class: "field" }, "Home city (a city, not a street address)", el("input", { name: "home_city", maxlength: "80" })),
-      el("p", { class: "muted small comp-note" }, "Only you see these. Arlo and the team see first names, nationality and who someone is to you, nothing more."));
+      el("p", { class: "muted small comp-note" }, "Only you see these. Mercury and the team see first names, nationality and who someone is to you, nothing more."));
     f.querySelector(".row").before(extra);
   }
   async function saveCompanion(f, row) {
@@ -2045,7 +2047,7 @@
     }
   }
 
-  // Each teammate's card lists the preference lines written for them ("Amara: …", from this box or by hand).
+  // Each teammate's card lists the preference lines written for them ("Vesta: …", from this box or by hand).
   function paintKnows(by) {
     const T = window.TravelTeam; if (!T) return;
     for (const box of $$("[data-knows]")) {
@@ -2246,10 +2248,10 @@
       parts.push(el("section", { class: "home-sec" }, el("h3", { class: "home-h" }, "Upcoming"), row));
     }
     // One blue card always (his screenshot 14 Dec 21:08): a trip still without dates is its own idea card; with none,
-    // AB3's discovery card starts the "help me find somewhere" chat with Arlo.
+    // AB3's discovery card starts the "help me find somewhere" chat with Mercury.
     for (const t of ideas) parts.push(el("section", { class: "home-sec" }, el("button", { type: "button", class: "link idea-card", onclick: () => openTrip(t.id) },
       el("span", { class: "idea-top" }, el("span", { class: "idea-eyebrow" }, "Idea · no dates yet"), el("span", { class: "idea-title" }, t.title)),
-      el("span", { class: "idea-foot" }, el("span", { class: "idea-meta" }, tripMeta(t) || "With Arlo", planLine(t) ? " · " : "", planLine(t)), el("span", { class: "idea-open", "aria-hidden": "true" }, "Explore")))));
+      el("span", { class: "idea-foot" }, el("span", { class: "idea-meta" }, tripMeta(t) || "With Mercury", planLine(t) ? " · " : "", planLine(t)), el("span", { class: "idea-open", "aria-hidden": "true" }, "Explore")))));
     // Ideas and "help me find somewhere" live on Explore now (his pick 17 Dec 17:21); with nothing coming up, a way there.
     if (!up.length && !ideas.length) parts.push(el("section", { class: "home-sec" }, el("h3", { class: "home-h" }, "Upcoming"),
       el("p", { class: "coll-empty muted" }, "Nothing coming up yet. ", el("button", { type: "button", class: "link", onclick: () => { const x = $(".tabs [data-tab=explore]"); if (x) x.click(); } }, "Find somewhere on Explore"), " or start one with New trip.")));
@@ -2273,10 +2275,10 @@
     pastSec.append(pastTripForm());
     parts.push(pastSec);
     box.replaceChildren(...parts);
-    if (!trips.length) box.append(el("p", { class: "empty muted" }, CFG.STEWARD_LIVE === true ? "No trips yet. Tell Arlo about one below." : "No trips yet. Add your first below: a title is enough to start, and dates help the planner."));
+    if (!trips.length) box.append(el("p", { class: "empty muted" }, CFG.STEWARD_LIVE === true ? "No trips yet. Tell Mercury about one below." : "No trips yet. Add your first below: a title is enough to start, and dates help the planner."));
   }
-  // Explore (his pick 17 Dec 17:21, from the mockups): "Where to?", ideas for the month, and Arlo's help finding
-  // somewhere. Each starts a trip with Arlo on Trips, as New trip does: nothing is sent until he taps Start.
+  // Explore (his pick 17 Dec 17:21, from the mockups): "Where to?", ideas for the month, and Mercury's help finding
+  // somewhere. Each starts a trip with Mercury on Trips, as New trip does: nothing is sent until he taps Start.
   function exploreStart(text, door) {
     const t = $(".tabs [data-tab=trips]"); if (t) t.click();
     if (current) { const back = $("#trip-back"); if (back) back.click(); }
@@ -2289,8 +2291,8 @@
     const f = $("#trip-new"); const x = f && f.querySelector("input[name=title]");
     if (x) { if (text) x.value = text.slice(0, 120); f.scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => x.focus(), 300); }
   }
-  // Explore (his note 18 Dec 06:48): Arlo's box up top, as on Team and You, then one line through four stations: ideas
-  // for the month, help finding somewhere, budget, and an event. Every tap starts a trip with Arlo on Trips; nothing is
+  // Explore (his note 18 Dec 06:48): Mercury's box up top, as on Team and You, then one line through four stations: ideas
+  // for the month, help finding somewhere, budget, and an event. Every tap starts a trip with Mercury on Trips; nothing is
   // sent until he taps Start.
   {
     const host = $("#explore-ask");
@@ -2327,7 +2329,7 @@
   const station = (cls, kicker, title, ...kids) => el("section", { class: "fd-sec " + cls }, el("span", { class: "fd-stop", "aria-hidden": "true" }), el("p", { class: "fd-kicker" }, kicker), el("h3", {}, title), ...kids);
   const stopRow = (title, sub, go) => el("li", {}, el("button", { type: "button", class: "ex-stop", onclick: go }, el("span", { class: "ex-stop-t" }, el("strong", {}, title), sub ? el("span", {}, sub) : null), el("span", { class: "ex-stop-go", "aria-hidden": "true" }, "›")));
   // Explore's map, Airbnb-style (his note 21 Dec 20:29 and board 17, after his phone test of mockup 14): the map
-  // first, zoomed to his region; a search pill that opens Arlo's box; filter chips; a pill per place showing its time
+  // first, zoomed to his region; a search pill that opens Mercury's box; filter chips; a pill per place showing its time
   // by train, the tapped one in black; cards under the map that move with the pins. Places come from the kept list
   // (railfrom.js) or an agent's answer; his trips and saved places show only under their chips, so far-off trips no
   // longer pull the map out to the whole world. Apple is told only city names, so it's on from notice v12.
@@ -2525,7 +2527,7 @@
         el("button", { type: "button", class: "fd-go ex-go", onclick: () => exploreStart("", "event") }, "Plan around an event")));
   }
 
-  {   // New trip: the start form below (Arlo, or the plain form without the live steward)
+  {   // New trip: the start form below (Mercury, or the plain form without the live steward)
     const nb = $("#home-new");
     if (nb && !nb._wired) { nb._wired = true; nb.addEventListener("click", () => {
       if (!$("#trip-start").hidden) return openStart(true);
@@ -2534,7 +2536,7 @@
 
   // Starter tiles (his choice C, 10 Nov 12:16 ET): ideas for the time of year, three at a time, shuffled on each visit
   // and on "More ideas"; and a budget row. Written ahead on the page, kept to the trip rules (trains first, a day's
-  // carbon limit), so nothing is sent anywhere until he writes to Arlo; Arlo's own replies then tailor the choices.
+  // carbon limit), so nothing is sent anywhere until he writes to Mercury; Mercury's own replies then tailor the choices.
   const SEASON = [
     ["A ski week reached by train", "A winter city break with museums", "Winter sun, one long train ride", "A cosy weekend in a small town", "Northern lights, if the timing fits"],
     ["A winter city break with museums", "A ski week reached by train", "A long weekend of food and markets", "Winter sun, one long train ride", "A quiet week by the sea out of season"],
@@ -2551,7 +2553,7 @@
   const BUDGET = [["Shoestring", "on a tight budget"], ["Mid-range", "on a mid-range budget"], ["Treat", "as a treat, budget flexible"]];
   const shuffle = (a) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
   const addToStart = (words) => { const t = $("#start-text"); const v = t.value.trim(); t.value = v ? v.replace(/[.,;]?$/, ", ") + words : words.charAt(0).toUpperCase() + words.slice(1); t.focus(); };
-  // On the explore path the ideas and budget tiles sit in the chat: a tap is a message to Arlo (his choice, 11 Nov:
+  // On the explore path the ideas and budget tiles sit in the chat: a tap is a message to Mercury (his choice, 11 Nov:
   // every tile starts or continues the chat; nothing just adds words to a box).
   function paintExploreTiles() {
     const box = $("#explore-tiles"); if (!box) return;
@@ -2565,8 +2567,8 @@
       el("div", { class: "chips budget", role: "group", "aria-label": "Budget" }, ...BUDGET.map(([label, words]) => el("button", { type: "button", class: "chip money", onclick: () => send("Budget: " + words) }, label))));
   }
 
-  // Arlo first (his direction, 10 Nov 10:51 ET): with the live steward on, a new trip starts as a message to Arlo,
-  // not a form. The trip is made with the message as a working title; Arlo names it and sets its dates (set_trip).
+  // Mercury first (his direction, 10 Nov 10:51 ET): with the live steward on, a new trip starts as a message to Mercury,
+  // not a form. The trip is made with the message as a working title; Mercury names it and sets its dates (set_trip).
   if (CFG.STEWARD_LIVE === true) {
     $("#trip-new").hidden = true; $("#trip-start").hidden = false;
     const T = window.TravelTeam, av = $("#start-avatar");
@@ -2665,7 +2667,7 @@
     e.preventDefault();
     stopMic();
     const text = $("#start-text").value.trim(), note = $("#start-note");
-    if (!text) { note.textContent = "Tell Arlo a little about the trip first."; return; }
+    if (!text) { note.textContent = "Tell Mercury a little about the trip first."; return; }
     const nk = neverKept(text);
     if (nk) { note.textContent = "Not sent: this looks like " + nk + ", which the pilot never keeps. Reword it and try again."; return; }
     if (await startTrip(workingTitle(text), text)) $("#start-text").value = "";
@@ -2676,7 +2678,7 @@
     const row = { title: f.title.value.trim(), date_from: f.date_from.value || null, date_to: f.date_to.value || null };
     const { error } = await sb.from("trips").insert(row);
     if (error) return flash(explain(error), "bad");
-    f.reset(); flash(CFG.STEWARD_LIVE === true ? "Trip added. Tell Arlo about it below." : "Trip added. Fill in the brief below.", "ok");
+    f.reset(); flash(CFG.STEWARD_LIVE === true ? "Trip added. Tell Mercury about it below." : "Trip added. Fill in the brief below.", "ok");
     await loadTrips();
     // Open the trip just made (his phone test, D-554): the newest trip of mine with this title.
     const made = trips.find((t) => t.owner === user.id && t.title === row.title);
@@ -2845,14 +2847,14 @@
   }
   // ---------- talk to the steward (D-557, S1) ----------
   // The thread lives in the store (messages); the steward-chat function writes the traveler's message as them,
-  // then Arlo's reply and any brief fields it filled. Nothing is sent from here but the message and the trip id.
+  // then Mercury's reply and any brief fields it filled. Nothing is sent from here but the message and the trip id.
   async function loadThread() {
     const ol = $("#thread"); if (!ol || !current) return;
     const { data, error } = await sb.from("messages").select("id, author, agent, kind, body, chips, payload, created_at").eq("trip_id", current.id).order("created_at");
     if (error) { ol.replaceChildren(); return; }
     ol.replaceChildren();
     const rows = data || [];
-    if (!rows.length) ol.append(el("li", { class: "empty" }, "Say hello, or tell Arlo where you'd like to go."));
+    if (!rows.length) ol.append(el("li", { class: "empty" }, "Say hello, or tell Mercury where you'd like to go."));
     // Once the chat has started, the intro steps aside so the conversation gets the screen (his test 11 Dec 10:49).
     const intro = $("#talk-intro"); if (intro) intro.hidden = rows.length > 0;
     const talkBox = $("#talk"); if (talkBox) talkBox.classList.toggle("has-msgs", rows.length > 0);
@@ -2869,7 +2871,7 @@
       const li = el("li", { class: "msg " + (mine ? "me" : "agent") + (tm && !mine ? " by-" + m.agent : ""), "data-id": m.id }, el("div", { class: "msg-who" }, who), mine ? el("div", { class: "msg-body" }, m.body) : richBody(m.body));
       if (tabsOn && tm && !mine) { const f = el("span", { class: "msg-face", "aria-hidden": "true" }); f.innerHTML = T.svg(m.agent); li.prepend(f); }
       if (m.kind === "suggestion") li.querySelector(".msg-who").append(" ", el("span", { class: "badge-sugg" }, "suggestion"));
-      // Arlo's choices stay tappable when only a proposal card follows them (D-558).
+      // Mercury's choices stay tappable when only a proposal card follows them (D-558).
       // They sit just above the message box now (Chat stage 2, 14 Dec 18:31), where his thumb is.
       const last = rows.slice(i + 1).every((r) => r.kind === "proposal");
       if (!mine && last && Array.isArray(m.chips) && m.chips.length && !$("#talk-text").disabled) quick = m.chips;
@@ -2907,7 +2909,7 @@
     }
     ol.scrollTop = ol.scrollHeight;
     lastThread = rows; paintRail(rows, false); paintResearch(); paintAlts();
-    // The explore path: while the trip has no places yet and Arlo's last word offers no choices of its own.
+    // The explore path: while the trip has no places yet and Mercury's last word offers no choices of its own.
     const ex = $("#explore-tiles");
     if (ex) {
       const lastRow = rows[rows.length - 1];
@@ -2962,10 +2964,10 @@
       el("div", { class: "j-foot" }, allBtn, btn));
     ol.prepend(map);
   }
-  // Arlo's proposals (D-558): a card that writes nothing until the owner taps it; then the page writes the record with
-  // the owner's own sign-in (row security applies) and tells Arlo in the thread, so the chat carries on.
+  // Mercury's proposals (D-558): a card that writes nothing until the owner taps it; then the page writes the record with
+  // the owner's own sign-in (row security applies) and tells Mercury in the thread, so the chat carries on.
   const foldName = (v) => String(v || "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  // A person Arlo proposed for this trip: found among the owner's travelers by name, or saved as new; then ticked as
+  // A person Mercury proposed for this trip: found among the owner's travelers by name, or saved as new; then ticked as
   // going in the trip's brief (read fresh, so nothing else in it changes). The owner's own sign-in does both.
   async function addTraveler(p) {
     const match = (travelerRows || []).find((t) => foldName(t.first_name) === foldName(p.first_name) && (!p.last_name || foldName(t.last_name) === foldName(p.last_name)));
@@ -3018,7 +3020,7 @@
       return { error: null, said: "Yes, send it to the planning team." };
     }
     if (p.type === "pick") return pickOption(p.option);
-    // A hotel or ticket card Arlo says a typed message answered (his test 11 Dec 23:26: "This card needs the latest version"
+    // A hotel or ticket card Mercury says a typed message answered (his test 11 Dec 23:26: "This card needs the latest version"
     // after the add was retyped): the same as its Add to trip tap.
     if (p.type === "book") {
       if (p.from !== "team") return { error: null, said: "I'll book " + p.leg + " later." };
@@ -3049,7 +3051,7 @@
     return { error: { message: "This card needs the latest version of the page. Reload the page, then tap it again." }, said: "" };
   }
   const noSaid = (p) => p.type === "traveler" ? "Not " + p.first_name + " for now." : p.type === "choice" ? p.topic + ": not decided yet." : p.type === "pick" ? "Not " + p.option + " yet." : p.type === "share" ? "Not sending it yet." : "Not now.";
-  // Arlo said which open cards his typed message answered: do what the taps would have, and tell Arlo nothing more.
+  // Mercury said which open cards his typed message answered: do what the taps would have, and tell Mercury nothing more.
   async function applyAnswers(answered) {
     const note = $("#talk-note");
     for (const a of answered || []) {
@@ -3062,8 +3064,8 @@
   }
   function proposalCard(m, open) {
     const p = m.payload || {}, mine = current && user && current.owner === user.id;
-    const T = window.TravelTeam, tm = T && T.TEAM.find((x) => x.key === (((p.type === "choice" || p.type === "book") && p.by) || m.agent || "steward"));   // a choice or book card is Arlo's in the store, from p.by
-    const who = tm ? tm.name + " · " + (tm.key === "steward" ? "Travel agent" : tm.role) : "Arlo · Travel agent";
+    const T = window.TravelTeam, tm = T && T.TEAM.find((x) => x.key === (((p.type === "choice" || p.type === "book") && p.by) || m.agent || "steward"));   // a choice or book card is Mercury's in the store, from p.by
+    const who = tm ? tm.name + " · " + (tm.key === "steward" ? "Travel agent" : tm.role) : "Mercury · Travel agent";
     const badge = p.type === "choice" || p.type === "pick" ? "to decide" : p.type === "share" ? "to send" : p.type === "book" ? "to book" : p.type === "traveler" && p.on_trip !== false ? "who's going" : "to save";
     const li = el("li", { class: "msg agent proposal" + (p.type === "choice" ? " choice" : "") + (typeof m.agent === "string" && /^[a-z]+$/.test(m.agent) ? " by-" + m.agent : ""), ...(p.type === "book" && typeof p.part === "string" && p.part ? { "data-part": p.part.slice(0, 120).toLowerCase(), "data-leg": String(p.leg || "").toLowerCase(), "data-name": String(p.leg || "").slice(0, 120) } : {}) }, el("div", { class: "msg-who" }, who + " ", el("span", { class: "badge-prop" }, badge), p.outside ? el("span", { class: "badge-outside", title: String(p.outside) }, "outside your search") : ""), richBody(m.body, p.type === "book" && p.from === "team"));
     li._msg = m;
@@ -3085,7 +3087,7 @@
     if (!open || !mine || $("#talk-text").disabled) { keepLinks(); return li; }
     openCards.add(m.id); cardRows.set(m.id, m);
     const note = $("#talk-note");
-    // Arlo hears back once every open card is answered, in one message, so "me, Ally and Sam" is three taps and one reply.
+    // Mercury hears back once every open card is answered, in one message, so "me, Ally and Sam" is three taps and one reply.
     const finish = (said) => {
       cardDone.set(m.id, said); tapped.set(m.id, said);
       if ([...openCards].some((id) => !cardDone.has(id) && !settledByPart(id))) { loadThread(); return; }
@@ -3353,17 +3355,17 @@
     if (researchDone) { researchDone = null; paintResearch(); }
     const nk = neverKept(text);
     if (nk) { note.textContent = "Not sent: this looks like " + nk + ", which the pilot never keeps. Reword it and try again."; return; }
-    talking = true; $("#talk-form button").disabled = true; note.textContent = tabsOn ? "The team is thinking…" : "Arlo is thinking…"; paintRail(lastThread, true);
+    talking = true; $("#talk-form button").disabled = true; note.textContent = tabsOn ? "The team is thinking…" : "Mercury is thinking…"; paintRail(lastThread, true);
     const open_cards = [...openCards].filter((id) => !cardDone.has(id));
     const image = talkPhoto;
-    if (image) note.textContent = (tabsOn ? "The team is" : "Arlo is") + " reading your photo…";
+    if (image) note.textContent = (tabsOn ? "The team is" : "Mercury is") + " reading your photo…";
     const { data, error } = await sb.functions.invoke("steward-chat", { body: { trip_id: current.id, text, open_cards, ...(image ? { image } : {}) } });
     talking = false; $("#talk-form button").disabled = false; paintRail(lastThread, false);
     if (error) {
       const st = error.context && error.context.status;
-      let why = "Arlo couldn't answer just now. Try again in a minute.";
-      if (st === 503) why = "Arlo isn't switched on yet. The brief below still works, and the planner reads it when you send the trip.";
-      else if (st === 404) why = "Arlo couldn't find this trip. Go back to All trips and open it again.";
+      let why = "Mercury couldn't answer just now. Try again in a minute.";
+      if (st === 503) why = "Mercury isn't switched on yet. The brief below still works, and the planner reads it when you send the trip.";
+      else if (st === 404) why = "Mercury couldn't find this trip. Go back to All trips and open it again.";
       else if (st === 400) why = "That message wasn't sent: it was empty, too long, or looked like a number or code the pilot never keeps. Reword it and try again.";
       else if (st === 403) why = "Only the trip's owner and editors can write here.";
       else if (st === 429) why = "That's today's limit for messages. Try again tomorrow.";
@@ -3379,21 +3381,21 @@
     if (data && data.checks_failed) { said.push("That question couldn't be passed to the planning team just now. Ask again in a minute."); note.textContent = said.join(" "); }
     if (data && data.checks_added > 0) { await loadItems(); said.push(data.checks_added === 1 ? "A question is with the planning team; the answer comes back here (see Trip)." : data.checks_added + " questions are with the planning team; the answers come back here (see Trip).");
       if (!shareLive) said.push("The team can only answer once you send the trip to the planner (Trip tab)."); dotTab("trip"); note.textContent = said.join(" "); }
-    if (data && data.packing_changed) { await loadItems(); said.push(tabsOn ? "Tove updated your Suitcase." : "Tove updated the packing list below."); dotTab("suitcase"); note.textContent = said.join(" "); }
+    if (data && data.packing_changed) { await loadItems(); said.push(tabsOn ? "Atlas updated your Suitcase." : "Atlas updated the packing list below."); dotTab("suitcase"); note.textContent = said.join(" "); }
     if (data && (data.brief_changed || data.dates_changed)) {
       await loadTrips(); current = trips.find((t) => t.id === current.id) || current;
       const bp = (briefs[current.id] || {}).payload || {};
       fillBrief(bp, !$("#brief button[type=submit]").disabled); paintDocs(bp); paintWallet(bp); paintTicket(); dotTab("trip");
       // Say only what changed (his phone, 11 Nov: "name and dates" when only the name was set).
       const tc = data.title_changed, ds = data.dates_set;
-      said.push(tc && ds ? "Arlo set the trip's name and dates. Edit trip changes them."
-        : ds ? "Arlo set the trip's dates. Edit trip changes them."
-        : tc ? "Arlo named the trip. Edit trip changes it."
-        : data.dates_changed ? "Arlo updated the trip. Edit trip changes it." : tabsOn ? "Arlo updated the brief in the Trip tab." : "Arlo updated the brief below.");
-      note.textContent = said.join(" ");   // both notes when Tove and Arlo changed things in one turn (review L9)
+      said.push(tc && ds ? "Mercury set the trip's name and dates. Edit trip changes them."
+        : ds ? "Mercury set the trip's dates. Edit trip changes them."
+        : tc ? "Mercury named the trip. Edit trip changes it."
+        : data.dates_changed ? "Mercury updated the trip. Edit trip changes it." : tabsOn ? "Mercury updated the brief in the Trip tab." : "Mercury updated the brief below.");
+      note.textContent = said.join(" ");   // both notes when Atlas and Mercury changed things in one turn (review L9)
     }
-    // What Arlo saved from the owner's own words (his choice 15 Nov 15:21 ET): said here with undo, and on the Trip tab.
-    // A teammate's live run (his ruling 17 Nov 09:21 ET): the page starts it right after Arlo's reply and shows who is
+    // What Mercury saved from the owner's own words (his choice 15 Nov 15:21 ET): said here with undo, and on the Trip tab.
+    // A teammate's live run (his ruling 17 Nov 09:21 ET): the page starts it right after Mercury's reply and shows who is
     // looking; their message and picks land in the chat when it's done (up to a minute or so).
     if (data && data.research && data.research.agent) runResearch(data.research);
     const st = (data && Array.isArray(data.settled) ? data.settled : []).filter((x) => x && x.id);
@@ -3517,7 +3519,7 @@
     return b;
   }
   // The on-sale watch (his ask 13 Dec 20:25: "the reminder to check should activate the agents to check periodically or
-  // monitor autonomously and alert when on sale"): a trip note the scheduled run reads. Amara re-checks trivago weekly,
+  // monitor autonomously and alert when on sale"): a trip note the scheduled run reads. Vesta re-checks trivago weekly,
   // then daily from two weeks before the estimate, and posts in the chat when a seller has a rate. Nothing is booked.
   function watchControl(st, g) {
     if (!st || st.kind === "ok" || !g || !g.hotel || g.by !== "stay" || !current) return "";
@@ -3528,9 +3530,9 @@
     if (mine && mine.p.state === "watching") {
       const stop = tripCanWrite ? el("button", { type: "button", class: "link" }, "Stop watching") : "";
       if (stop) stop.addEventListener("click", async () => { stop.disabled = true; const { error } = await sb.from("trip_items").update({ payload: { ...mine.p, state: "stopped" } }).eq("id", mine.id); if (!error) loadItems(); else stop.disabled = false; });
-      return el("p", { class: "small watch-on" }, el("strong", {}, "Amara is watching. "), "She checks trivago " + (soon && soon > new Date().toISOString().slice(0, 10) ? "weekly, then daily from " + fmtDate(soon) : "daily") + (mine.p.last_check ? " (last checked " + fmtDate(mine.p.last_check) + ")" : "") + ", and posts in the chat when " + (st.kind === "out" ? "a room opens up" : "it's on sale") + ". ", stop);
+      return el("p", { class: "small watch-on" }, el("strong", {}, "Vesta is watching. "), "She checks trivago " + (soon && soon > new Date().toISOString().slice(0, 10) ? "weekly, then daily from " + fmtDate(soon) : "daily") + (mine.p.last_check ? " (last checked " + fmtDate(mine.p.last_check) + ")" : "") + ", and posts in the chat when " + (st.kind === "out" ? "a room opens up" : "it's on sale") + ". ", stop);
     }
-    if (mine && mine.p.state === "found") return el("p", { class: "small watch-on" }, el("strong", {}, "On sale: "), "Amara found a price on " + fmtDate(mine.p.found) + "; it's in the chat.");
+    if (mine && mine.p.state === "found") return el("p", { class: "small watch-on" }, el("strong", {}, "On sale: "), "Vesta found a price on " + fmtDate(mine.p.found) + "; it's in the chat.");
     if (!tripCanWrite) return "";
     const b = el("button", { type: "button", class: "chip yes watch-btn" }, "Watch and alert me");
     b.addEventListener("click", async () => {
@@ -3799,7 +3801,7 @@
     bar.replaceChildren(...(chips || []).slice(0, 8).map((c) => el("button", { type: "button", class: "chip", onclick: () => sendTalk(c) }, String(c).slice(0, 60))));
     bar.hidden = !bar.children.length;
   }
-  // Amara's long replies fold to their first lines, with More / Less; the newest stays open, as he's reading it.
+  // Vesta's long replies fold to their first lines, with More / Less; the newest stays open, as he's reading it.
   function foldLong(ol) {
     const msgs = [...ol.querySelectorAll(":scope > li.msg.agent")];
     msgs.slice(0, -1).forEach((li) => {
@@ -3987,7 +3989,7 @@
     const party = partyNow();
     const dates = current.date_from ? fmtDate(current.date_from) + (current.date_to ? " to " + fmtDate(current.date_to) : ", return open") : "Dates not set";
     const ask = el("button", { type: "button", class: "secondary small" }, "Ask the team to change something");
-    ask.addEventListener("click", () => { showTab("chat"); const t = $("#talk-text"); if (!t.disabled) { t.value = t.value || "Arlo, "; t.focus(); } });
+    ask.addEventListener("click", () => { showTab("chat"); const t = $("#talk-text"); if (!t.disabled) { t.value = t.value || "Mercury, "; t.focus(); } });
     // Each fact a figure over its label (his screenshot 15 Dec 21:14: primary and secondary): four tiles, two by two.
     // Each tile with its own icon (his screenshot 15 Dec 22:01).
     const G_ICON = {
@@ -4045,7 +4047,7 @@
           g.book && g.book.url ? extLink(fitted(g.book.url, g), g.book.label || "Book on the seller's site", "book") : "",
           g.hotel ? siteLink(siteOfLeg(g)) : "", socialLinks(g.social),
           g.book && g.book.url && tripCanWrite ? el("button", { type: "button", class: "link booked-btn", onclick: () => prefillBooking(g) }, "I've booked this") : "",
-          // Take a hotel back off (his test 11 Dec 16:42: he asked Arlo to wipe the hotel choices and nothing changed).
+          // Take a hotel back off (his test 11 Dec 16:42: he asked Mercury to wipe the hotel choices and nothing changed).
           tripCanWrite && ((g.hotelIds && g.hotelIds.length) || (g.unchecked && g._id)) ? el("button", { type: "button", class: "link remove-btn", onclick: (e) => removeItems(g.hotelIds && g.hotelIds.length ? g.hotelIds : [g._id], e.target) }, g.hotel ? "Remove " + g.hotel : "Remove") : ""),
         ...(g.price || g.status || (g.alts && g.alts.length) ? statusLine(stateOfLeg(g), g, g.alts || [], (g.hotel || g.title) + (g.hotel ? " (" + g.title + ")" : ""), g.book && g.book.url ? fitted(g.book.url, g) : "") : [sjState(g.book && g.book.url ? { ...g, book: { ...g.book, url: fitted(g.book.url, g) } } : g)]),
         g.book && g.book.url && handNote(fitted(g.book.url, g), g) ? el("p", { class: "muted small hand-note" }, handNote(fitted(g.book.url, g), g)) : "")), { _leg: g });
@@ -4150,7 +4152,7 @@
   }
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && sheetOpen) closeSheet(); });
   // The panel in three short sections (redesign step 1, 14 Dec 20:50): Book (the state, Book, the hotel's site, I've booked
-  // this), Availability (status, Amara's watch, the reminder, why), Compare prices (Google steps and other links), then the
+  // this), Availability (status, Vesta's watch, the reminder, why), Compare prices (Google steps and other links), then the
   // other picks; Remove goes last. Headings are added and the parts ordered by style only, so nothing moves for good.
   function sectionBody(body) {
     const has = (sel) => [...body.querySelectorAll(sel)].some((x) => getComputedStyle(x).display !== "none" && !x.hidden);
@@ -4208,8 +4210,8 @@
     if (sum) {
       const open = lis.filter((li) => !booked(li));
       const wait = open.filter((li) => li.querySelector(".price-status.s-wait") && !li.querySelector(".leg-body.is-started")).length;
-      const watch = open.filter((li) => [...li.querySelectorAll(".watch-on strong")].some((x) => /^Amara is watching/.test(x.textContent))).length;
-      sum.replaceChildren(el("span", { class: "ts-n" }, n.done + "/" + n.all), el("span", {}, [n.all === 1 ? "part booked" : "booked", wait ? wait + " not on sale yet" : "", watch ? "Amara is watching " + (watch === 1 ? "1 of them" : watch + " of them") : ""].filter(Boolean).join(" · ")));
+      const watch = open.filter((li) => [...li.querySelectorAll(".watch-on strong")].some((x) => /^Vesta is watching/.test(x.textContent))).length;
+      sum.replaceChildren(el("span", { class: "ts-n" }, n.done + "/" + n.all), el("span", {}, [n.all === 1 ? "part booked" : "booked", wait ? wait + " not on sale yet" : "", watch ? "Vesta is watching " + (watch === 1 ? "1 of them" : watch + " of them") : ""].filter(Boolean).join(" · ")));
     }
     const box = $("#itinerary"), empty = box && box.querySelector(".filter-empty");
     if (empty) empty.remove();
@@ -4260,14 +4262,14 @@
       for (const b of [body, moved]) if (b) { b.classList.toggle("is-booked", gone === "booked"); b.classList.toggle("is-started", gone === "started"); }
       const kind = vis(".booked-mark") ? "ok" : vis(".started-mark") ? "started" : badge ? ((ps.className.match(/\bs-(ok|wait|out|none)\b/) || [])[1] || "none") : "tent";
       const text = kind === "ok" && vis(".booked-mark") ? "Booked" : kind === "started" ? "Booking started" : badge ? badge.textContent + (est && kind === "wait" ? " · " + est.textContent.replace(/^Est\. on sale: /, "est. ") : "") : "Tentative";
-      // A watch shows on the card too, so he can see Amara is checking for him (his ask 14 Dec 20:30).
-      const watching = kind !== "ok" && [...li.querySelectorAll(".watch-on strong")].some((x) => /^Amara is watching/.test(x.textContent));
-      btn.before(el("div", { class: "fold-pill-row" }, el("span", { class: "fold-pill p-" + kind }, text), watching ? el("span", { class: "fold-pill p-watch" }, "Amara is watching") : ""));
+      // A watch shows on the card too, so he can see Vesta is checking for him (his ask 14 Dec 20:30).
+      const watching = kind !== "ok" && [...li.querySelectorAll(".watch-on strong")].some((x) => /^Vesta is watching/.test(x.textContent));
+      btn.before(el("div", { class: "fold-pill-row" }, el("span", { class: "fold-pill p-" + kind }, text), watching ? el("span", { class: "fold-pill p-watch" }, "Vesta is watching") : ""));
     }
     applyFilter();
   }
   // Click-through (his ask 16 Nov 22:21 ET): tapping a Book link records "Booking started" on that part, once, as a trip
-  // note; the itinerary shows it and Arlo asks whether the booking went through. Nothing about the purchase is recorded.
+  // note; the itinerary shows it and Mercury asks whether the booking went through. Nothing about the purchase is recorded.
   let startedLegs = new Set(), watches = new Map();
   document.addEventListener("click", async (e) => {
     const a = e.target && e.target.closest ? e.target.closest("a.book, a.book-link") : null; if (!a || !current || !tripCanWrite) return;
@@ -4324,8 +4326,8 @@
     }
     if (!notes.length) ul.append(el("li", { class: "empty" }, "No notes yet. Anything the brief doesn't cover goes here."));
   }
-  // ---------- Tove's packing list (store v0.1.9) ----------
-  // One list per trip. Tove adds generic items through the steward; the owner and editors tick, add and remove them
+  // ---------- Atlas's packing list (store v0.1.9) ----------
+  // One list per trip. Atlas adds generic items through the steward; the owner and editors tick, add and remove them
   // here with their own sign-in. Each change re-reads the list first and writes it whole, so a tick isn't lost to an
   // older copy (two people ticking at the same moment can still overwrite each other: last write wins).
   let tripCanWrite = false;
@@ -4347,7 +4349,7 @@
     prog.hidden = !items.length;
     prog.replaceChildren(el("span", { class: "pp-n" }, got + "/" + items.length), el("span", { class: "pp-right" }, el("span", { class: "pp-word" }, (got === items.length && items.length ? "All packed" : "packed") + (crit.length ? " · critical " + critGot + "/" + crit.length : "")),
       el("span", { class: "pp-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(items.length), "aria-valuenow": String(got), "aria-label": "Packed" }, el("span", { class: "pp-fill pf-" + Math.round((items.length ? got / items.length : 0) * 20) }))));
-    if (!items.length) { ul.append(el("li", { class: "empty" }, "Nothing yet. Ask Tove what to pack, or add your own.")); return; }
+    if (!items.length) { ul.append(el("li", { class: "empty" }, "Nothing yet. Ask Atlas what to pack, or add your own.")); return; }
     for (const need of ["critical", "nice"]) {
       const group = items.filter((i) => needOf(i) === need);
       if (!group.length) continue;
@@ -4472,8 +4474,8 @@
       const faces = el("span", { class: "crew-faces" });
       for (const m of T.TEAM) { const f = el("span", { class: "face", title: m.name + ", " + m.role }); f.innerHTML = T.svg(m.key); faces.append(f); }
       const line = finished ? (currentPlan.status === "refused" ? "The team has answered: it can't be done as asked. See what could work instead." : "The team has finished this plan.") :
-        currentPlan && Array.isArray(currentPlan.options) && currentPlan.options.length ? "The team's plan is on this trip; Margit hasn't checked it yet." :
-        shareLive ? "Sent to Arlo. The team starts when the planner picks it up, and you'll see who's working here." :
+        currentPlan && Array.isArray(currentPlan.options) && currentPlan.options.length ? "The team's plan is on this trip; Minerva hasn't checked it yet." :
+        shareLive ? "Sent to Mercury. The team starts when the planner picks it up, and you'll see who's working here." :
         "Send this trip to the planner (below) to start. You'll see who's working on it here.";
       box.append(el("div", { class: "idle" }, el("div", { class: "crew" }, el("span", { class: "crew-label" }, "Your team"), faces), el("p", { class: "muted small" }, line)));
       return;
@@ -4525,7 +4527,7 @@
       // A refusal: what can't be done and by how much, then what could work instead (the counter-proposal).
       box.hidden = false;
       const r = p.refusal;
-      box.append(el("div", { class: "plan-head" }, el("h3", {}, "Can't be done as asked"), el("span", { class: "plan-status bad" }, face("critic", "tiny"), "Checked by Margit")),
+      box.append(el("div", { class: "plan-head" }, el("h3", {}, "Can't be done as asked"), el("span", { class: "plan-status bad" }, face("critic", "tiny"), "Checked by Minerva")),
         el("div", { class: "refusal" }, el("span", { class: "mark" }, "Breaks"), el("div", {},
           el("strong", {}, String(r.rule || "")), r.figure ? el("p", { class: "figure" }, String(r.figure)) : "", r.why ? el("p", {}, String(r.why)) : "")));
       if (p.summary) box.append(el("p", { class: "plan-summary" }, p.summary));
@@ -4539,10 +4541,10 @@
     if (state !== "refused") box.append(el("div", { class: "plan-head" },
       el("h3", {}, "Your plan"),
       el("span", { class: "plan-status" + (state === "breaks" ? " bad" : checked ? " checked" : "") }, face(checked || state === "breaks" ? "critic" : "steward", "tiny"),
-        state === "breaks" ? "Margit: every option breaks a hard rule" :
-        checked ? "Checked by Margit" + (p.inspector && /^\d+ of \d+$/.test(String(p.inspector.score || "")) ? ", " + p.inspector.score : "") : "Draft: Margit hasn't checked it yet")));
+        state === "breaks" ? "Minerva: every option breaks a hard rule" :
+        checked ? "Checked by Minerva" + (p.inspector && /^\d+ of \d+$/.test(String(p.inspector.score || "")) ? ", " + p.inspector.score : "") : "Draft: Minerva hasn't checked it yet")));
     if (p.summary) box.append(el("p", { class: "plan-summary" }, p.summary));
-    if (p.written_at) box.append(el("p", { class: "muted small" }, "Written " + fmtDate(String(p.written_at).slice(0, 10)) + " by Arlo and the team."));
+    if (p.written_at) box.append(el("p", { class: "muted small" }, "Written " + fmtDate(String(p.written_at).slice(0, 10)) + " by Mercury and the team."));
     const opts = p.options.slice(0, 4);
     const bar = el("div", { class: "options", role: "tablist", "aria-label": "Ways to do this trip" });
     const body = el("div", { class: "option-body" });
@@ -4556,7 +4558,7 @@
     const gaps = (Array.isArray(p.gaps) ? p.gaps : []).filter(Boolean);
     if (gaps.length) box.append(el("h4", {}, "Still open"), el("ul", { class: "gaps small" }, ...gaps.map((g) => el("li", {}, String(g)))));
     // v1.2: how the inspector checked it sits behind a tap; the verdict stays in the header.
-    if (p.inspector && p.inspector.note) box.append(el("details", { class: "how inspector-how" }, el("summary", {}, "How Margit checked it"),
+    if (p.inspector && p.inspector.note) box.append(el("details", { class: "how inspector-how" }, el("summary", {}, "How Minerva checked it"),
       el("p", { class: "inspector-note" }, face("critic", "tiny"), String(p.inspector.note))));
   }
   // The trip line (D-557, S2): the option's tentpoles drawn as a rail line. Stations are where the trip stops
