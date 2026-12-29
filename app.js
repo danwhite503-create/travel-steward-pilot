@@ -432,8 +432,15 @@
     // About is a page of the app now (his ask 17 Dec 22:56): the same slide as every other tab, and back to You.
     const order = items.map(([k]) => k).filter((k) => tab(k)).concat(["about"]);
     try { const back = sessionStorage.getItem("ts.returnTab"); if (back && tab(back)) { sessionStorage.removeItem("ts.returnTab"); tab(back).click(); } } catch (e) { /* no storage */ }
-    swipePager($$("[data-panel]"), (pn) => pn.dataset.panel, () => order, (k) => {
-      sheet.hidden = true; tab(k).click(); window.scrollTo({ top: 0, behavior: "instant" }); },
+    // A swipe moves along the line (his ask 29 Dec 10:49): through Explore's three ways, then on to the next tab; the bar
+    // swipes the same way. On a phone the open tab's stations come first, as the bar draws them.
+    const WAYS = ["surprise", "where", "around"];
+    const flat = () => order.flatMap((k) => k === "explore" && $("#explore-ways") ? WAYS.map((w) => "explore:" + w) : [k]);
+    const keyNow = (pn) => pn.dataset.panel === "explore" && $("#explore-ways") ? "explore:" + (pn.dataset.way || "where") : pn.dataset.panel;
+    const goFlat = (k) => { sheet.hidden = true; const [t, w] = k.split(":"); const pe = $("[data-panel=explore]");
+      if (!w || !pe || pe.hidden) tab(t).click(); if (w && typeof exploreWay === "function") exploreWay(w); window.scrollTo({ top: 0, behavior: "instant" }); };
+    window.__lineStep = (dir) => { const ks = flat(), pn = $$("[data-panel]").find((p) => !p.hidden); if (!pn) return false; const i = ks.indexOf(keyNow(pn)), j = i + dir; if (i < 0 || j < 0 || j >= ks.length) return false; goFlat(ks[j]); return true; };
+    swipePager($$("[data-panel]"), keyNow, flat, goFlat,
       "#trip-detail, input, textarea, select, iframe, .leaflet-container, .story-wrap, [data-noswipe], .more-sheet");
     document.addEventListener("click", (e) => { if (!sheet.hidden && !e.target.closest(".more-sheet, [data-go=more]")) { sheet.hidden = true; more.setAttribute("aria-expanded", "false"); } });
     // The bar is the line (his edit 29 Dec 06:49, mockups 23-26): the tab you're in widens and carries its own stations,
@@ -442,7 +449,27 @@
     const subs = el("div", { class: "bb-subs", hidden: "" }),
       cap = el("button", { type: "button", class: "bb-cap" }),
       row = el("div", { class: "bb-stations", role: "tablist", "aria-label": "Sections" });
-    subs.append(cap, row);
+    const prevB = el("button", { type: "button", class: "bb-step bb-prev", "aria-label": "Previous" }, "‹"), nextB = el("button", { type: "button", class: "bb-step bb-next", "aria-label": "Next" }, "›");
+    subs.append(cap, row, prevB, nextB);
+    // Step along the line: inside a trip through its sections; elsewhere through the tab's stations and on to the next tab.
+    function stepLine(dir) {
+      const bs = [...row.querySelectorAll("button")], i = bs.findIndex((b) => b.classList.contains("on"));
+      if (!$("#trip-detail").hidden && bs.length) { const b = bs[i + dir]; if (b) { b.click(); return true; } return false; }
+      return window.__lineStep ? window.__lineStep(dir) : false;
+    }
+    prevB.addEventListener("click", () => stepLine(-1)); nextB.addEventListener("click", () => stepLine(1));
+    // The bar swipes too: a sideways flick along it moves one station (not while the stations row itself scrolls).
+    { let t0 = null;
+      bar.addEventListener("touchstart", (e) => { const r = e.target.closest(".bb-stations"); t0 = e.touches.length === 1 && !(r && r.scrollWidth > r.clientWidth + 2) ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+      bar.addEventListener("touchend", (e) => { if (!t0) return; const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y; t0 = null;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) stepLine(dx < 0 ? 1 : -1); }, { passive: true }); }
+    // Said once, the first few times the line has stations: you can swipe along it (his ask 29 Dec 10:49).
+    function hintSwipe() {
+      let n = 0; try { n = +localStorage.getItem("sd-swipe-hint") || 0; } catch (e) { /* no storage */ }
+      if (n >= 3 || $(".bb-hint")) return; try { localStorage.setItem("sd-swipe-hint", String(n + 1)); } catch (e) { /* no storage */ }
+      const h = el("div", { class: "bb-hint", role: "status" }, "‹  Swipe along the line to move between these  ›");
+      bar.append(h); bar.classList.add("bb-nudge"); setTimeout(() => { h.remove(); bar.classList.remove("bb-nudge"); }, 3600);
+    }
     cap.addEventListener("click", () => { const back = $("#trip-back"); if (back && !$("#trip-detail").hidden) back.click(); else { const c = bar.querySelector('button[aria-current="page"]'); if (c) c.click(); } window.scrollTo({ top: 0 }); });
     function stations() {
       const det = $("#trip-detail"), tabs = $$("#trip-tabs [role=tab]");
@@ -464,6 +491,8 @@
       if (key === lastKey) return; lastKey = key;
       if (!st) { row.replaceChildren(); return; }
       row.classList.toggle("few", st.list.length <= 4);
+      { const k = st.list.findIndex((x) => x.on); prevB.hidden = k <= 0; nextB.hidden = k >= st.list.length - 1 && st.go !== "explore"; }
+      if (matchMedia("(max-width:720px)").matches) setTimeout(hintSwipe, 600);
       cap.textContent = st.cap; cap.setAttribute("aria-label", st.go === "trips" ? "Back to All trips" : st.cap);
       const open = bar.querySelector('button[data-go="' + st.go + '"]'); if (open && subs.previousElementSibling !== open) open.after(subs);
       row.replaceChildren(...st.list.map((x) => { const b = el("button", { type: "button", role: "tab", "aria-selected": String(x.on), class: x.on ? "on" : "" }, el("span", { class: "bb-stop", "aria-hidden": "true" }), el("span", { class: "bb-sl" }, x.label), x.dot ? el("span", { class: "bb-new" }, el("span", { class: "sr-only" }, " (new)")) : "");
@@ -2342,7 +2371,7 @@
     parts.push(pastSec);
     // Your trips on the map (his ask 29 Dec 06:21): Explore's map with Your trips on; nothing new is sent (notice v12).
     if (exploreMapOn() && trips.some((t) => t.date_from && dayOf(t.date_to || t.date_from) >= todayUTC()))
-      parts.unshift(el("button", { type: "button", class: "trips-map-go", id: "trips-map-go", onclick: () => { exFilter = "trips"; const t = $(".tabs [data-tab=explore]"); if (t) t.click(); exploreWay("where"); } },
+      parts.unshift(el("button", { type: "button", class: "trips-map-go", id: "trips-map-go", onclick: () => { const t = $(".tabs [data-tab=explore]"); if (t) t.click(); exploreWay("where"); exFilter = exWhereFilter = "trips"; paintExploreMap(); } },
         el("span", { class: "tmg-stop", "aria-hidden": "true" }), el("span", {}, el("strong", {}, "Your trips on the map"), el("small", {}, "Where you're headed, on Explore's map"))));
     box.replaceChildren(...parts);
     if (!trips.length) box.append(el("p", { class: "empty muted" }, CFG.STEWARD_LIVE === true ? "No trips yet. Tell Mercury about one below." : "No trips yet. Add your first below: a title is enough to start, and dates help the planner."));
@@ -2405,7 +2434,7 @@
   // longer pull the map out to the whole world. Apple is told only city names, so it's on from notice v12.
   const exploreMapOn = () => !!CFG.MAPKIT_TOKEN && noticeAtLeast(12);
   const toTrip = (id) => { const t = $(".tabs [data-tab=trips]"); if (t) t.click(); openTrip(id); };
-  let exMapFrame = null, exItems = [], exMapTimer = 0, exFilter = "", exSel = "";
+  let exMapFrame = null, exItems = [], exMapTimer = 0, exFilter = "", exSel = "", exWhereFilter = "";
   let exTrains = [], exTrainsBusy = false, exTrainsFrom = "";
   const hm = (m) => Math.floor(m / 60) ? Math.floor(m / 60) + " h" + (m % 60 ? " " + String(m % 60).padStart(2, "0") : "") : m + " min";
   const railDay = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -2577,10 +2606,14 @@
   // taps Start. I know where opens first, so nothing he used before moves.
   function exploreWay(w) {
     const pn = $("[data-panel=explore]"); if (!pn) return;
+    const was = pn.dataset.way || "where";
+    if (was === "where" && w !== "where") exWhereFilter = exFilter;
+    exFilter = w === "around" ? "trips" : w === "surprise" ? "" : exWhereFilter;
     pn.dataset.way = w;
     for (const b of $$("#explore-ways [role=tab]")) { const on = b.dataset.way === w; b.setAttribute("aria-selected", String(on)); b.classList.toggle("on", on); b.tabIndex = on ? 0 : -1; }
     for (const id of ["surprise", "where", "around"]) { const x = $("#ex-" + id); if (x) x.hidden = id !== w; }
-    if (w === "surprise") paintSurprise(); else if (w === "around") paintAround(); else paintExploreMap();
+    if (w === "surprise") paintSurprise(); else if (w === "around") paintAround();
+    paintExploreMap();
   }
   { const ways = $("#explore-ways");
     if (ways) { ways.addEventListener("click", (e) => { const b = e.target.closest("[role=tab]"); if (b) exploreWay(b.dataset.way); });

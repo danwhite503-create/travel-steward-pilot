@@ -2388,3 +2388,29 @@ li.card.binder .leg-foot:not(:has(>:not([hidden]):not(.planned-mark))){border-to
 .trips-map-go{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;margin:0 0 14px;padding:12px 16px;border-radius:18px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .trips-map-go strong{display:block}.trips-map-go small{display:block;color:var(--muted)}
 .trips-map-go .tmg-stop{flex:none;width:28px;height:20px;box-sizing:border-box;border-radius:10px;border:4px solid var(--ink);background:var(--bg)}
+
+/* Swipe along the line (his ask 29 Dec 10:49): the ways' cards and map take Explore's line colour; the map sits over
+   all three ways (shorter on Surprise me and Build around); ‹ › at the ends of the open tab's line, and the edges of the
+   map swipe too. */
+.ex-card,.ex-card:has(.ex-k-train),.ex-card:has(.ex-k-trip),.ex-card:has(.ex-k-saved){--k:var(--red)}
+.ex-card-go{background:var(--red)}
+.ex-edge{position:absolute;top:0;bottom:0;width:22px;z-index:3}
+.ex-edge-l{left:0}.ex-edge-r{right:0}
+[data-panel=explore][data-way=surprise] .ex-mapfirst,[data-panel=explore][data-way=around] .ex-mapfirst{position:relative;height:38vh;height:38svh;min-height:240px;margin-bottom:14px}
+[data-panel=explore][data-way=surprise] .ex-mapfirst .ex-cards,[data-panel=explore][data-way=around] .ex-mapfirst .ex-cards,
+[data-panel=explore][data-way=surprise] .ex-mapfirst .ex-search,[data-panel=explore][data-way=around] .ex-mapfirst .ex-search,
+[data-panel=explore][data-way=surprise] .ex-mapfirst .ex-chips,[data-panel=explore][data-way=around] .ex-mapfirst .ex-chips{display:none}
+.ex-way{border-top:6px solid var(--red);border-radius:3px 3px 0 0;padding-top:16px}
+.sp-chip[aria-pressed=true],.ar-opt[aria-checked=true]{border-color:var(--red)}
+.sp-chip[aria-pressed=true]{background:var(--red);color:#fff}
+@media (max-width:720px){
+  .bottom-bar .bb-step{position:absolute;top:0;width:30px;height:20px;padding:0;border:0;background:none;color:var(--sc);font:800 1.05rem/1 var(--sans);z-index:2;cursor:pointer}
+  .bottom-bar .bb-cap{padding-right:64px}
+  .bottom-bar .bb-step[hidden]{display:none}
+  .bottom-bar .bb-prev{right:32px}.bottom-bar .bb-next{right:2px}
+  .bottom-bar .bb-hint{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);white-space:nowrap;background:var(--ink);color:var(--bg);font:700 .78rem/1 var(--sans);padding:9px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.25);pointer-events:none;animation:bbHint 3.6s ease forwards}
+  .bottom-bar.bb-nudge .bb-stations{animation:bbNudge 1.2s ease .4s 1}
+}
+@keyframes bbHint{0%{opacity:0;transform:translate(-50%,6px)}10%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+@keyframes bbNudge{0%,100%{transform:none}30%{transform:translateX(-14px)}60%{transform:translateX(8px)}}
+@media (prefers-reduced-motion: reduce){.bottom-bar .bb-hint,.bottom-bar.bb-nudge .bb-stations{animation:none}}
