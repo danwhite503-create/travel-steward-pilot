@@ -2340,13 +2340,14 @@ li.card.binder .leg-foot:not(:has(>:not([hidden]):not(.planned-mark))){border-to
   .bottom-bar .bb-cap{display:block;flex:none;align-self:stretch;min-height:0;padding:3px 8px 0;border:0;background:none;color:var(--ink);font:800 .62rem/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
   .bottom-bar .bb-stations{display:flex;overflow-x:auto;scrollbar-width:none;position:relative;-webkit-overflow-scrolling:touch}
   .bottom-bar .bb-stations::-webkit-scrollbar{display:none}
-  .bottom-bar .bb-subs::before{content:"";position:absolute;left:6px;right:6px;bottom:27px;height:6px;border-radius:3px;background:var(--sc)}
-  .bottom-bar .bb-stations button{flex:0 0 auto;min-width:56px;min-height:44px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:2px 5px 4px;border:0;background:none;color:var(--muted);font:600 .66rem/1.1 var(--sans);position:relative;z-index:1;cursor:pointer;white-space:nowrap}
+  .bottom-bar .bb-subs::before{content:"";position:absolute;left:6px;right:6px;top:26px;height:6px;border-radius:3px;background:var(--sc)}
+  .bottom-bar .bb-stations button{flex:0 0 auto;min-width:56px;max-width:84px;min-height:44px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:2px 5px 4px;border:0;background:none;color:var(--muted);font:600 .66rem/1.1 var(--sans);position:relative;z-index:1;cursor:pointer;white-space:normal;text-align:center}
   .bottom-bar .bb-stations .bb-stop{width:14px;height:14px;box-sizing:border-box;border-radius:7px;border:3px solid var(--sc);background:var(--surface);margin:5px 0 3px}
   .bottom-bar .bb-stations button.on{color:var(--ink);font-weight:800}
   .bottom-bar .bb-stations button.on .bb-stop{width:28px;height:20px;border-radius:10px;border:4px solid var(--ink);margin:2px 0 0}
   .bottom-bar .bb-stations .bb-new{position:absolute;top:2px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--red)}
   .bottom-bar .bb-new .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .bottom-bar .bb-stations.few button{flex:1 1 0;min-width:0;max-width:none;padding-left:2px;padding-right:2px}
   body.bar-subs #trip-tabs{display:none}
   /* no line down the page any more: the pages and a trip's sections take the full width */
   #view-app [data-panel]::before,#view-app [data-panel] h2:first-of-type::before,#view-app [data-panel] .you-trav h2.you-trav-title::before,
@@ -2354,3 +2355,22 @@ li.card.binder .leg-foot:not(:has(>:not([hidden]):not(.planned-mark))){border-to
   #view-app [data-panel]{padding-left:0}
   #trip-detail.tabbed .tab-panel{padding-left:0}
 }
+
+/* Explore's three ways to start (his ask 29 Dec 06:21, mockups 23-24). On a phone the bar carries them. */
+.ex-ways{margin:0 0 18px}
+.ex-way{max-width:560px;padding:8px 0 24px}
+.ex-way .fd-kicker{font-family:var(--cond, "Barlow Condensed", sans-serif);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:.8rem;color:var(--red);margin:0}
+.ex-way h2{margin:4px 0 6px}
+.sp-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sp-f{display:block;margin:0 0 12px}
+.sp-f>span,.sp-lab{display:block;font-size:.8rem;font-weight:700;color:var(--muted);margin:0 0 4px}
+.sp-f input,.sp-f select{width:100%;box-sizing:border-box;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:0 12px;font:inherit}
+.sp-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.sp-chip{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:.86rem;font-weight:700;cursor:pointer}
+.sp-chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ar-opts{display:grid;gap:8px;margin:0 0 14px}
+.ar-opt{display:block;text-align:left;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.ar-opt[aria-checked=true]{border:3px solid var(--ink);padding:10px 12px}
+.ar-opt[disabled]{opacity:.55;cursor:default}
+.ar-opt strong{display:block;font-size:.98rem}.ar-opt small{display:block;color:var(--muted);margin-top:2px}
+@media (max-width:720px){ body.bar-subs #explore-ways{display:none} }

@@ -9,7 +9,7 @@
   const SECTIONS = [
     ["mobility", "Getting there (rail, air)"], ["lodging", "Where you stay"], ["food", "Food"],
     ["around", "Getting around"], ["events", "Events"], ["pace", "Pace"], ["values", "Values"], ["budget", "Budget"]
-  ];
+  ].concat(noticeAtLeast(16) ? [["interests", "What you're into"]] : []);
 
   // ---------- small helpers ----------
   function el(tag, attrs, ...kids) {
@@ -451,6 +451,9 @@
         const t = ($("#trip-title") || {}).textContent || "";
         return { go: "trips", cap: "‹ Trips" + (t.trim() ? " · " + t.trim() : ""), list: tabs.map((b) => ({ label: (b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.textContent : b.textContent).trim(), on: b.classList.contains("on") || b.getAttribute("aria-selected") === "true", dot: !!b.querySelector(".tab-dot:not([hidden])"), press: () => b.click() })) };
       }
+      const ways = $$("#explore-ways [role=tab]");
+      if (pn && pn.dataset.panel === "explore" && ways.length)
+        return { go: "explore", cap: "Explore", list: ways.map((b) => ({ label: b.textContent.trim(), on: b.getAttribute("aria-selected") === "true", dot: false, press: () => b.click() })) };
       return null;
     }
     let lastKey = "";
@@ -460,6 +463,7 @@
       for (const b of bar.querySelectorAll("button[data-go]")) b.classList.toggle("bb-open", !!st && b.dataset.go === st.go);
       if (key === lastKey) return; lastKey = key;
       if (!st) { row.replaceChildren(); return; }
+      row.classList.toggle("few", st.list.length <= 4);
       cap.textContent = st.cap; cap.setAttribute("aria-label", st.go === "trips" ? "Back to All trips" : st.cap);
       const open = bar.querySelector('button[data-go="' + st.go + '"]'); if (open && subs.previousElementSibling !== open) open.after(subs);
       row.replaceChildren(...st.list.map((x) => { const b = el("button", { type: "button", role: "tab", "aria-selected": String(x.on), class: x.on ? "on" : "" }, el("span", { class: "bb-stop", "aria-hidden": "true" }), el("span", { class: "bb-sl" }, x.label), x.dot ? el("span", { class: "bb-new" }, el("span", { class: "sr-only" }, " (new)")) : "");
@@ -468,6 +472,8 @@
     }
     { const det = $("#trip-detail"); if (det) new MutationObserver(() => paintSubs()).observe(det, { subtree: true, attributes: true, attributeFilter: ["hidden", "class", "aria-selected", "data-tab"] }); }
     new MutationObserver(() => paintSubs()).observe(top, { subtree: true, attributes: true, attributeFilter: ["aria-selected"] });
+    { const ew = $("#explore-ways"); if (ew) new MutationObserver(() => paintSubs()).observe(ew, { subtree: true, attributes: true, attributeFilter: ["aria-selected"] }); }
+    { const pe = $("[data-panel=explore]"); if (pe) new MutationObserver(() => paintSubs()).observe(pe, { attributes: true, attributeFilter: ["hidden"] }); }
     { const tt = $("#trip-title"); if (tt) new MutationObserver(() => paintSubs()).observe(tt, { childList: true, characterData: true, subtree: true }); }
     app.append(sheet, bar); mark(); requestAnimationFrame(route); paintSubs();
     // Room above the browser's own bar (his screenshot 16 Dec 15:51: the tab bar half under Safari's floating address bar,
@@ -2535,29 +2541,109 @@
     exTrains = got; exTrainsFrom = "agent"; exFilter = "";
     paintExploreMap(); paintTrains();
   }
+  // Three ways to start (his ask 29 Dec 06:21; mockups 23-24): Surprise me, I know where (the map, the box and the ideas,
+  // as before) and Build around something. Each one starts a trip with the travel agent on Trips; nothing is sent until he
+  // taps Start. I know where opens first, so nothing he used before moves.
+  function exploreWay(w) {
+    const pn = $("[data-panel=explore]"); if (!pn) return;
+    pn.dataset.way = w;
+    for (const b of $$("#explore-ways [role=tab]")) { const on = b.dataset.way === w; b.setAttribute("aria-selected", String(on)); b.classList.toggle("on", on); b.tabIndex = on ? 0 : -1; }
+    for (const id of ["surprise", "where", "around"]) { const x = $("#ex-" + id); if (x) x.hidden = id !== w; }
+    if (w === "surprise") paintSurprise(); else if (w === "around") paintAround(); else paintExploreMap();
+  }
+  { const ways = $("#explore-ways");
+    if (ways) { ways.addEventListener("click", (e) => { const b = e.target.closest("[role=tab]"); if (b) exploreWay(b.dataset.way); });
+      ways.addEventListener("keydown", (e) => { const bs = $$("#explore-ways [role=tab]"), i = bs.indexOf(document.activeElement); if (i < 0) return;
+        const j = e.key === "ArrowRight" ? (i + 1) % bs.length : e.key === "ArrowLeft" ? (i + bs.length - 1) % bs.length : e.key === "Home" ? 0 : e.key === "End" ? bs.length - 1 : -1;
+        if (j < 0) return; e.preventDefault(); bs[j].focus(); exploreWay(bs[j].dataset.way); }); } }
+  const SURPRISE_INTO = ["Food", "Rail journeys", "Music", "Hiking", "Museums", "Beaches", "Nature", "Nightlife"];
+  function paintSurprise() {
+    const box = $("#ex-surprise"); if (!box || box._built) return; box._built = true;
+    const now = new Date(), months = [];
+    for (let i = 0; i < 12; i++) { const d = new Date(now.getFullYear(), now.getMonth() + i + 1, 1); months.push(d.toLocaleString("en-US", { month: "long", year: "numeric" })); }
+    const month = el("select", { id: "sp-month", "aria-label": "When" }, el("option", { value: "" }, "Any time"), ...months.map((m) => el("option", { value: m }, m)));
+    const nights = el("input", { id: "sp-nights", type: "number", min: "1", max: "30", inputmode: "numeric", placeholder: "4", "aria-label": "Nights" });
+    const budget = el("input", { id: "sp-budget", type: "number", min: "0", step: "50", inputmode: "numeric", placeholder: "1200", "aria-label": "Budget per person, all in, in dollars" });
+    const chips = el("div", { class: "sp-chips", role: "group", "aria-label": "Into" }, ...SURPRISE_INTO.map((t) => { const b = el("button", { type: "button", class: "sp-chip", "aria-pressed": "false" }, t);
+      b.addEventListener("click", () => b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"))); return b; }));
+    const go = el("button", { type: "button", class: "fd-go", id: "sp-go" }, "Surprise me");
+    go.addEventListener("click", () => {
+      const into = $$("#ex-surprise .sp-chip[aria-pressed=true]").map((b) => b.textContent.toLowerCase());
+      const n = parseInt(nights.value, 10), bud = parseInt(budget.value, 10);
+      const bits = [month.value ? "in " + month.value : "", n > 0 ? n + (n === 1 ? " night" : " nights") : "", bud > 0 ? "about $" + bud.toLocaleString("en-US") + " a person all in" : "", into.length ? "into " + into.join(", ") : ""].filter(Boolean);
+      saveInterests();
+      exploreStart("Surprise me: pick one place I wouldn't expect" + (bits.length ? ", " + bits.join(", ") : "") + ". Trains first, within my carbon limit, and say why it fits.");
+    });
+    const f = (lab, ctl) => el("label", { class: "sp-f" }, el("span", {}, lab), ctl);
+    box.replaceChildren(el("p", { class: "fd-kicker" }, "Surprise me"), el("h2", {}, "A trip you didn't see coming"),
+      el("p", { class: "lede" }, "Your travel agent picks a place from the season, your budget and what you like, trains first and inside your carbon limit. Your profile fills in the rest."),
+      el("div", { class: "sp-row" }, f("When", month), f("Nights", nights)), f("Budget per person, all in ($)", budget),
+      el("span", { class: "sp-lab" }, "Into"), chips, go,
+      el("p", { class: "fd-note", id: "sp-note" }, "This opens a new trip on Trips with your answers typed in. Nothing is sent until you tap Start." + (noticeAtLeast(16) ? " What you're into is saved on You, under What you're into." : "")),
+      el("p", { class: "sp-talk-p" }, el("button", { type: "button", class: "link", id: "sp-talk", onclick: () => exploreStart("", "explore") }, "Not sure yet? Talk it through with your travel agent")),
+      el("div", { class: "sp-ideas", id: "ex-surprise-ideas" }));
+    paintExplore();
+    // From notice v16 (his ask 29 Dec 09:48): what he's into is kept on You (prefs, "interests"), so it is ticked next time.
+    if (noticeAtLeast(16) && user) sb.from("prefs").select("items").eq("section", "interests").maybeSingle().then(({ data }) => {
+      const saved = ((data && data.items) || []).map((i) => (typeof i === "string" ? i : (i && i.label) || "").trim()).filter(Boolean);
+      for (const l of saved) { let b = $$("#ex-surprise .sp-chip").find((x) => x.textContent.toLowerCase() === l.toLowerCase());
+        if (!b) { b = el("button", { type: "button", class: "sp-chip", "aria-pressed": "false" }, l); b.addEventListener("click", () => b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"))); chips.append(b); }
+        b.setAttribute("aria-pressed", "true"); }
+      box._saved = saved.map((x) => x.toLowerCase()).sort().join("|");
+    });
+  }
+  async function saveInterests() {
+    const box = $("#ex-surprise"); if (!noticeAtLeast(16) || !user || !box) return;
+    const into = $$("#ex-surprise .sp-chip[aria-pressed=true]").map((b) => b.textContent);
+    const key = into.map((x) => x.toLowerCase()).sort().join("|"); if (key === (box._saved || "")) return;
+    const { error } = await sb.from("prefs").upsert({ user_id: user.id, section: "interests", items: into.map((label) => ({ label })), updated_at: new Date().toISOString() }, { onConflict: "user_id,section" });
+    if (!error) { box._saved = key; if (typeof loadPrefs === "function") loadPrefs(); }
+  }
+  function paintAround() {
+    const box = $("#ex-around"); if (!box) return;
+    const now = todayUTC(), booked = trips.filter((t) => t.date_from && dayOf(t.date_to || t.date_from) >= now).sort((a, b) => dayOf(a.date_from) - dayOf(b.date_from));
+    let kind = box._kind || (booked.length ? "booked" : "work");
+    const fmt = (d) => d ? new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "";
+    const pick = el("select", { id: "ar-trip", "aria-label": "Which trip" }, ...booked.map((t) => el("option", { value: t.id }, t.title + (t.date_from ? " · " + fmt(t.date_from) + (t.date_to ? "–" + fmt(t.date_to) : "") : ""))));
+    const what = el("input", { id: "ar-what", type: "text", maxlength: "120", autocomplete: "off" }),
+      where = el("input", { id: "ar-where", type: "text", maxlength: "80", autocomplete: "off", placeholder: "City" }),
+      from = el("input", { id: "ar-from", type: "date" }), to = el("input", { id: "ar-to", type: "date" });
+    const OPTS = [["booked", "A vacation you've booked", "Add days, places and things to do"], ["work", "A work trip", "Tack on a weekend before or after"], ["event", "An event", "A concert, a match, a wedding: plan the trip around it"]];
+    const opts = el("div", { class: "ar-opts", role: "radiogroup", "aria-label": "What is it?" }, ...OPTS.map(([k, t, sub]) => {
+      const b = el("button", Object.assign({ type: "button", role: "radio", class: "ar-opt", "data-k": k, "aria-checked": String(k === kind) }, k === "booked" && !booked.length ? { disabled: "" } : {}),
+        el("strong", {}, t), el("small", {}, k === "booked" && !booked.length ? "No booked trips with dates yet" : sub));
+      b.addEventListener("click", () => { box._kind = k; paintAround(); }); return b; }));
+    const f = (lab, ctl) => el("label", { class: "sp-f" }, el("span", {}, lab), ctl);
+    const fields = kind === "booked" ? [f("Which trip", pick)]
+      : [f(kind === "work" ? "What it is" : "The event", what), f("Where", where), el("div", { class: "sp-row" }, f(kind === "work" ? "First day" : "Date", from), f(kind === "work" ? "Last day" : "Ends (if more than a day)", to))];
+    what.placeholder = kind === "work" ? "Team offsite" : "Concert, match or wedding, or paste its link";
+    const go = el("button", { type: "button", class: "fd-go", id: "ar-go" }, "Plan around it");
+    go.addEventListener("click", () => {
+      const d = from.value ? fmt(from.value) + (to.value && to.value !== from.value ? "–" + fmt(to.value) : "") : "";
+      if (kind === "booked") { const t = booked.find((x) => String(x.id) === pick.value); if (!t) return;
+        return exploreStart("Build around my booked trip " + t.title + (t.date_from ? " (" + fmt(t.date_from) + (t.date_to ? "–" + fmt(t.date_to) : "") + ")" : "") + ": add days, places and things to do, and keep what's booked as it is."); }
+      const w = what.value.trim(), c = where.value.trim();
+      if (kind === "work") return exploreStart("Tack a few days onto a work trip" + (w ? " (" + w + ")" : "") + (c ? " in " + c : "") + (d ? ", " + d : "") + ": before or after, around its fixed times.");
+      exploreStart("Plan a trip around an event" + (w ? ": " + w : "") + (c ? " in " + c : "") + (d ? ", " + d : "") + ". Build the days around its fixed time.", "event");
+    });
+    box.replaceChildren(el("p", { class: "fd-kicker" }, "Build around something"), el("h2", {}, "Make more of something you're already doing"),
+      el("p", { class: "lede" }, "Pick what it is. Your travel agent plans around its fixed dates and times."), opts, ...fields, go,
+      el("p", { class: "fd-note" }, "This opens a new trip on Trips with your answers typed in. Nothing is sent until you tap Start."));
+  }
   function paintExplore() {
+    { const w = ($("[data-panel=explore]") || {}).dataset; if (w && w.way === "around") paintAround(); }
     paintExploreMap();
     const box = $("#explore-body"); if (!box) return;
     const m = new Date().getMonth(), month = new Date().toLocaleString("en-US", { month: "long" });
     const ideas = el("ol", { class: "fd-list ex-list", "aria-label": "Ideas for " + month });
     const fill = () => ideas.replaceChildren(...shuffle(SEASON[m]).slice(0, 4).map((c) => stopRow(c, "Ask an agent", () => exploreStart("Something like: " + c.charAt(0).toLowerCase() + c.slice(1)))));
     fill();
-    // Help me find somewhere: rail journeys behind it, credited, the way About carries its photos.
-    const disc = el("span", { class: "hero-photo disc-photo ex-photo ph-empty", "aria-hidden": "true" });
-    if (trips.length) {
-      disc._fill = async () => { if (fillMontage(disc, await Promise.all(DISCOVER_SCENES.map((p) => photosFor({ place: p, scenic: true, trip_id: trips[0].id }).then((r) => ({ p, r })))), 3)) disc.classList.add("tinted"); };
-      if (photoSeen) photoSeen.observe(disc); else disc._fill();
-    }
     const BUDGET_WHY = { Shoestring: "Hostels and guesthouses, regional trains, free museums", "Mid-range": "Independent hotels, intercity trains, a dinner out", Treat: "A special stay, first class by rail, one meal to remember" };
-    box.replaceChildren(
-      station("fd-dark fd-red ex-ideas", "This month", "Ideas for " + month, ideas,
-        el("button", { type: "button", class: "link ex-more", onclick: fill }, "More ideas")),
-      station("fd-blue ex-find", "Not sure where?", "Help me find somewhere", disc,
-        el("p", {}, "Ask an agent: they suggest places by season, budget and feel, and say what each costs in time and carbon."),
-        el("button", { type: "button", class: "fd-go ex-go", onclick: () => exploreStart("", "explore") }, "Start exploring")),
-      station("fd-green ex-budget", "By budget", "What do you want to spend?", el("ol", { class: "fd-list ex-list" }, ...BUDGET.map(([label, words]) => stopRow(label, BUDGET_WHY[label], () => exploreStart("Somewhere " + words))))),
-      station("fd-dark fd-purple ex-event", "Around an event", "Planning around something?", el("p", {}, "A festival, a match, a concert or a show: ask an agent to build the trip around it."),
-        el("button", { type: "button", class: "fd-go ex-go", onclick: () => exploreStart("", "event") }, "Plan around an event")));
+    // No duplication (his note 29 Dec 09:48): budget, "help me find somewhere" and events live in Surprise me and Build
+    // around; I know where is the box and the map. The month's ideas sit under Surprise me.
+    box.replaceChildren();
+    const sp = $("#ex-surprise-ideas");
+    if (sp) sp.replaceChildren(el("h3", {}, "Or start from an idea for " + month), ideas, el("button", { type: "button", class: "link ex-more", onclick: fill }, "More ideas"));
   }
 
   {   // New trip: the start form below (Mercury, or the plain form without the live steward)

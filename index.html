@@ -17,19 +17,19 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
 <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261229a">
-<link rel="stylesheet" href="about-app.css?v=20261229a">
+<link rel="stylesheet" href="style.css?v=20261229b">
+<link rel="stylesheet" href="about-app.css?v=20261229b">
 <script src="config.js"></script>
 <script src="vendor/supabase-js-2.45.4/supabase.js"></script>
 <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
-<script src="avatar.js?v=20261229a" defer></script>
-<script src="team.js?v=20261229a" defer></script>
-<script src="cities.js?v=20261229a" defer></script>
-<script src="citylayers.js?v=20261229a" defer></script>
-<script src="railfrom.js?v=20261229a" defer></script>
-<script src="storyart.js?v=20261229a" defer></script>
-<script src="storymap.js?v=20261229a" defer></script>
-<script src="app.js?v=20261229a" defer></script>
+<script src="avatar.js?v=20261229b" defer></script>
+<script src="team.js?v=20261229b" defer></script>
+<script src="cities.js?v=20261229b" defer></script>
+<script src="citylayers.js?v=20261229b" defer></script>
+<script src="railfrom.js?v=20261229b" defer></script>
+<script src="storyart.js?v=20261229b" defer></script>
+<script src="storymap.js?v=20261229b" defer></script>
+<script src="app.js?v=20261229b" defer></script>
 </head>
 <body>
 <div id="draft-banner" class="banner" hidden>Draft: this notice hasn't been approved yet, so sign-up is off.</div>
@@ -140,6 +140,15 @@
            Airbnb's single search up top, which here is Mercury's box. Painted by paintExplore(). -->
       <!-- Map first, Airbnb-style (his note 21 Dec 20:29, board 17): the map with a search pill, filter chips and time
            pills, cards under it that move with the pins. On from notice v12, which names it. -->
+      <!-- Three ways to start (his ask 29 Dec 06:21, mockups 23-24): on a phone they are Explore's stations on the bar. -->
+      <div class="ex-ways trip-tabs" id="explore-ways" role="tablist" aria-label="How do you want to start?">
+        <button type="button" role="tab" id="exw-surprise" data-way="surprise" aria-selected="false" aria-controls="ex-surprise">Surprise me</button>
+        <button type="button" role="tab" id="exw-where" data-way="where" aria-selected="true" aria-controls="ex-where" class="on">I know where</button>
+        <button type="button" role="tab" id="exw-around" data-way="around" aria-selected="false" aria-controls="ex-around">Build around</button>
+      </div>
+      <section class="ex-way" id="ex-surprise" role="tabpanel" aria-labelledby="exw-surprise" hidden></section>
+      <section class="ex-way" id="ex-around" role="tabpanel" aria-labelledby="exw-around" hidden></section>
+      <div id="ex-where" role="tabpanel" aria-labelledby="exw-where">
       <div class="ex-mapfirst" id="explore-mapfirst" hidden>
         <div class="ex-map" id="explore-map"></div>
         <div class="ex-cards" id="explore-cards" role="list" aria-label="Places by train"></div>
@@ -153,6 +162,7 @@
         <div class="ex-trains" id="explore-trains" hidden></div>
       </section>
       <div id="explore-body"></div>
+      </div>
     </div>
 
     <div data-panel="trips" hidden>
