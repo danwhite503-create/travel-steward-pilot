@@ -1153,7 +1153,7 @@
   // With no signal the app shows that copy instead of asking for sign-in. Nothing is sent anywhere.
   const OFFLINE_KEY = "sd-offline-v1", offlineOn = () => noticeAtLeast(14);
   function readOffline() { try { const o = JSON.parse(localStorage.getItem(OFFLINE_KEY) || "null"); return o && typeof o === "object" && o.trips ? o : null; } catch (_) { return null; } }
-  function clearOffline() { try { localStorage.removeItem(OFFLINE_KEY); } catch (_) { /* storage off */ } }
+  function clearOffline() { try { localStorage.removeItem(OFFLINE_KEY); localStorage.removeItem("sd-loc"); } catch (_) { /* storage off */ } }   // sign-out and delete also clear where you are (notice v18)
   let appShown = false, dropTimer = null, landed = false;
   const offlineNow = () => !navigator.onLine;
   const netFail = (e) => !!e && (e.name === "TypeError" || e.name === "AuthRetryableFetchError" || /fetch|network|load failed/i.test(String(e.message || e)));
@@ -2479,10 +2479,11 @@
     wrap.hidden = false; if (hero) hero.classList.add("has-map");
     exFit();
     if (!exMapFrame) buildExploreMap(host);
-    exMapFrame._msg = { type: "explore", home: homeCity || "", dark: darkNow(), bottom: (parseInt(document.documentElement.style.getPropertyValue("--ex-bar")) || 110) + 210, stops: exItems.map(({ id, name, kind, label, title, at, p }) => ({ id, name, kind, label, title, at: at || "", minutes: p ? p.minutes : 0 })) };
+    if (kwOn()) askLoc();
+    exMapFrame._msg = { type: "explore", ...(kwOn() && myLoc() ? { here: myLoc() } : {}), home: homeCity || "", dark: darkNow(), bottom: (parseInt(document.documentElement.style.getPropertyValue("--ex-bar")) || 110) + 210, stops: exItems.map(({ id, name, kind, label, title, at, p }) => ({ id, name, kind, label, title, at: at || "", minutes: p ? p.minutes : 0 })) };
     if (exMapFrame.contentWindow) exMapFrame.contentWindow.postMessage(exMapFrame._msg, location.origin);
     for (const b of host.querySelectorAll(".ex-chip")) b.setAttribute("aria-pressed", String(b.dataset.f === exFilter));
-    const pill = host.querySelector(".ex-search small"); if (pill) pill.textContent = homeCity ? "By train from " + homeCity + " · any week" : "Add your home city on You";
+    const pill = host.querySelector(".ex-search small"); if (pill && kwOn()) pill.textContent = "Type a place: the map shows the way there from " + (myLoc() ? "where you are" : homeCity || "home") + ", trains first"; else if (pill) pill.textContent = homeCity ? "By train from " + homeCity + " · any week" : "Add your home city on You";
     paintExploreCards();
   }
   // The map fills the screen between the page's header and the floating tab bar, and the cards sit just above the bar
@@ -2499,13 +2500,23 @@
     const search = el("button", { type: "button", class: "ex-search" },
       el("span", { class: "ex-search-i", "aria-hidden": "true" }, "⌕"), el("span", { class: "ex-search-t" }, el("strong", {}, "Where to?"), el("small", {}, "")));
     search.addEventListener("click", () => { const i = $("#explore-where"); if (i) { i.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => i.focus(), 250); } });
+    // I know where (his ask 29 Dec 11:14; notice v18): the pill is the box; type a place and the map draws the way there.
+    let destForm = null;
+    if (kwOn()) {
+      const inp = el("input", { type: "search", id: "ex-dest", maxlength: "80", autocomplete: "off", enterkeyhint: "go", placeholder: "A city, a region, a station…", "aria-label": "Where do you want to go?" });
+      const clr = el("button", { type: "button", class: "ex-dest-x", "aria-label": "Clear", hidden: "" }, "×");
+      destForm = el("form", { class: "ex-search ex-dest", role: "search" }, el("span", { class: "ex-search-i", "aria-hidden": "true" }, "⌕"),
+        el("span", { class: "ex-search-t" }, inp, el("small", {}, "Type a place: the map shows the way there, trains first")), clr);
+      destForm.addEventListener("submit", (e) => { e.preventDefault(); kwGo(inp.value); inp.blur(); clr.hidden = !inp.value; });
+      clr.addEventListener("click", () => { inp.value = ""; clr.hidden = true; exDest = null; paintExploreMap(); if (exMapFrame && exMapFrame.contentWindow) exMapFrame.contentWindow.postMessage(exMapFrame._msg, location.origin); });
+    }
     const chips = el("div", { class: "ex-chips", role: "group", "aria-label": "Show" }, ...EX_CHIPS.map(([f, t]) => {
       const b = el("button", { type: "button", class: "ex-chip", "data-f": f, "aria-pressed": "false" }, t);
       b.addEventListener("click", () => { exFilter = exFilter === f ? "" : f; paintExploreMap(); }); return b; }));
     const list = el("button", { type: "button", class: "ex-listbtn" }, "List");
     list.addEventListener("click", () => { paintTrains(); const box = $("#explore-trains"); if (box && !box.hidden) box.scrollIntoView({ behavior: "smooth", block: "start" }); });
     const note = el("p", { class: "ex-map-note", "aria-live": "polite" }, "");
-    host.replaceChildren(exMapFrame, search, chips, list, note);
+    host.replaceChildren(exMapFrame, destForm || search, chips, list, note);
     window.addEventListener("message", (e) => {
       if (!exMapFrame || e.origin !== location.origin || e.source !== exMapFrame.contentWindow) return;
       const d = e.data || {};
@@ -2513,7 +2524,68 @@
       if (d.type === "pick") selectExplore(d.id, false);
       if (d.type === "explore-shown") note.textContent = d.home ? "" : "Add your home city on You to centre the map on home.";
       if (d.type === "map-failed") note.textContent = "Apple's map didn't load just now.";
+      if (d.type === "dest-found" && exDest && d.name === exDest.name) { exDest.at = d.at; exDest.from = d.from || null; exDest.state = "found"; paintExploreCards(); askRoute(exDest); }
+      if (d.type === "dest-missing" && exDest && d.name === exDest.name) { exDest.state = "missing"; paintExploreCards(); }
     });
+  }
+  // ---- I know where (his ask 29 Dec 11:14, boards 27-29; notice v18) ----
+  const kwOn = () => exploreMapOn() && noticeAtLeast(18);
+  let exDest = null;
+  // Where he is: asked once by the browser, rounded to about 1 km and kept on this phone only; never sent to the store or
+  // to Anthropic. Without it the map starts from his home city.
+  function myLoc() { try { const v = JSON.parse(localStorage.getItem("sd-loc") || "null"); return v && Array.isArray(v.at) && Date.now() - v.t < 6 * 3600e3 ? v.at : null; } catch (e) { return null; } }
+  function askLoc() {
+    let asked = false; try { asked = !!localStorage.getItem("sd-loc-asked"); } catch (e) { /* no storage */ }
+    if (asked || myLoc() || !navigator.geolocation) return;
+    try { localStorage.setItem("sd-loc-asked", "1"); } catch (e) { /* no storage */ }
+    navigator.geolocation.getCurrentPosition((p) => {
+      const at = [Math.round(p.coords.latitude * 100) / 100, Math.round(p.coords.longitude * 100) / 100];
+      try { localStorage.setItem("sd-loc", JSON.stringify({ at, t: Date.now() })); } catch (e) { /* no storage */ }
+      paintExploreMap();
+    }, () => { /* declined: home city */ }, { maximumAge: 3600e3, timeout: 10000 });
+  }
+  function kwGo(raw) {
+    const name = String(raw || "").replace(/\s+/g, " ").trim();
+    if (!/^[\p{L} .,'’()-]{2,80}$/u.test(name)) { flash("Type a city, region or station.", "bad"); return; }
+    exDest = { name, state: "finding" }; paintExploreCards();
+    if (exMapFrame && exMapFrame.contentWindow) exMapFrame.contentWindow.postMessage({ type: "dest", name, ...(myLoc() ? { here: myLoc() } : {}), home: homeCity || "",
+      bottom: (parseInt(document.documentElement.style.getPropertyValue("--ex-bar")) || 110) + 230 }, location.origin);
+  }
+  const kmBetween = (a, b) => { const R = 6371, r = (x) => x * Math.PI / 180, dl = r(b[0] - a[0]), dn = r(b[1] - a[1]);
+    const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+  // The project's factors (source-registry Part 2): rail 0.033 kg CO2 per passenger-km; air 0.10 x RFI 1.7.
+  const CO2 = { rail: 0.033, air: 0.10 * 1.7 };
+  async function askRoute(d) {
+    if (CFG.STEWARD_LIVE !== true || d.route || d.asking) return; d.asking = true;
+    try {
+      const { data, error } = await sb.functions.invoke("steward-chat", { body: { scope: "trains", to: d.name } });
+      d.route = !error && data && data.route ? data.route : { found: false, why: "couldn't look it up just now" };
+    } catch (e) { d.route = { found: false, why: "couldn't look it up just now" }; }
+    d.asking = false; if (exDest === d) paintExploreCards();
+  }
+  function routeCard() {
+    const d = exDest, from = d.from ? "from " + (myLoc() ? "where you are" : homeCity || "home") : "";
+    const kids = [el("span", { class: "binder-kind" }, "I know where"), el("strong", {}, d.name)];
+    if (d.state === "finding") kids.push(el("span", {}, "Finding it on the map…"));
+    else if (d.state === "missing") kids.push(el("span", {}, "Apple's map didn't find that. Try the city's name, or add its region."));
+    else {
+      const km = d.from ? kmBetween(d.from, d.at) : null;
+      const r = d.route;
+      kids.push(el("div", { class: "kw-modes" },
+        el("div", { class: "kw-mode kw-train" }, el("b", {}, "Train"), el("span", {}, !r ? (CFG.STEWARD_LIVE === true ? "Looking up the train…" : "Ask your travel agent for the train") : r.found ? hm(r.minutes) + (r.train ? " · " + r.train : "") + (r.changes ? " · " + r.changes + (r.changes === 1 ? " change" : " changes") : "") : "No train time on an operator's site" + (r.why ? " (" + r.why + ")" : "")),
+          km ? el("small", {}, "about " + Math.round(km * CO2.rail) + " kg CO₂e") : ""),
+        km != null && km < 1000 ? el("div", { class: "kw-mode kw-air" }, el("b", {}, "No flight"), el("span", {}, "Under 1,000 km: a train or coach, not a flight"))
+          : el("div", { class: "kw-mode kw-air" }, el("b", {}, "Flight"), el("span", {}, "allowed over 1,000 km"), km ? el("small", {}, "about " + Math.round(km * CO2.air) + " kg CO₂e") : "")));
+      kids.push(el("small", { class: "kw-note" }, (km ? "About " + Math.round(km).toLocaleString("en-US") + " km in a straight line " + from + "; carbon per person from the project's factors (air with a 1.7 uplift), a rough guide. " : "") +
+        (r && r.found ? "Train time from " + r.host + ", read today: a lead to check before you book." : "")));
+    }
+    const go = el("button", { type: "button", class: "kw-go", onclick: () => exploreStart("A trip to " + d.name + (homeCity ? " from " + homeCity : "") + ", trains first") }, "Plan a trip to " + d.name.split(",")[0]);
+    return el("div", { class: "ex-card kw-card", role: "listitem" }, el("span", { class: "ex-card-b" }, ...kids), d.state === "missing" ? "" : go);
+  }
+  function wayPointer(w, title, sub) {
+    const b = el("button", { type: "button", class: "ex-card way-ptr", role: "listitem", onclick: () => exploreWay(w) },
+      el("span", { class: "ex-card-b" }, el("span", { class: "binder-kind" }, w === "surprise" ? "‹ Surprise me" : "Build around ›"), el("strong", {}, title), el("span", {}, sub)));
+    return b;
   }
   function selectExplore(id, fromCard) {
     exSel = id;
@@ -2563,6 +2635,8 @@
         el("button", { type: "button", class: "ex-card-hit", onclick: askTrains }, el("span", { class: "ex-card-b" }, el("strong", {}, exTrainsBusy ? "Looking up trains…" : "More by train"), el("span", {}, "Ask an agent to read the operators' timetables"))));
       cards.push(more);
     }
+    if (kwOn() && exDest) { box.replaceChildren(routeCard()); box.hidden = false; return; }
+    if (kwOn()) cards.push(wayPointer("surprise", "Not sure where?", "Surprise me picks a place for you"), wayPointer("around", "Have dates or a booking?", "Build around plans around it"));
     box.replaceChildren(...cards);
     box.hidden = !cards.length;
     if (!cards.length) box.replaceChildren();
@@ -2645,6 +2719,7 @@
       el("span", { class: "sp-lab" }, "Into"), chips, go,
       el("p", { class: "fd-note", id: "sp-note" }, "This opens a new trip on Trips with your answers typed in. Nothing is sent until you tap Start." + (noticeAtLeast(16) ? " What you're into is saved on You, under What you're into." : "")),
       el("p", { class: "sp-talk-p" }, el("button", { type: "button", class: "link", id: "sp-talk", onclick: () => exploreStart("", "explore") }, "Not sure yet? Talk it through with your travel agent")),
+      el("button", { type: "button", class: "way-next", onclick: () => exploreWay("where") }, el("span", {}, el("b", {}, "Know where you want to go?"), el("small", {}, "I know where shows the way there")), "›"),
       el("div", { class: "sp-ideas", id: "ex-surprise-ideas" }));
     paintExplore();
     // From notice v16 (his ask 29 Dec 09:48): what he's into is kept on You (prefs, "interests"), so it is ticked next time.
@@ -2692,6 +2767,7 @@
     });
     box.replaceChildren(el("p", { class: "fd-kicker" }, "Build around something"), el("h2", {}, "Make more of something you're already doing"),
       el("p", { class: "lede" }, "Pick what it is. Your travel agent plans around its fixed dates and times."), opts, ...fields, go,
+      el("button", { type: "button", class: "way-next way-prev", onclick: () => exploreWay("surprise") }, "‹", el("span", {}, el("b", {}, "Just looking for ideas?"), el("small", {}, "Surprise me picks a place"))),
       el("p", { class: "fd-note" }, "This opens a new trip on Trips with your answers typed in. Nothing is sent until you tap Start."));
   }
   function paintExplore() {

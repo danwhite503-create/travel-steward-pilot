@@ -2414,3 +2414,24 @@ li.card.binder .leg-foot:not(:has(>:not([hidden]):not(.planned-mark))){border-to
 @keyframes bbHint{0%{opacity:0;transform:translate(-50%,6px)}10%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 @keyframes bbNudge{0%,100%{transform:none}30%{transform:translateX(-14px)}60%{transform:translateX(8px)}}
 @media (prefers-reduced-motion: reduce){.bottom-bar .bb-hint,.bottom-bar.bb-nudge .bb-stations{animation:none}}
+
+/* I know where (his ask 29 Dec 11:14, boards 27-29): the box on the map, the route card, pointers to the next way. */
+.ex-dest input{width:100%;border:0;background:none;font:700 1rem/1.2 inherit;color:var(--ink);padding:0;outline:none;min-width:0}
+.ex-dest input::placeholder{color:var(--muted);font-weight:600}
+.ex-dest{cursor:text}
+.ex-dest-x{margin-left:auto;border:0;background:none;font-size:1.4rem;color:var(--muted);cursor:pointer;padding:0 4px}
+.kw-card{width:min(88vw,360px)!important;padding:12px 14px 12px 18px}
+.kw-card .ex-card-b{display:flex;flex-direction:column;gap:4px}
+.kw-modes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:6px 0 2px}
+.kw-mode{padding:8px 10px;border-radius:12px;border:1px solid var(--rule);display:flex;flex-direction:column;gap:2px;font-size:.8rem}
+.kw-mode b{font-size:.9rem}.kw-mode small{color:var(--muted)}
+.kw-train{border:2px solid var(--red)}.kw-train b{color:var(--red)}
+.kw-note{color:var(--muted);font-size:.7rem;line-height:1.35}
+.kw-go{margin-top:8px;width:100%;min-height:44px;border:0;border-radius:22px;background:var(--red);color:#fff;font:800 .95rem/1 inherit;cursor:pointer}
+.way-ptr{text-align:left;cursor:pointer;border:1px dashed var(--red)!important;padding:12px 14px 12px 18px}
+.way-ptr .ex-card-b{display:flex;flex-direction:column;gap:3px}
+.way-next{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:18px 0 0;padding:12px 14px;border-radius:16px;border:1px dashed var(--red);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;font-size:1.2rem;font-weight:800}
+.way-next span{flex:1}.way-next b{display:block;font-size:.95rem}.way-next small{display:block;color:var(--muted);font-weight:500;font-size:.8rem}
+.way-next{color:var(--red)}.way-next b{color:var(--ink)}
+.kw-card .ex-card-b,.kw-card .ex-card-b *{white-space:normal;overflow:visible;text-overflow:clip}
+.kw-card{max-width:calc(100vw - 32px)}

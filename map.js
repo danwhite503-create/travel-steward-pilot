@@ -116,6 +116,7 @@
       shown.push(a);
     }
     const items = shown.slice();
+    if (d.here) { const y = new mk.Annotation(new mk.Coordinate(d.here[0], d.here[1]), () => stationEl("You", "st-you"), { title: "You", anchorOffset: new DOMPoint(0, 10), enabled: false, displayPriority: 1000 }); y.data = { here: true }; shown.push(y); }
     if (home) { const h = new mk.Annotation(home, () => stationEl("Home", "st-home"), { title: "Home", anchorOffset: new DOMPoint(0, 10), enabled: false, displayPriority: 1000 }); h.data = { home: true }; shown.push(h); }
     if (shown.length) map.showItems(shown, { animate: false, padding: { top: 150, right: 40, bottom: d.bottom || 220, left: 40 } });
     say(shown.length ? "" : "Add a home city on You, or a trip, to see your map.");
@@ -166,6 +167,25 @@
       a.data = { cluster: true }; return a;
     };
   }
+  // I know where (his ask 29 Dec 11:14; notice v18): the place he typed goes to Apple's search; the map draws the way
+  // there from where he is (or home) and tells the page the two points, to measure the distance. Nothing is kept.
+  async function dest(d) {
+    if (!map) { pending = d; return; }
+    if (overlaysOn()) map.removeOverlays(map.overlays);
+    map.removeAnnotations(shown); shown = [];
+    const from = d.here ? new mk.Coordinate(d.here[0], d.here[1]) : (d.home ? await findCity(d.home) : null);
+    const to = await findCity(d.name);
+    if (!to) { tell({ type: "dest-missing", name: d.name }); return; }
+    const a = new mk.Annotation(to, () => stationEl(d.name.split(",")[0], "st-trip st-end"), { title: d.name, anchorOffset: new DOMPoint(0, 7), displayPriority: 1000 });
+    shown.push(a);
+    if (from) {
+      const f = new mk.Annotation(from, () => stationEl(d.here ? "You" : "Home", d.here ? "st-you" : "st-home"), { title: "From", anchorOffset: new DOMPoint(0, 10), enabled: false, displayPriority: 1000 });
+      shown.push(f);
+      if (mk.PolylineOverlay && mk.Style) map.addOverlays([new mk.PolylineOverlay([from, to], { style: new mk.Style({ strokeColor: "#d6452f", lineWidth: 6, lineCap: "round", strokeOpacity: 0.95 }) })]);
+    }
+    map.showItems(shown, { animate: true, padding: { top: 170, right: 60, bottom: d.bottom || 260, left: 60 } });
+    tell({ type: "dest-found", name: d.name, at: [to.latitude, to.longitude], ...(from ? { from: [from.latitude, from.longitude] } : {}) });
+  }
   let wantPick = false, wired = false;
   function pickable() {
     wantPick = true; if (wired || !map) return; wired = true;
@@ -176,17 +196,21 @@
   window.addEventListener("message", (e) => {
     if (e.origin !== location.origin || e.source !== window.parent) return;
     const d = e.data;
-    if (d && d.type === "pins" && Array.isArray(d.pins)) show(d.pins.slice(0, 60));
-    if (d && d.type === "explore" && Array.isArray(d.stops)) { document.body.classList.add("explore"); pickable(); clusters(); explore({ home: d.home ? String(d.home).slice(0, 80) : "", dark: d.dark === true, bottom: Number(d.bottom) > 0 ? Math.min(420, Number(d.bottom)) : 0,
-      stops: d.stops.slice(0, 22).map((x) => ({ id: String(x.id), name: String(x.name).slice(0, 80), kind: String(x.kind), label: x.label ? String(x.label).slice(0, 60) : "", title: x.title ? String(x.title).slice(0, 60) : "", at: x.at ? String(x.at).slice(0, 80) : "", minutes: Number.isInteger(x.minutes) ? x.minutes : 0 })) }); }
     const num = (v, lim) => Number.isFinite(v) && Math.abs(v) <= lim;
     const pt = (p) => Array.isArray(p) && num(p[0], 90) && num(p[1], 180) ? [p[0], p[1]] : null;
+    if (d && d.type === "pins" && Array.isArray(d.pins)) show(d.pins.slice(0, 60));
+    if (d && d.type === "explore" && Array.isArray(d.stops)) { document.body.classList.add("explore"); pickable(); clusters(); explore({ here: pt(d.here), home: d.home ? String(d.home).slice(0, 80) : "", dark: d.dark === true, bottom: Number(d.bottom) > 0 ? Math.min(420, Number(d.bottom)) : 0,
+      stops: d.stops.slice(0, 22).map((x) => ({ id: String(x.id), name: String(x.name).slice(0, 80), kind: String(x.kind), label: x.label ? String(x.label).slice(0, 60) : "", title: x.title ? String(x.title).slice(0, 60) : "", at: x.at ? String(x.at).slice(0, 80) : "", minutes: Number.isInteger(x.minutes) ? x.minutes : 0 })) }); }
     if (d && d.type === "trip" && Array.isArray(d.stops) && Array.isArray(d.lines)) {
       if (!tripOn()) { say("The map starts with the next notice."); return; }
       document.body.classList.add("explore"); pickable();
       trip({ dark: d.dark === true,
         stops: d.stops.slice(0, 40).map((x) => ({ id: String(x.id), name: String(x.name).slice(0, 60), at: pt(x.at), booked: x.booked === true, ends: x.ends === true })).filter((x) => x.at),
         lines: d.lines.slice(0, 40).map((x) => ({ path: (Array.isArray(x.path) ? x.path.slice(0, 30) : []).map(pt).filter(Boolean), by: String(x.by || "").toLowerCase().slice(0, 12), booked: x.booked === true })).filter((x) => x.path.length >= 2) });
+    }
+    if (d && d.type === "dest" && typeof d.name === "string") {
+      const m = /^pilot-(\d{4})-(\d{2})-v(\d+)$/.exec(String(CFG.NOTICE_VERSION || "")); const on = !!m && (m[1] + m[2] > "202612" || (m[1] + m[2] === "202612" && Number(m[3]) >= 18));
+      if (on) dest({ name: String(d.name).slice(0, 80), here: pt(d.here), home: d.home ? String(d.home).slice(0, 80) : "", bottom: Number(d.bottom) > 0 ? Math.min(420, Number(d.bottom)) : 260 });
     }
     if (d && d.type === "fit" && map && Array.isArray(d.ids)) { const a = d.ids.map((i) => byId[i]).filter(Boolean); if (a.length) map.showItems(a, { animate: true, padding: { top: 60, right: 90, bottom: 60, left: 60 } }); }
     if (d && d.type === "select" && map && byId[d.id]) {

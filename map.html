@@ -31,6 +31,8 @@
   .st-home .st-dot { width: 30px; height: 20px; border-radius: 10px; border-width: 5px; }
   .st-label { position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%); font: 800 12px/1.2 -apple-system, system-ui, sans-serif; color: #0b0b0c; background: #fff; border-radius: 9px; padding: 3px 8px; box-shadow: 0 2px 8px rgba(22,24,29,.18); white-space: nowrap; }
   .st-home .st-label { background: #0b0b0c; color: #fff; }
+  .st-you .st-dot { width: 18px; height: 18px; border-radius: 9px; border: 4px solid #fff; background: #2457c5; box-shadow: 0 0 0 6px rgba(36,87,197,.2); }
+  .st-you .st-label { background: #2457c5; color: #fff; }
   .st.on .st-label { background: #0b0b0c; color: #fff; }
   /* The trip's line (board 15): each stop a station, booked ones filled; the first and last a capsule. */
   .st-trip .st-dot { border-color: #2f6f4e; } .st-trip.st-booked .st-dot { background: #2f6f4e; box-shadow: inset 0 0 0 2px #fff; }
@@ -39,7 +41,7 @@
   @media (prefers-reduced-motion: reduce) { .pill { transition: none; } }
 </style>
 <script src="config.js"></script>
-<script src="map.js?v=20261229d" defer></script>
+<script src="map.js?v=20261229e" defer></script>
 </head>
 <body>
 <div id="map" aria-label="Map of your places"></div>
