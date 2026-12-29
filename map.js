@@ -49,10 +49,12 @@
     map.removeAnnotations(shown); shown = [];
     const missing = [];
     for (const p of pins) {
-      const at = await find(p);
+      // A pin that brings its own coordinates (an event from the plan) is put there; nothing is searched for it.
+      const own = Array.isArray(p.at) && p.at.length === 2 && p.at.every(Number.isFinite) && Math.abs(p.at[0]) <= 90 && Math.abs(p.at[1]) <= 180;
+      const at = own ? new mk.Coordinate(p.at[0], p.at[1]) : await find(p);
       if (!at) { missing.push(p.id); continue; }
-      const a = new mk.MarkerAnnotation(at, { title: p.name, subtitle: p.hotel ? "Your stay" : [p.area, p.kindLabel].filter(Boolean).join(" · "),
-        glyphText: p.hotel ? "★" : "", color: p.hotel ? "#1d1d1f" : (p.kind === "eat" ? "#c9341c" : p.kind === "drink" ? "#7a3fb0" : "#0071e3") });
+      const a = new mk.MarkerAnnotation(at, { title: p.name, subtitle: p.hotel ? "Your stay" : [p.when, p.area, p.kindLabel].filter(Boolean).join(" · "),
+        glyphText: p.hotel ? "★" : "", color: p.hotel ? "#1d1d1f" : (p.kind === "eat" ? "#c9341c" : p.kind === "drink" || p.kind === "event" ? "#7a3fb0" : "#0071e3") });
       a.data = { id: p.id };
       shown.push(a);
     }

@@ -818,6 +818,33 @@
     culture: { segs: [{ label: "What's on", bys: ["events"], team: ["events"], whatsOn: true, keep: (g) => !!cleanEvent(g.event) }, { label: "Sights", bys: ["events"], team: ["events"], places: true, keep: (g) => !cleanEvent(g.event) }], none: "Nothing on the itinerary here yet." }
   };
   const kindSeg = {};
+  let cultureDay = "";
+  const sightsMapOn = () => !!CFG.MAPKIT_TOKEN && noticeAtLeast(17);
+  function tripDays(t) {
+    const a = Date.parse(t.date_from + "T12:00:00Z"), b = Date.parse((t.date_to || t.date_from) + "T12:00:00Z"); if (isNaN(a) || isNaN(b) || b < a) return [];
+    const out = []; for (let x = a; x <= b && out.length < 31; x += 864e5) out.push(new Date(x).toISOString().slice(0, 10)); return out;
+  }
+  const dayLabel = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", day: "numeric", timeZone: "UTC" });
+  // The events' map: an event with a place in the plan is put at its coordinates (nothing searched); one without goes to
+  // Apple's search as its title and the trip's cities (notice v17). Nothing Apple finds is kept.
+  let evFrame = null, evPins = [];
+  function eventsMap(parts) {
+    const cities = tripCities(current);
+    evPins = parts.slice(0, 40).map((g, i) => { const e = cleanEvent(g.event), pl = Array.isArray(g.places) ? g.places.find(okPlace) : null;
+      const when = String(e.start).length > 10 ? dayLabel(String(e.start).slice(0, 10)) + " " + String(e.start).slice(11, 16) : dayLabel(String(e.start).slice(0, 10));
+      return Object.assign({ id: "e" + i, name: String(g.title || "").slice(0, 80), kind: "event", kindLabel: "What's on", when, cities }, pl ? { at: [pl.lat, pl.lng] } : {}); });
+    if (!evFrame) {
+      evFrame = el("iframe", { class: "places-map events-map", title: "Map of what's on", src: MAP_SRC, loading: "lazy", referrerpolicy: "no-referrer" });
+      window.addEventListener("message", (ev) => {
+        if (!evFrame || ev.origin !== location.origin || ev.source !== evFrame.contentWindow) return;
+        const d = ev.data || {};
+        if (d.type === "map-hello" || d.type === "map-ready") evFrame.contentWindow.postMessage({ type: "pins", pins: evPins }, location.origin);
+        if (d.type === "map-shown") { const n = $("#events-map-note"); if (n) n.textContent = d.shown + " on the map" + ((d.missing || []).length ? "; " + d.missing.length + " not found" : "") + ". Places come from the plan or Apple Maps search; check the venue before you go."; }
+        if (d.type === "map-failed") { const n = $("#events-map-note"); if (n) n.textContent = "Apple's map didn't load just now. The list below has everything."; }
+      });
+    } else if (evFrame.contentWindow) setTimeout(() => evFrame.contentWindow && evFrame.contentWindow.postMessage({ type: "pins", pins: evPins }, location.origin), 0);
+    return el("section", { class: "events-map-wrap", "aria-label": "Map of what's on" }, evFrame, el("p", { class: "muted small", id: "events-map-note", "aria-live": "polite" }, "Finding " + evPins.length + (evPins.length === 1 ? " event" : " events") + " on Apple's map…"));
+  }
   let tabsOn = false, todoRefresh = () => {}, glanceLine = "", tripRoute = () => {};
   function setupTripTabs() {
     if (tabsOn || CFG.STEWARD_LIVE !== true) return;
@@ -2313,6 +2340,10 @@
     void tileOf; void coll;
     pastSec.append(pastTripForm());
     parts.push(pastSec);
+    // Your trips on the map (his ask 29 Dec 06:21): Explore's map with Your trips on; nothing new is sent (notice v12).
+    if (exploreMapOn() && trips.some((t) => t.date_from && dayOf(t.date_to || t.date_from) >= todayUTC()))
+      parts.unshift(el("button", { type: "button", class: "trips-map-go", id: "trips-map-go", onclick: () => { exFilter = "trips"; const t = $(".tabs [data-tab=explore]"); if (t) t.click(); exploreWay("where"); } },
+        el("span", { class: "tmg-stop", "aria-hidden": "true" }), el("span", {}, el("strong", {}, "Your trips on the map"), el("small", {}, "Where you're headed, on Explore's map"))));
     box.replaceChildren(...parts);
     if (!trips.length) box.append(el("p", { class: "empty muted" }, CFG.STEWARD_LIVE === true ? "No trips yet. Tell Mercury about one below." : "No trips yet. Add your first below: a title is enough to start, and dates help the planner."));
   }
@@ -3982,13 +4013,25 @@
       const kids = [el("h3", {}, TAB_LABEL[k])];
       if (def.segs.length > 1) kids.push(el("div", { class: "kind-segs", role: "group", "aria-label": TAB_LABEL[k] }, ...def.segs.map((sg, j) =>
         el("button", { type: "button", class: "kind-seg" + (j === si ? " on" : ""), "aria-pressed": j === si ? "true" : "false", onclick: () => { kindSeg[k] = j; paintKinds(legs); } }, sg.label + (counts[j] ? " · " + counts[j] : "")))));
+      // What's on, day by day, on a map (his ask 29 Dec 06:21, mockup 26; notice v17): a line of the trip's days, then
+      // the map with the day's events; the list below follows the day.
+      let shownParts = parts;
+      if (seg.whatsOn && current && current.date_from) {
+        const days = tripDays(current), on = cultureDay && days.includes(cultureDay) ? cultureDay : "";
+        if (days.length > 1 && days.length <= 21) kids.push(el("div", { class: "day-line", role: "tablist", "aria-label": "Days of the trip" }, ...[""].concat(days).map((d) => {
+          const b = el("button", { type: "button", role: "tab", "aria-selected": String(d === on), class: d === on ? "on" : "" }, el("span", { class: "dl-stop", "aria-hidden": "true" }), el("span", { class: "dl-l" }, d ? dayLabel(d) : "All days"));
+          b.addEventListener("click", () => { cultureDay = d; paintKinds(legs); }); return b; })));
+        if (on) shownParts = parts.filter((g) => { const e = cleanEvent(g.event); const a0 = String(e.start).slice(0, 10), b0 = String(e.end || e.start).slice(0, 10); return a0 <= on && on <= b0; });
+        if (sightsMapOn() && shownParts.length) kids.push(eventsMap(shownParts));
+        if (on && !shownParts.length && parts.length) kids.push(el("p", { class: "muted kind-none" }, "Nothing on that day yet."));
+      }
       if (!parts.length && seg.whatsOn) {
         const cities = tripCities(current).join(", "), when = current.date_from ? fmtDate(current.date_from) + (current.date_to ? "–" + fmtDate(current.date_to) : "") : "the trip";
         kids.push(el("p", { class: "muted kind-none" }, "Nothing on yet. Festivals, concerts, shows and games during your days land here, with when tickets go on sale."),
           el("button", { type: "button", class: "chip yes", onclick: () => { askMate("events"); const t = $("#talk-text"); if (t) t.value = t.value + "what's on in " + (cities || "the trip's cities") + " during " + when + "? Festivals, concerts, shows, games."; } }, "Ask what's on"));
       } else if (!parts.length && !seg.places) kids.push(el("p", { class: "muted kind-none" }, def.none));
       const ul = el("ol", { class: "legs itin kind-list" });
-      for (const g of parts) {
+      for (const g of shownParts) {
         const li = legCard(g); li.classList.add("kind-card");
         const foot = li.querySelector(".leg-foot");
         if (foot) foot.append(el("button", { type: "button", class: "link small", onclick: () => { showTab("trip"); const it = [...document.querySelectorAll("#itinerary li")].find((x) => x.dataset.legTitle === g.title); if (it) { setFold(it, false); it.scrollIntoView({ behavior: "smooth", block: "center" }); } } }, "On the itinerary"));
@@ -3998,7 +4041,7 @@
         if (vis(".booked-mark")) li.querySelectorAll("a.book, a.book-direct").forEach((a) => a.remove());   // booked: no Book link
         ul.append(li);
       }
-      if (parts.length) kids.push(ul);
+      if (shownParts.length) kids.push(ul);
       const team = seg.team.map((t) => T && T.TEAM.find((x) => x.key === t)).filter(Boolean);
       if (team.length) kids.push(el("div", { class: "ask-corner" }, ...team.map((m) => {
         const f = el("span", { class: "face" }); f.innerHTML = T.svg(m.key);
