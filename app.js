@@ -436,7 +436,40 @@
       sheet.hidden = true; tab(k).click(); window.scrollTo({ top: 0, behavior: "instant" }); },
       "#trip-detail, input, textarea, select, iframe, .leaflet-container, .story-wrap, [data-noswipe], .more-sheet");
     document.addEventListener("click", (e) => { if (!sheet.hidden && !e.target.closest(".more-sheet, [data-go=more]")) { sheet.hidden = true; more.setAttribute("aria-expanded", "false"); } });
-    app.append(sheet, bar); mark(); requestAnimationFrame(route);
+    // The bar is the line (his edit 29 Dec 06:49, mockups 23-26): the tab you're in widens and carries its own stations,
+    // its sub-tabs; the other tabs shrink to small stops either side. Inside a trip the stations are the trip's sections, and
+    // the caption above them goes back to All trips. Tabs with no sections stay a plain station.
+    const subs = el("div", { class: "bb-subs", hidden: "" }),
+      cap = el("button", { type: "button", class: "bb-cap" }),
+      row = el("div", { class: "bb-stations", role: "tablist", "aria-label": "Sections" });
+    subs.append(cap, row);
+    cap.addEventListener("click", () => { const back = $("#trip-back"); if (back && !$("#trip-detail").hidden) back.click(); else { const c = bar.querySelector('button[aria-current="page"]'); if (c) c.click(); } window.scrollTo({ top: 0 }); });
+    function stations() {
+      const det = $("#trip-detail"), tabs = $$("#trip-tabs [role=tab]");
+      const pn = $$("[data-panel]").find((p) => !p.hidden);
+      if (pn && pn.dataset.panel === "trips" && det && !det.hidden && tabs.length) {
+        const t = ($("#trip-title") || {}).textContent || "";
+        return { go: "trips", cap: "‹ Trips" + (t.trim() ? " · " + t.trim() : ""), list: tabs.map((b) => ({ label: (b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.textContent : b.textContent).trim(), on: b.classList.contains("on") || b.getAttribute("aria-selected") === "true", dot: !!b.querySelector(".tab-dot:not([hidden])"), press: () => b.click() })) };
+      }
+      return null;
+    }
+    let lastKey = "";
+    function paintSubs() {
+      const st = stations(), key = st ? st.go + "|" + st.cap + "|" + st.list.map((x) => x.label + (x.on ? "*" : "") + (x.dot ? "!" : "")).join(",") : "";
+      bar.classList.toggle("has-subs", !!st); document.body.classList.toggle("bar-subs", !!st); subs.hidden = !st;
+      for (const b of bar.querySelectorAll("button[data-go]")) b.classList.toggle("bb-open", !!st && b.dataset.go === st.go);
+      if (key === lastKey) return; lastKey = key;
+      if (!st) { row.replaceChildren(); return; }
+      cap.textContent = st.cap; cap.setAttribute("aria-label", st.go === "trips" ? "Back to All trips" : st.cap);
+      const open = bar.querySelector('button[data-go="' + st.go + '"]'); if (open && subs.previousElementSibling !== open) open.after(subs);
+      row.replaceChildren(...st.list.map((x) => { const b = el("button", { type: "button", role: "tab", "aria-selected": String(x.on), class: x.on ? "on" : "" }, el("span", { class: "bb-stop", "aria-hidden": "true" }), el("span", { class: "bb-sl" }, x.label), x.dot ? el("span", { class: "bb-new" }, el("span", { class: "sr-only" }, " (new)")) : "");
+        b.addEventListener("click", () => { x.press(); paintSubs(); }); return b; }));
+      const on = row.querySelector(".on"); if (on && on.scrollIntoView) requestAnimationFrame(() => { try { on.scrollIntoView({ block: "nearest", inline: "center" }); } catch (e) { /* old browser */ } });
+    }
+    { const det = $("#trip-detail"); if (det) new MutationObserver(() => paintSubs()).observe(det, { subtree: true, attributes: true, attributeFilter: ["hidden", "class", "aria-selected", "data-tab"] }); }
+    new MutationObserver(() => paintSubs()).observe(top, { subtree: true, attributes: true, attributeFilter: ["aria-selected"] });
+    { const tt = $("#trip-title"); if (tt) new MutationObserver(() => paintSubs()).observe(tt, { childList: true, characterData: true, subtree: true }); }
+    app.append(sheet, bar); mark(); requestAnimationFrame(route); paintSubs();
     // Room above the browser's own bar (his screenshot 16 Dec 15:51: the tab bar half under Safari's floating address bar,
     // which grows and shrinks as he scrolls). Where the visible area ends above the layout's bottom, the bar lifts by the
     // difference; the safe-area padding in the styles covers the rest.

@@ -2325,3 +2325,32 @@ li.card.binder .leg-foot:not(:has(>:not([hidden]):not(.planned-mark))){border-to
 .offline-banner{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;background:var(--ink);color:var(--bg)}
 .offline-banner span{font-size:.85rem;opacity:.8}
 .offline-trip h2{margin:4px 0 0;font:800 1.4rem/1.15 var(--board)}
+
+/* The bar is the line (his edit 29 Dec 06:49, mockups 23-26). One line along the bar; no line down the page. The tab
+   you're in widens with its stations (its sub-tabs); the others shrink to small stops either side. */
+@media (max-width:720px){
+  .line-rail,.bottom-bar .bb-rail,.bottom-bar .bb-route{display:none!important}
+  .bottom-bar .bb-track{left:14px;width:calc(100% - 28px)}
+  .bottom-bar.has-subs button[data-go]{flex:0 0 42px;font-size:.62rem;padding-left:0;padding-right:0;min-width:0}
+  .bottom-bar.has-subs button[data-go].bb-open{display:none}
+  .bottom-bar.has-subs .bb-track{top:33px}
+  .bottom-bar.has-subs button[data-go]{padding-top:16px}
+  .bottom-bar .bb-subs{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;position:relative;z-index:1;--sc:var(--ac, var(--yellow))}
+  .bottom-bar .bb-subs[hidden]{display:none}
+  .bottom-bar .bb-cap{display:block;flex:none;align-self:stretch;min-height:0;padding:3px 8px 0;border:0;background:none;color:var(--ink);font:800 .62rem/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+  .bottom-bar .bb-stations{display:flex;overflow-x:auto;scrollbar-width:none;position:relative;-webkit-overflow-scrolling:touch}
+  .bottom-bar .bb-stations::-webkit-scrollbar{display:none}
+  .bottom-bar .bb-subs::before{content:"";position:absolute;left:6px;right:6px;bottom:27px;height:6px;border-radius:3px;background:var(--sc)}
+  .bottom-bar .bb-stations button{flex:0 0 auto;min-width:56px;min-height:44px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:2px 5px 4px;border:0;background:none;color:var(--muted);font:600 .66rem/1.1 var(--sans);position:relative;z-index:1;cursor:pointer;white-space:nowrap}
+  .bottom-bar .bb-stations .bb-stop{width:14px;height:14px;box-sizing:border-box;border-radius:7px;border:3px solid var(--sc);background:var(--surface);margin:5px 0 3px}
+  .bottom-bar .bb-stations button.on{color:var(--ink);font-weight:800}
+  .bottom-bar .bb-stations button.on .bb-stop{width:28px;height:20px;border-radius:10px;border:4px solid var(--ink);margin:2px 0 0}
+  .bottom-bar .bb-stations .bb-new{position:absolute;top:2px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--red)}
+  .bottom-bar .bb-new .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  body.bar-subs #trip-tabs{display:none}
+  /* no line down the page any more: the pages and a trip's sections take the full width */
+  #view-app [data-panel]::before,#view-app [data-panel] h2:first-of-type::before,#view-app [data-panel] .you-trav h2.you-trav-title::before,
+  #trip-detail.tabbed .tab-panel::before,.tt-route{display:none!important}
+  #view-app [data-panel]{padding-left:0}
+  #trip-detail.tabbed .tab-panel{padding-left:0}
+}
