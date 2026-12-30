@@ -2533,7 +2533,9 @@
   let exDest = null;
   // Where he is: asked once by the browser, rounded to about 1 km and kept on this phone only; never sent to the store or
   // to Anthropic. Without it the map starts from his home city.
-  function myLoc() { try { const v = JSON.parse(localStorage.getItem("sd-loc") || "null"); return v && Array.isArray(v.at) && Date.now() - v.t < 6 * 3600e3 ? v.at : null; } catch (e) { return null; } }
+  // Six hours, as notice v18 says: an older reading is deleted, not only ignored (the docs check of 29 Dec found it kept).
+  function myLoc() { try { const v = JSON.parse(localStorage.getItem("sd-loc") || "null"); if (v && Array.isArray(v.at) && Date.now() - v.t < 6 * 3600e3) return v.at;
+    if (v) { localStorage.removeItem("sd-loc"); localStorage.removeItem("sd-loc-asked"); } return null; } catch (e) { return null; } }
   function askLoc() {
     let asked = false; try { asked = !!localStorage.getItem("sd-loc-asked"); } catch (e) { /* no storage */ }
     if (asked || myLoc() || !navigator.geolocation) return;
