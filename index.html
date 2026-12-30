@@ -17,19 +17,19 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
 <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261230a">
-<link rel="stylesheet" href="about-app.css?v=20261230a">
+<link rel="stylesheet" href="style.css?v=20261230b">
+<link rel="stylesheet" href="about-app.css?v=20261230b">
 <script src="config.js"></script>
 <script src="vendor/supabase-js-2.45.4/supabase.js"></script>
 <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
-<script src="avatar.js?v=20261230a" defer></script>
-<script src="team.js?v=20261230a" defer></script>
-<script src="cities.js?v=20261230a" defer></script>
-<script src="citylayers.js?v=20261230a" defer></script>
-<script src="railfrom.js?v=20261230a" defer></script>
-<script src="storyart.js?v=20261230a" defer></script>
-<script src="storymap.js?v=20261230a" defer></script>
-<script src="app.js?v=20261230a" defer></script>
+<script src="avatar.js?v=20261230b" defer></script>
+<script src="team.js?v=20261230b" defer></script>
+<script src="cities.js?v=20261230b" defer></script>
+<script src="citylayers.js?v=20261230b" defer></script>
+<script src="railfrom.js?v=20261230b" defer></script>
+<script src="storyart.js?v=20261230b" defer></script>
+<script src="storymap.js?v=20261230b" defer></script>
+<script src="app.js?v=20261230b" defer></script>
 </head>
 <body>
 <div id="draft-banner" class="banner" hidden>Draft: this notice hasn't been approved yet, so sign-up is off.</div>
@@ -147,10 +147,10 @@
         <button type="button" role="tab" id="exw-around" data-way="around" aria-selected="false" aria-controls="ex-around">Build around</button>
       </div>
       <!-- The map sits above all three ways (his ask 29 Dec 10:49): full screen on I know where; shorter on the other two,
-           with your trips on it for Build around. The edges swipe to the next way, over the map too. -->
+           with your trips on it for Build around. From 30 Dec (boards 30-32) the map stays put and the search, cards and
+           each way's content sit in a sheet above the tab bar, built by buildExSheet(); the sheet swipes, the map pans. -->
       <div class="ex-mapfirst" id="explore-mapfirst" hidden>
         <div class="ex-map" id="explore-map"></div>
-        <span class="ex-edge ex-edge-l" aria-hidden="true"></span><span class="ex-edge ex-edge-r" aria-hidden="true"></span>
         <div class="ex-cards" id="explore-cards" role="list" aria-label="Places by train"></div>
       </div>
       <section class="ex-way" id="ex-surprise" role="tabpanel" aria-labelledby="exw-surprise" hidden></section>

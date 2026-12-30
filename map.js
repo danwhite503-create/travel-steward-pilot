@@ -94,6 +94,20 @@
     } catch (_) { return null; }
   }
   const byId = {};
+  function inView(as) {
+    try { const r = map.region.toBoundingRegion(), w = r.westLongitude, e = r.eastLongitude;
+      return as.some((a) => { const c = a.coordinate; return c.latitude <= r.northLatitude && c.latitude >= r.southLatitude && (w <= e ? c.longitude >= w && c.longitude <= e : c.longitude >= w || c.longitude <= e); });
+    } catch (_) { return false; }
+  }
+  // Moving the map by hand tells the page, once per gesture, so its sheet can shrink out of the way (30 Dec).
+  { const host = document.getElementById("map"); let down = null, told = false, wt = 0;
+    const moved = () => { if (document.body.classList.contains("explore")) tell({ type: "map-move" }); };
+    if (host) {
+      host.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY }; told = false; }, { passive: true });
+      host.addEventListener("pointermove", (e) => { if (!down || told) return; if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) { told = true; moved(); } }, { passive: true });
+      addEventListener("pointerup", () => { down = null; }, { passive: true }); addEventListener("pointercancel", () => { down = null; }, { passive: true });
+      host.addEventListener("wheel", () => { const n = Date.now(); if (n - wt > 800) { wt = n; moved(); } }, { passive: true });
+    } }
   async function explore(d) {
     if (!map) { pending = d; return; }
     const MT = mk.Map && mk.Map.MapTypes; if (MT && MT.MutedStandard) map.mapType = MT.MutedStandard;
@@ -118,7 +132,10 @@
     const items = shown.slice();
     if (d.here) { const y = new mk.Annotation(new mk.Coordinate(d.here[0], d.here[1]), () => stationEl("You", "st-you"), { title: "You", anchorOffset: new DOMPoint(0, 10), enabled: false, displayPriority: 1000 }); y.data = { here: true }; shown.push(y); }
     if (home) { const h = new mk.Annotation(home, () => stationEl("Home", "st-home"), { title: "Home", anchorOffset: new DOMPoint(0, 10), enabled: false, displayPriority: 1000 }); h.data = { home: true }; shown.push(h); }
-    if (shown.length) map.showItems(shown, { animate: false, padding: { top: 150, right: 40, bottom: d.bottom || 220, left: 40 } });
+    // A change of way keeps the view when some of the new pins are already in it (his recording 30 Dec: it re-zoomed on
+    // every swipe); otherwise it moves to them, smoothly.
+    const keep = d.keep && inView(items.length ? items : shown);
+    if (shown.length && !keep) map.showItems(shown, { animate: !!d.keep, padding: { top: 60, right: 40, bottom: d.bottom || 220, left: d.left || 40 } });
     say(shown.length ? "" : "Add a home city on You, or a trip, to see your map.");
     tell({ type: "explore-shown", shown: items.length, home: !!home, missing });
   }
@@ -183,7 +200,7 @@
       shown.push(f);
       if (mk.PolylineOverlay && mk.Style) map.addOverlays([new mk.PolylineOverlay([from, to], { style: new mk.Style({ strokeColor: "#d6452f", lineWidth: 6, lineCap: "round", strokeOpacity: 0.95 }) })]);
     }
-    map.showItems(shown, { animate: true, padding: { top: 170, right: 60, bottom: d.bottom || 260, left: 60 } });
+    map.showItems(shown, { animate: true, padding: { top: 60, right: 60, bottom: d.bottom || 260, left: d.left || 60 } });
     tell({ type: "dest-found", name: d.name, at: [to.latitude, to.longitude], ...(from ? { from: [from.latitude, from.longitude] } : {}) });
   }
   let wantPick = false, wired = false;
@@ -199,7 +216,7 @@
     const num = (v, lim) => Number.isFinite(v) && Math.abs(v) <= lim;
     const pt = (p) => Array.isArray(p) && num(p[0], 90) && num(p[1], 180) ? [p[0], p[1]] : null;
     if (d && d.type === "pins" && Array.isArray(d.pins)) show(d.pins.slice(0, 60));
-    if (d && d.type === "explore" && Array.isArray(d.stops)) { document.body.classList.add("explore"); pickable(); clusters(); explore({ here: pt(d.here), home: d.home ? String(d.home).slice(0, 80) : "", dark: d.dark === true, bottom: Number(d.bottom) > 0 ? Math.min(420, Number(d.bottom)) : 0,
+    if (d && d.type === "explore" && Array.isArray(d.stops)) { document.body.classList.add("explore"); pickable(); clusters(); explore({ here: pt(d.here), home: d.home ? String(d.home).slice(0, 80) : "", dark: d.dark === true, bottom: Number(d.bottom) > 0 ? Math.min(420, Number(d.bottom)) : 0, left: Number(d.left) > 0 ? Math.min(520, Number(d.left)) : 0, keep: d.keep === true,
       stops: d.stops.slice(0, 22).map((x) => ({ id: String(x.id), name: String(x.name).slice(0, 80), kind: String(x.kind), label: x.label ? String(x.label).slice(0, 60) : "", title: x.title ? String(x.title).slice(0, 60) : "", at: x.at ? String(x.at).slice(0, 80) : "", minutes: Number.isInteger(x.minutes) ? x.minutes : 0 })) }); }
     if (d && d.type === "trip" && Array.isArray(d.stops) && Array.isArray(d.lines)) {
       if (!tripOn()) { say("The map starts with the next notice."); return; }
@@ -210,7 +227,7 @@
     }
     if (d && d.type === "dest" && typeof d.name === "string") {
       const m = /^pilot-(\d{4})-(\d{2})-v(\d+)$/.exec(String(CFG.NOTICE_VERSION || "")); const on = !!m && (m[1] + m[2] > "202612" || (m[1] + m[2] === "202612" && Number(m[3]) >= 18));
-      if (on) dest({ name: String(d.name).slice(0, 80), here: pt(d.here), home: d.home ? String(d.home).slice(0, 80) : "", bottom: Number(d.bottom) > 0 ? Math.min(420, Number(d.bottom)) : 260 });
+      if (on) dest({ name: String(d.name).slice(0, 80), here: pt(d.here), home: d.home ? String(d.home).slice(0, 80) : "", bottom: Number(d.bottom) > 0 ? Math.min(420, Number(d.bottom)) : 260, left: Number(d.left) > 0 ? Math.min(520, Number(d.left)) : 0 });
     }
     if (d && d.type === "fit" && map && Array.isArray(d.ids)) { const a = d.ids.map((i) => byId[i]).filter(Boolean); if (a.length) map.showItems(a, { animate: true, padding: { top: 60, right: 90, bottom: 60, left: 60 } }); }
     if (d && d.type === "select" && map && byId[d.id]) {

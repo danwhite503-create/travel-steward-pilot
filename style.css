@@ -2127,7 +2127,6 @@ details.todo-bar>section ul{list-style:none;padding-left:0}
 .ex-chips::-webkit-scrollbar{display:none}
 .ex-chip{flex:none;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(0,0,0,.08);background:#fff;color:#0b0b0c;font-family:inherit;font-weight:700;font-size:.8rem;box-shadow:0 2px 8px rgba(22,24,29,.14);cursor:pointer}
 .ex-chip[aria-pressed=true]{background:#0b0b0c;color:#fff;border-color:#0b0b0c}
-.ex-listbtn{position:absolute;left:50%;bottom:calc(var(--ex-bar,110px) + 206px);transform:translateX(-50%);z-index:2;min-height:40px;padding:0 18px;border-radius:20px;border:0;background:#0b0b0c;color:#fff;font-family:inherit;font-weight:700;font-size:.85rem;box-shadow:0 4px 14px rgba(22,24,29,.3);cursor:pointer}
 .ex-map-note{position:absolute;left:14px;top:132px;z-index:2;margin:0;font-size:.8rem;font-weight:600;background:rgba(255,255,255,.94);color:#3a3a3c;border-radius:8px;padding:2px 8px}
 .ex-map-note:empty{display:none}
 .ex-cards{position:absolute;left:0;right:0;bottom:calc(var(--ex-bar,110px) + 6px);z-index:2;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;padding:4px 16px 8px;scrollbar-width:none}
@@ -2394,8 +2393,6 @@ li.card.binder .leg-foot:not(:has(>:not([hidden]):not(.planned-mark))){border-to
    map swipe too. */
 .ex-card,.ex-card:has(.ex-k-train),.ex-card:has(.ex-k-trip),.ex-card:has(.ex-k-saved){--k:var(--red)}
 .ex-card-go{background:var(--red)}
-.ex-edge{position:absolute;top:0;bottom:0;width:22px;z-index:3}
-.ex-edge-l{left:0}.ex-edge-r{right:0}
 [data-panel=explore][data-way=surprise] .ex-mapfirst,[data-panel=explore][data-way=around] .ex-mapfirst{position:relative;height:38vh;height:38svh;min-height:240px;margin-bottom:14px}
 [data-panel=explore][data-way=surprise] .ex-mapfirst .ex-cards,[data-panel=explore][data-way=around] .ex-mapfirst .ex-cards,
 [data-panel=explore][data-way=surprise] .ex-mapfirst .ex-search,[data-panel=explore][data-way=around] .ex-mapfirst .ex-search,
@@ -2435,3 +2432,56 @@ li.card.binder .leg-foot:not(:has(>:not([hidden]):not(.planned-mark))){border-to
 .way-next{color:var(--red)}.way-next b{color:var(--ink)}
 .kw-card .ex-card-b,.kw-card .ex-card-b *{white-space:normal;overflow:visible;text-overflow:clip}
 .kw-card{max-width:calc(100vw - 32px)}
+
+/* Explore as a map with a sheet (his ask 30 Dec 15:34; boards 30-32). The map is fixed behind the page; the sheet sits
+   just above the tab bar and holds the search, chips, cards and each way's content. Without the map the sheet is a plain
+   wrapper and the page reads as before. */
+.ex-grab,.ex-sheet-head,.ex-hint,.ex-count{display:none}
+.swipe-page.ex-sheet-on{will-change:auto;transform:none!important;min-height:1px}
+.ex-sheet-on .ex-mapfirst,[data-panel=explore].ex-sheet-on[data-way] .ex-mapfirst{position:fixed;top:var(--ex-top,60px);left:0;right:0;bottom:0;height:auto;min-height:0;margin:0;z-index:0}
+.ex-sheet-on .ex-map-note{top:12px}
+.ex-sheet-on .ex-sheet{position:fixed;left:0;right:0;bottom:var(--vv-lift,0px);z-index:4;display:flex;flex-direction:column;box-sizing:border-box;height:calc(var(--sh,320px) + var(--ex-bar,90px));padding-bottom:var(--ex-bar,90px);background:var(--bg);color:var(--ink);border-radius:24px 24px 0 0;box-shadow:0 -8px 28px rgba(22,24,29,.16);overflow:hidden;transition:height .28s cubic-bezier(.2,.8,.2,1)}
+.ex-sheet-on .ex-sheet.dragging{transition:none}
+.ex-sheet-on .ex-grab{display:flex;justify-content:center;align-items:center;flex:none;width:100%;height:22px;min-height:0;padding:0;border:0;background:none;cursor:grab;touch-action:none}
+.ex-sheet-on .ex-grab span{width:40px;height:5px;border-radius:3px;background:color-mix(in srgb, var(--ink) 22%, transparent)}
+.ex-sheet-on .ex-sheet-head{display:flex;align-items:center;gap:10px;flex:none;padding:0 18px 8px;touch-action:none;cursor:pointer}
+.ex-wayname{font:800 .74rem var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--red)}
+.ex-dots{display:flex;gap:5px}.ex-dots i{width:6px;height:6px;border-radius:3px;background:var(--rule);transition:width .2s,background-color .2s}.ex-dots i.on{width:16px;background:var(--red)}
+.ex-swipe{margin-left:auto;font:600 .72rem var(--sans);color:var(--muted)}
+.ex-sheet-on .ex-pages{position:relative;flex:1;min-height:0}
+.ex-sheet-on .ex-page{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 16px;touch-action:pan-y;will-change:transform}
+.ex-sheet-on .ex-page[hidden]{display:none}
+.ex-sheet-on .ex-search{position:relative;left:auto;right:auto;top:auto;margin:0 0 6px;min-height:54px;padding:0 8px 0 18px;border:2px solid var(--ink);border-radius:29px;background:var(--surface);color:var(--ink);box-shadow:none}
+.ex-sheet-on .ex-search input{font-size:1.06rem;font-weight:600;color:var(--ink)}
+.ex-sheet-on .ex-search input::placeholder{color:var(--muted)}
+.ex-sheet-on .ex-search-t{flex:1}.ex-sheet-on .ex-search-t small{display:none}
+.ex-sheet-on .ex-hint{display:block;margin:0 4px 10px;font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ex-sheet-on .ex-chips{position:static;margin:0 -16px 12px;padding:0 16px 2px;touch-action:pan-x}
+.ex-sheet-on .ex-chip{box-shadow:none;border:1px solid var(--rule);background:var(--surface);color:var(--ink);min-height:38px}
+.ex-sheet-on .ex-chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ex-sheet-on .ex-cards{position:static;margin:0 -16px 14px;padding:2px 16px 8px;touch-action:pan-x}
+.ex-sheet-on .ex-card{box-shadow:0 1px 2px rgba(0,0,0,.1),0 4px 14px rgba(22,24,29,.12)}
+.ex-sheet-on .ex-empty{position:static;padding:4px 4px 10px;background:none}
+.ex-sheet-on .ex-hero.has-map{margin:6px 0 0;padding:14px 0 0;border-radius:0;box-shadow:none;background:none;border-top:1px solid var(--rule)}
+.ex-sheet-on .ex-hero.has-map::after{content:none}
+.ex-sheet-on .ex-way{margin:0;border-top:0;padding-top:4px}
+.ex-sheet-on .ex-way>.fd-kicker:first-child{display:none}
+.ex-sheet-on .ex-card-tile{height:84px}
+/* Small while he moves the map: one search line, with how many places are on the map. */
+.ex-sheet-on .ex-sheet[data-size=small] .ex-page[data-way=where]>:not(.ex-search){display:none}
+.ex-sheet-on .ex-sheet[data-size=small][data-way=where] .ex-sheet-head{display:none}
+.ex-sheet-on .ex-sheet[data-size=small] .ex-search{box-shadow:0 4px 14px rgba(22,24,29,.14);border-width:1px}
+.ex-sheet-on .ex-sheet[data-size=small] .ex-count:not(:empty){display:block;flex:none;padding:0 8px;font:800 .78rem var(--sans);white-space:nowrap}
+.ex-sheet-on .ex-sheet[data-size=small]:not([data-way=where]) .ex-pages{display:none}
+.ex-sheet-on .ex-sheet[data-size=small]:not([data-way=where]) .ex-swipe::before{content:"Tap to open · "}
+/* Wide screens: the sheet is a card on the map's left, with the three ways as its tabs. */
+@media (min-width:721px){
+  .ex-sheet-on .ex-sheet{left:16px;right:auto;width:400px;bottom:16px;height:var(--sh,420px);padding-bottom:0;border-radius:20px;box-shadow:0 6px 28px rgba(22,24,29,.2)}
+  .ex-sheet-on .ex-sheet #explore-ways{margin:0 16px 10px;flex:none}
+  .ex-sheet-on .ex-sheet-head{display:none}
+  .ex-sheet-on .ex-sheet[data-size=small] .ex-pages{display:block}
+}
+@media (max-width:720px){ .ex-sheet-on .ex-sheet #explore-ways{display:none} }
+@media (prefers-reduced-motion: reduce){.ex-sheet-on .ex-sheet,.ex-dots i{transition:none}}
+/* The sheet's title says it swipes; the bar's own hint would sit over the search (30 Dec). */
+body:has([data-panel=explore].ex-sheet-on:not([hidden])) .bb-hint{display:none}

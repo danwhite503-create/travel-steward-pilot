@@ -329,7 +329,8 @@
       const st = getComputedStyle(x); if (/(auto|scroll)/.test(st.overflowX) && x.scrollWidth > x.clientWidth + 2) return true; }
       return false; };
     let g = null;
-    const set = (pn, x, ms) => { pn.style.transition = ms ? "transform " + ms + "ms cubic-bezier(.2,.8,.2,1), opacity " + ms + "ms ease-out" : "none";
+    // Not Explore's map page (30 Dec): its map and sheet are fixed to the screen, and sliding the panel would carry them.
+    const set = (pn, x, ms) => { if (pn.classList.contains("ex-sheet-on")) return; pn.style.transition = ms ? "transform " + ms + "ms cubic-bezier(.2,.8,.2,1), opacity " + ms + "ms ease-out" : "none";
       pn.style.transform = x ? "translate3d(" + x + "px,0,0)" : ""; pn.style.opacity = x ? String(Math.max(.35, 1 - Math.abs(x) / (pn.clientWidth * 1.4))) : ""; };
     for (const pn of panels) {
       pn.classList.add("swipe-page");
@@ -441,7 +442,7 @@
       if (!w || !pe || pe.hidden) tab(t).click(); if (w && typeof exploreWay === "function") exploreWay(w); window.scrollTo({ top: 0, behavior: "instant" }); };
     window.__lineStep = (dir) => { const ks = flat(), pn = $$("[data-panel]").find((p) => !p.hidden); if (!pn) return false; const i = ks.indexOf(keyNow(pn)), j = i + dir; if (i < 0 || j < 0 || j >= ks.length) return false; goFlat(ks[j]); return true; };
     swipePager($$("[data-panel]"), keyNow, flat, goFlat,
-      "#trip-detail, input, textarea, select, iframe, .leaflet-container, .story-wrap, [data-noswipe], .more-sheet");
+      "#trip-detail, input, textarea, select, iframe, .leaflet-container, .story-wrap, [data-noswipe], .more-sheet, .ex-sheet-on .ex-sheet");
     document.addEventListener("click", (e) => { if (!sheet.hidden && !e.target.closest(".more-sheet, [data-go=more]")) { sheet.hidden = true; more.setAttribute("aria-expanded", "false"); } });
     // The bar is the line (his edit 29 Dec 06:49, mockups 23-26): the tab you're in widens and carries its own stations,
     // its sub-tabs; the other tabs shrink to small stops either side. Inside a trip the stations are the trip's sections, and
@@ -2480,21 +2481,27 @@
     exFit();
     if (!exMapFrame) buildExploreMap(host);
     if (kwOn()) askLoc();
-    exMapFrame._msg = { type: "explore", ...(kwOn() && myLoc() ? { here: myLoc() } : {}), home: homeCity || "", dark: darkNow(), bottom: (parseInt(document.documentElement.style.getPropertyValue("--ex-bar")) || 110) + 210, stops: exItems.map(({ id, name, kind, label, title, at, p }) => ({ id, name, kind, label, title, at: at || "", minutes: p ? p.minutes : 0 })) };
+    exMapFrame._msg = { type: "explore", ...(kwOn() && myLoc() ? { here: myLoc() } : {}), home: homeCity || "", dark: darkNow(), ...exPad(), ...(exKeep ? { keep: true } : {}), stops: exItems.map(({ id, name, kind, label, title, at, p }) => ({ id, name, kind, label, title, at: at || "", minutes: p ? p.minutes : 0 })) };
+    exKeep = false;
     if (exMapFrame.contentWindow) exMapFrame.contentWindow.postMessage(exMapFrame._msg, location.origin);
-    for (const b of host.querySelectorAll(".ex-chip")) b.setAttribute("aria-pressed", String(b.dataset.f === exFilter));
-    const pill = host.querySelector(".ex-search small"); if (pill && kwOn()) pill.textContent = "Type a place: the map shows the way there from " + (myLoc() ? "where you are" : homeCity || "home") + ", trains first"; else if (pill) pill.textContent = homeCity ? "By train from " + homeCity + " · any week" : "Add your home city on You";
+    for (const b of $$("#explore-mapfirst .ex-chip, #ex-sheet .ex-chip")) b.setAttribute("aria-pressed", String(b.dataset.f === exFilter));
+    const hint = kwOn() ? "From " + (myLoc() ? "where you are" : homeCity || "home") + ", trains first" : homeCity ? "By train from " + homeCity + " · any week" : "Add your home city on You";
+    for (const n of $$(".ex-search small, #ex-sheet .ex-hint")) n.textContent = hint;
+    exCount();
     paintExploreCards();
   }
   // The map fills the screen between the page's header and the floating tab bar, and the cards sit just above the bar
   // (his recording 21 Dec 21:01: the cards were behind it).
   function exFit() {
     const hd = $(".sign"), tabs = $("nav.tabs"), r = document.documentElement.style;
-    const top = hd ? Math.round(hd.getBoundingClientRect().height) : 0;
-    const bar = tabs ? Math.max(0, Math.round(innerHeight - tabs.getBoundingClientRect().top)) : 0;
+    const tr = tabs ? tabs.getBoundingClientRect() : null;
+    const top = Math.round(Math.max(hd ? hd.getBoundingClientRect().height : 0, tr && tr.height && tr.top < innerHeight / 2 ? tr.bottom : 0));
+    // The floating bar on a phone; the tab row elsewhere (30 Dec: measuring the top row on a phone gave the 160 px cap).
+    const bb = $(".bottom-bar"), bbr = bb && getComputedStyle(bb).display !== "none" ? bb.getBoundingClientRect() : null;
+    const bar = bbr && bbr.height ? Math.max(0, Math.round(innerHeight - bbr.top + 8)) : tabs ? Math.max(0, Math.round(innerHeight - tabs.getBoundingClientRect().top)) : 0;
     r.setProperty("--ex-top", top + "px"); r.setProperty("--ex-bar", Math.min(bar, 160) + "px");
   }
-  addEventListener("resize", () => { if (exMapFrame) exFit(); });
+  addEventListener("resize", () => { if (exMapFrame) { exFit(); if (exSheet) exSize(exSheet.dataset.size); } });
   function buildExploreMap(host) {
     exMapFrame = el("iframe", { class: "ex-map-frame", title: "Map: places by train from home", src: MAP_SRC, referrerpolicy: "no-referrer" });
     const search = el("button", { type: "button", class: "ex-search" },
@@ -2503,7 +2510,8 @@
     // I know where (his ask 29 Dec 11:14; notice v18): the pill is the box; type a place and the map draws the way there.
     let destForm = null;
     if (kwOn()) {
-      const inp = el("input", { type: "search", id: "ex-dest", maxlength: "80", autocomplete: "off", enterkeyhint: "go", placeholder: "A city, a region, a station…", "aria-label": "Where do you want to go?" });
+      const inp = el("input", { type: "search", id: "ex-dest", maxlength: "80", autocomplete: "off", enterkeyhint: "go", placeholder: "Where do you want to go?", "aria-label": "Where do you want to go? A city, a region or a station" });
+      inp.addEventListener("focus", () => { if (exSheet && exSheet.dataset.size === "small") exSize("open"); });
       const clr = el("button", { type: "button", class: "ex-dest-x", "aria-label": "Clear", hidden: "" }, "×");
       destForm = el("form", { class: "ex-search ex-dest", role: "search" }, el("span", { class: "ex-search-i", "aria-hidden": "true" }, "⌕"),
         el("span", { class: "ex-search-t" }, inp, el("small", {}, "Type a place: the map shows the way there, trains first")), clr);
@@ -2513,20 +2521,119 @@
     const chips = el("div", { class: "ex-chips", role: "group", "aria-label": "Show" }, ...EX_CHIPS.map(([f, t]) => {
       const b = el("button", { type: "button", class: "ex-chip", "data-f": f, "aria-pressed": "false" }, t);
       b.addEventListener("click", () => { exFilter = exFilter === f ? "" : f; paintExploreMap(); }); return b; }));
-    const list = el("button", { type: "button", class: "ex-listbtn" }, "List");
-    list.addEventListener("click", () => { paintTrains(); const box = $("#explore-trains"); if (box && !box.hidden) box.scrollIntoView({ behavior: "smooth", block: "start" }); });
     const note = el("p", { class: "ex-map-note", "aria-live": "polite" }, "");
-    host.replaceChildren(exMapFrame, destForm || search, chips, list, note);
+    host.replaceChildren(exMapFrame, note);
+    buildExSheet(destForm || search, chips);
     window.addEventListener("message", (e) => {
       if (!exMapFrame || e.origin !== location.origin || e.source !== exMapFrame.contentWindow) return;
       const d = e.data || {};
       if (d.type === "map-hello") exMapFrame.contentWindow.postMessage(exMapFrame._msg, location.origin);
-      if (d.type === "pick") selectExplore(d.id, false);
+      if (d.type === "pick") { selectExplore(d.id, false); if (exSheet && exSheet.dataset.size === "small") exSize("open"); }
+      if (d.type === "map-move" && exSheet && exSheet.dataset.size !== "small") exSize("small");
       if (d.type === "explore-shown") note.textContent = d.home ? "" : "Add your home city on You to centre the map on home.";
       if (d.type === "map-failed") note.textContent = "Apple's map didn't load just now.";
       if (d.type === "dest-found" && exDest && d.name === exDest.name) { exDest.at = d.at; exDest.from = d.from || null; exDest.state = "found"; paintExploreCards(); askRoute(exDest); }
       if (d.type === "dest-missing" && exDest && d.name === exDest.name) { exDest.state = "missing"; paintExploreCards(); }
     });
+  }
+  // ---- Explore as a map with a sheet (his ask 30 Dec 15:34; boards 30-32) ----
+  // The map stays put behind the page. The search, the chips, the cards and each way's own content live in a sheet just
+  // above the tab bar, in thumb reach, as Apple's and Google's maps do. Moving the map shrinks the sheet to one line; a tap
+  // or a drag up opens it again, and dragged all the way up it shows the list. The three ways are the sheet's pages: a
+  // swipe slides the sheet, never the map, so the map only changes its pins (his recording 30 Dec: it went blank and
+  // re-zoomed on every swipe).
+  const EX_WAYS = ["surprise", "where", "around"], EX_WAY_NAME = { surprise: "Surprise me", where: "I know where", around: "Build around" };
+  let exSheet = null, exKeep = false;
+  const exWide = () => matchMedia("(min-width:721px)").matches;
+  const cssPx = (k, d) => parseInt(document.documentElement.style.getPropertyValue(k)) || d;
+  function exSheetPx(s) {
+    const avail = innerHeight - cssPx("--ex-top", 60) - (exWide() ? 32 : cssPx("--ex-bar", 90));
+    if (s === "small") return 86;
+    if (s === "tall") return Math.max(300, avail - (exWide() ? 0 : 56));
+    return Math.round(Math.min(exWide() ? 460 : 360, Math.max(250, avail * .6)));
+  }
+  // The map keeps its pins clear of the sheet: below it on a phone, to its right on a wide screen.
+  function exPad() {
+    if (!exSheet) return { bottom: cssPx("--ex-bar", 110) + 210 };
+    return exWide() ? { bottom: 40, left: 440 } : { bottom: Math.min(420, cssPx("--ex-bar", 90) + exSheetPx(exSheet.dataset.size === "small" ? "small" : "open") + 16) };
+  }
+  function exSize(s) {
+    if (!exSheet) return;
+    exSheet.dataset.size = s; exSheet.style.setProperty("--sh", exSheetPx(s) + "px");
+    const g = exSheet.querySelector(".ex-grab"); if (g) { g.setAttribute("aria-expanded", String(s !== "small")); g.setAttribute("aria-label", s === "small" ? "Open the list" : s === "tall" ? "Show less" : "Show more"); }
+    if (s === "tall" && (exSheet.dataset.way || "where") === "where") paintTrains();
+  }
+  function exCount() {
+    const c = exSheet && exSheet.querySelector(".ex-count"); if (!c) return;
+    const n = exItems.length;
+    c.textContent = !n ? "" : n + (exFilter === "trips" ? (n === 1 ? " trip place" : " trip places") : exFilter === "saved" ? " saved" : " by train") + " ↑";
+  }
+  function buildExSheet(search, chips) {
+    const pn = $("[data-panel=explore]"); if (!pn || exSheet) return;
+    const grab = el("button", { type: "button", class: "ex-grab", "aria-expanded": "true", "aria-controls": "ex-sheet" }, el("span", { "aria-hidden": "true" }));
+    const head = el("div", { class: "ex-sheet-head" },
+      el("span", { class: "ex-wayname" }, EX_WAY_NAME[pn.dataset.way || "where"]),
+      el("span", { class: "ex-dots", "aria-hidden": "true" }, ...EX_WAYS.map((w) => el("i", { "data-way": w, class: w === (pn.dataset.way || "where") ? "on" : "" }))),
+      el("span", { class: "ex-swipe", "aria-hidden": "true" }, "swipe ‹ ›"));
+    if (search.classList.contains("ex-dest")) search.append(el("span", { class: "ex-count", "aria-hidden": "true" }));
+    const pages = Object.fromEntries(EX_WAYS.map((w) => [w, el("div", { class: "ex-page", "data-way": w })]));
+    pages.where.append(search, el("p", { class: "ex-hint" }), chips, $("#explore-cards"), $("#ex-where"));
+    pages.surprise.append($("#ex-surprise")); pages.around.append($("#ex-around"));
+    const body = el("div", { class: "ex-pages" }, ...EX_WAYS.map((w) => pages[w]));
+    exSheet = el("section", { class: "ex-sheet", id: "ex-sheet", "aria-label": "Explore", "data-size": "open", "data-way": pn.dataset.way || "where" }, grab, $("#explore-ways"), head, body);
+    pn.append(exSheet); pn.classList.add("ex-sheet-on");
+    for (const p of exSheet.querySelectorAll(".ex-page")) p.hidden = p.dataset.way !== exSheet.dataset.way;
+    exSize("open");
+    grab.addEventListener("click", () => { if (grab._dragged) { grab._dragged = false; return; } const s = exSheet.dataset.size; exSize(s === "small" ? "open" : s === "open" ? "tall" : "open"); });
+    head.addEventListener("click", () => { if (exSheet.dataset.size === "small") exSize("open"); });
+    // One gesture on the sheet: sideways it pages between the ways (and past the last one, on to the next tab, as the bar
+    // does); up and down on the handle or the title it resizes the sheet. Rows that scroll sideways (the chips, the cards)
+    // keep their own scroll.
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const sideScroll = (n) => { for (let x = n; x && x !== exSheet; x = x.parentElement) { const st = getComputedStyle(x); if (/(auto|scroll)/.test(st.overflowX) && x.scrollWidth > x.clientWidth + 2) return true; } return false; };
+    let g = null;
+    exSheet.addEventListener("touchstart", (e) => {
+      const t = e.touches[0], tg = e.target;
+      g = e.touches.length !== 1 || tg.closest("input, textarea, select") ? null : { x0: t.clientX, y0: t.clientY, t0: performance.now(), lock: null, dx: 0, dy: 0, h0: exSheetPx(exSheet.dataset.size),
+        handle: !!tg.closest(".ex-grab, .ex-sheet-head") || exSheet.dataset.size === "small", side: sideScroll(tg) };
+    }, { passive: true });
+    // Back to where the sheet was: only its own way's page shown, nothing slid.
+    const settle = () => { const w = exSheet.dataset.way;
+      for (const p of exSheet.querySelectorAll(".ex-page")) { p.hidden = p.dataset.way !== w; p.style.transform = ""; p.style.transition = ""; }
+      for (const k of EX_WAYS) { const x = $("#ex-" + k); if (x) x.hidden = k !== w; } };
+    const pageOf = (w) => exSheet.querySelector(".ex-page[data-way=" + w + "]");
+    const place = (dx, ms) => { const w = exSheet.dataset.way, i = EX_WAYS.indexOf(w), W = exSheet.clientWidth;
+      for (const [k, d] of [[EX_WAYS[i - 1], -1], [w, 0], [EX_WAYS[i + 1], 1]]) { const p = k && pageOf(k); if (!p) continue;
+        if (d) { p.hidden = false; const sec = $("#ex-" + k); if (sec) sec.hidden = false; }
+        p.style.transition = ms ? "transform " + ms + "ms cubic-bezier(.2,.8,.2,1)" : "none"; p.style.transform = "translate3d(" + (d * W + dx) + "px,0,0)"; } };
+    exSheet.addEventListener("touchmove", (e) => {
+      if (!g) return; const t = e.touches[0]; g.dx = t.clientX - g.x0; g.dy = t.clientY - g.y0;
+      if (!g.lock) { if (Math.abs(g.dx) < 10 && Math.abs(g.dy) < 10) return;
+        g.lock = Math.abs(g.dx) > Math.abs(g.dy) * 1.2 ? (g.side ? "none" : "x") : g.handle ? "y" : "none"; }
+      if (g.lock === "x") { const i = EX_WAYS.indexOf(exSheet.dataset.way), end = (g.dx > 0 && i === 0) || (g.dx < 0 && i === EX_WAYS.length - 1); if (!reduce) place(end ? g.dx * .3 : g.dx, 0); }
+      if (g.lock === "y") { exSheet.classList.add("dragging"); exSheet.style.setProperty("--sh", Math.max(60, Math.min(exSheetPx("tall"), g.h0 - g.dy)) + "px"); }
+    }, { passive: true });
+    const end = () => {
+      if (!g) return; const s = g; g = null;
+      if (s.lock === "y") { exSheet.classList.remove("dragging"); grab._dragged = true; setTimeout(() => { grab._dragged = false; }, 400);
+        const h = s.h0 - s.dy, v = s.dy / Math.max(1, performance.now() - s.t0);
+        const sizes = ["small", "open", "tall"].map((k) => [k, exSheetPx(k)]);
+        let pick = sizes.reduce((a, b) => Math.abs(b[1] - h) < Math.abs(a[1] - h) ? b : a)[0];
+        // A flick that wouldn't reach the next size on its own still moves one step.
+        if (Math.abs(v) > .6 && pick === exSheet.dataset.size) { const i = ["small", "open", "tall"].indexOf(pick); pick = ["small", "open", "tall"][Math.max(0, Math.min(2, i + (v < 0 ? 1 : -1)))]; }
+        exSize(pick); return; }
+      if (s.lock !== "x") return;
+      const w = exSheet.dataset.way, i = EX_WAYS.indexOf(w), dir = s.dx < 0 ? 1 : -1, W = exSheet.clientWidth || 360;
+      const v = Math.abs(s.dx) / Math.max(1, performance.now() - s.t0);
+      const commit = Math.abs(s.dx) > W * .22 || (v > .45 && Math.abs(s.dx) > 30);
+      const nx = EX_WAYS[i + dir];
+      if (!commit) { place(0, reduce ? 0 : 200); setTimeout(settle, reduce ? 0 : 210); return; }
+      if (!nx) { place(0, reduce ? 0 : 200); setTimeout(() => { settle(); if (window.__lineStep) window.__lineStep(dir); }, reduce ? 0 : 160); return; }
+      if (reduce) { exploreWay(nx); return; }
+      place(-dir * W, 220); setTimeout(() => exploreWay(nx), 230);
+    };
+    exSheet.addEventListener("touchend", end, { passive: true });
+    exSheet.addEventListener("touchcancel", () => { if (g && g.lock === "x") { place(0, 0); settle(); } g = null; exSheet.classList.remove("dragging"); exSize(exSheet.dataset.size); }, { passive: true });
   }
   // ---- I know where (his ask 29 Dec 11:14, boards 27-29; notice v18) ----
   const kwOn = () => exploreMapOn() && noticeAtLeast(18);
@@ -2551,7 +2658,8 @@
     if (!/^[\p{L} .,'’()-]{2,80}$/u.test(name)) { flash("Type a city, region or station.", "bad"); return; }
     exDest = { name, state: "finding" }; paintExploreCards();
     if (exMapFrame && exMapFrame.contentWindow) exMapFrame.contentWindow.postMessage({ type: "dest", name, ...(myLoc() ? { here: myLoc() } : {}), home: homeCity || "",
-      bottom: (parseInt(document.documentElement.style.getPropertyValue("--ex-bar")) || 110) + 230 }, location.origin);
+      ...exPad() }, location.origin);
+    exSize("open");
   }
   const kmBetween = (a, b) => { const R = 6371, r = (x) => x * Math.PI / 180, dl = r(b[0] - a[0]), dn = r(b[1] - a[1]);
     const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
@@ -2689,6 +2797,11 @@
     for (const b of $$("#explore-ways [role=tab]")) { const on = b.dataset.way === w; b.setAttribute("aria-selected", String(on)); b.classList.toggle("on", on); b.tabIndex = on ? 0 : -1; }
     for (const id of ["surprise", "where", "around"]) { const x = $("#ex-" + id); if (x) x.hidden = id !== w; }
     if (w === "surprise") paintSurprise(); else if (w === "around") paintAround();
+    if (exSheet) { exSheet.dataset.way = w; for (const p of exSheet.querySelectorAll(".ex-page")) { p.hidden = p.dataset.way !== w; p.style.transform = ""; p.style.transition = ""; }
+      const nm = exSheet.querySelector(".ex-wayname"); if (nm) nm.textContent = EX_WAY_NAME[w];
+      for (const i of exSheet.querySelectorAll(".ex-dots i")) i.classList.toggle("on", i.dataset.way === w);
+      exSize(exSheet.dataset.size === "small" ? "small" : w === "where" ? "open" : "tall"); }
+    exKeep = was !== w;
     paintExploreMap();
   }
   { const ways = $("#explore-ways");
