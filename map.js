@@ -167,7 +167,7 @@
       if (a.addEventListener) { a.addEventListener("select", () => el.classList.add("on")); a.addEventListener("deselect", () => el.classList.remove("on")); }
       shown.push(a);
     }
-    if (shown.length) map.showItems(shown, { animate: false, padding: { top: 40, right: 90, bottom: 40, left: 40 } });
+    if (shown.length) map.showItems(shown, { animate: false, padding: { top: 40, right: 90, bottom: d.bottom || 40, left: 40 } });
     say(""); tell({ type: "trip-shown", shown: shown.length });
   }
   const overlaysOn = () => map && Array.isArray(map.overlays) && map.overlays.length && typeof map.removeOverlays === "function";
@@ -221,9 +221,18 @@
     if (d && d.type === "trip" && Array.isArray(d.stops) && Array.isArray(d.lines)) {
       if (!tripOn()) { say("The map starts with the next notice."); return; }
       document.body.classList.add("explore"); pickable();
-      trip({ dark: d.dark === true,
+      trip({ dark: d.dark === true, bottom: Number(d.bottom) > 0 ? Math.min(560, Number(d.bottom)) : 0,
         stops: d.stops.slice(0, 40).map((x) => ({ id: String(x.id), name: String(x.name).slice(0, 60), at: pt(x.at), booked: x.booked === true, ends: x.ends === true })).filter((x) => x.at),
         lines: d.lines.slice(0, 40).map((x) => ({ path: (Array.isArray(x.path) ? x.path.slice(0, 30) : []).map(pt).filter(Boolean), by: String(x.by || "").toLowerCase().slice(0, 12), booked: x.booked === true })).filter((x) => x.path.length >= 2) });
+    }
+    // The Trip tab before there's a plan (his pick 30 Dec 16:48; notice v19): the trip's home city and the cities its brief
+    // names go to Apple's search, as on Explore, and show as stations. Nothing else about the trip comes with them.
+    if (d && d.type === "trip-brief" && Array.isArray(d.places)) {
+      const m19 = /^pilot-(\d{4})-(\d{2})-v(\d+)$/.exec(String(CFG.NOTICE_VERSION || "")); const ok = !!m19 && (m19[1] + m19[2] > "202612" || (m19[1] + m19[2] === "202612" && Number(m19[3]) >= 19));
+      if (!ok) { say("The map starts with the next notice."); return; }
+      document.body.classList.add("explore"); pickable();
+      explore({ here: null, home: d.home ? String(d.home).slice(0, 80) : "", dark: d.dark === true, bottom: Number(d.bottom) > 0 ? Math.min(560, Number(d.bottom)) : 0, left: 0, keep: false,
+        stops: d.places.slice(0, 12).map((n, i) => ({ id: "b" + i, name: String(n).slice(0, 80), kind: "trip", label: String(n).split(",")[0].slice(0, 40), title: String(n).slice(0, 60), at: "", minutes: 0 })) });
     }
     if (d && d.type === "dest" && typeof d.name === "string") {
       const m = /^pilot-(\d{4})-(\d{2})-v(\d+)$/.exec(String(CFG.NOTICE_VERSION || "")); const on = !!m && (m[1] + m[2] > "202612" || (m[1] + m[2] === "202612" && Number(m[3]) >= 18));
