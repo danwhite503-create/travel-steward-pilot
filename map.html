@@ -28,6 +28,10 @@
   .st { position: relative; cursor: pointer; }
   .st-dot { display: block; width: 14px; height: 14px; box-sizing: border-box; border-radius: 7px; border: 3px solid #0b0b0c; background: #fff; }
   .st-saved .st-dot { border-color: #d6452f; }
+  /* Being explored (notice v20): hollow, with a dashed label, until it's in the plan. */
+  .st-explore .st-dot { border-color: #d6452f; border-style: dashed; background: #fff; }
+  .st-explore .st-label { outline: 1.5px dashed #d6452f; outline-offset: -1.5px; }
+  .edge-home { position: fixed; z-index: 5; font: 800 12px/1 -apple-system, system-ui, sans-serif; background: #0b0b0c; color: #fff; border-radius: 10px; padding: 6px 9px; box-shadow: 0 2px 8px rgba(22,24,29,.25); pointer-events: none; }
   .st-home .st-dot { width: 30px; height: 20px; border-radius: 10px; border-width: 5px; }
   .st-label { position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%); font: 800 12px/1.2 -apple-system, system-ui, sans-serif; color: #0b0b0c; background: #fff; border-radius: 9px; padding: 3px 8px; box-shadow: 0 2px 8px rgba(22,24,29,.18); white-space: nowrap; }
   .st-home .st-label { background: #0b0b0c; color: #fff; }
@@ -41,7 +45,7 @@
   @media (prefers-reduced-motion: reduce) { .pill { transition: none; } }
 </style>
 <script src="config.js"></script>
-<script src="map.js?v=20261229e" defer></script>
+<script src="map.js?v=20261117a" defer></script>
 </head>
 <body>
 <div id="map" aria-label="Map of your places"></div>

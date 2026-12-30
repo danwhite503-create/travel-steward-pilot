@@ -2500,7 +2500,7 @@ details.todo-bar:has(>section:not([hidden])) > summary{flex-wrap:wrap}
 /* The Trip tab as a map with a sheet (his pick 30 Dec 16:48, option B), on a phone. The map is fixed behind; the sheet sits
    above the tab bar with the trip's name and dates, where it stands, then the days, the team and the folds. */
 .trip-sheet{display:none}
-.swipe-page:has(.trip-sheet-on),.trip-sheet-on #panel-trip{will-change:auto;transform:none!important}
+.swipe-page:has(.trip-sheet-on){will-change:auto;transform:none!important}
 #trip-detail.trip-sheet-on #trip-hero,#trip-detail.trip-sheet-on #trip-ticket,#trip-detail.trip-sheet-on #trip-sticky,#trip-detail.trip-sheet-on #story-wrap,#trip-detail.trip-sheet-on #trip-map-wrap>h3,#trip-detail.trip-sheet-on #trip-map-note{display:none!important}
 body:has(#trip-detail.trip-sheet-on:not([hidden])) .bb-hint{display:none}
 .trip-sheet-on #trip-map-wrap{position:fixed;top:var(--ex-top,118px);left:0;right:0;bottom:0;z-index:0;margin:0;padding:0;border:0;border-radius:0;background:var(--line)}
@@ -2522,3 +2522,45 @@ body:has(#trip-detail.trip-sheet-on:not([hidden])) .bb-hint{display:none}
 .trip-sheet[data-size=small]{overflow:hidden}
 @media (min-width:721px){ .trip-sheet-on .trip-sheet{display:none} }
 @media (prefers-reduced-motion: reduce){ .trip-sheet-on .trip-sheet{transition:none} }
+
+/* The trip as a map with a sheet on every section (his recording 30 Dec 18:09; boards 33-35). One slim header with
+   chips; the to-do card opens from its chip; the station sits in its chip; Chat is a messaging screen. */
+.ts-chips{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;padding:2px 0 6px;min-width:0}
+.ts-chip{display:inline-flex;align-items:center;min-height:30px;padding:0 10px;border-radius:15px;border:0;background:color-mix(in srgb,var(--yellow) 22%,var(--surface));color:var(--ink);font:800 .74rem var(--sans);cursor:default}
+button.ts-chip{cursor:pointer}
+.ts-faces{display:inline-flex;align-items:center;margin-left:auto;border:0;background:none;padding:0;cursor:pointer;color:var(--muted);min-height:30px}
+.ts-face{display:inline-block;width:26px;height:26px;border-radius:13px;overflow:hidden;border:2px solid var(--bg);margin-left:-8px;background:var(--surface)}
+.ts-face:first-child{margin-left:0}.ts-face svg{width:100%;height:100%;display:block}
+.ts-faces-t{font:700 .7rem var(--sans);margin-left:5px}
+#trip-detail.trip-sheet-on #trip-stage,#trip-detail.trip-sheet-on #todo-stage,#trip-detail.trip-sheet-on #trip-sticky{display:none!important}
+#trip-detail.trip-sheet-on #trip-todo:not(.ts-shown){display:none!important}
+#trip-detail.trip-sheet-on .trip-main{display:block;padding:0;margin:0}
+/* Chat as a messaging screen: the thread fills the sheet, the box sits just above the bar. */
+#trip-detail.trip-sheet-on #talk .team-rail{display:none!important}
+#trip-detail.trip-sheet-on #talk>h3,#trip-detail.trip-sheet-on #talk.has-msgs #talk-intro{display:none}
+#trip-detail.trip-sheet-on #talk{border:0;background:none;box-shadow:none;padding:0;margin:0}
+#trip-detail.trip-sheet-on #talk-form{position:sticky;bottom:calc(var(--ex-bar,100px) + 4px);z-index:3;margin:6px -16px 0;padding:8px 16px;background:var(--bg)}
+#trip-detail.trip-sheet-on li.journey{border:0;background:none;box-shadow:none;padding:2px 0;margin:0 0 4px;text-align:center}
+#trip-detail.trip-sheet-on li.journey>:not(.j-foot),#trip-detail.trip-sheet-on li.journey .j-all{display:none}
+#trip-detail.trip-sheet-on li.journey .j-toggle{border:0;background:none;color:var(--muted);font-weight:700}
+#trip-detail.trip-sheet-on li.journey .j-toggle::before{content:"↑ "}
+#trip-detail.trip-sheet-on #panel-chat{display:flex;flex-direction:column;min-height:calc(var(--tsh,420px) - 120px)}
+#trip-detail.trip-sheet-on #panel-chat[hidden]{display:none}
+#trip-detail.trip-sheet-on #talk{flex:1;display:flex;flex-direction:column}
+#trip-detail.trip-sheet-on #talk-form{margin-top:auto}
+#trip-detail.trip-sheet-on #share-card{order:-1;margin:0 0 6px;padding:8px 12px;border-radius:12px}
+#trip-detail.trip-sheet-on #share-card:not(.open)>:not(.coll-eyebrow){display:none}
+#trip-detail.trip-sheet-on #share-card .coll-eyebrow{margin:0;cursor:pointer}
+#trip-detail.trip-sheet-on #share-card .coll-eyebrow::after{content:" ›"}
+#thread li.flash{outline:2px solid var(--red);outline-offset:3px;border-radius:12px;transition:outline-color .6s}
+/* A place being explored, tapped on the map */
+.ts-pick{border:1.5px dashed var(--red);border-radius:16px;padding:12px;margin:4px 0 12px}
+.ts-pick-k{margin:0;font:800 .7rem var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--red)}
+.ts-pick strong{display:block;font-size:1.05rem;margin:2px 0}
+.ts-pick p.small{margin:0 0 10px;color:var(--muted)}
+.ts-pick-row{display:flex;gap:8px;flex-wrap:wrap}
+.ts-pick-go,.ts-pick-alt{min-height:36px;padding:0 12px;border-radius:18px;font:800 .8rem var(--sans);cursor:pointer}
+.ts-pick-go{border:0;background:var(--ink);color:var(--bg)}
+.ts-pick-alt{border:1.5px solid var(--rule);background:var(--surface);color:var(--ink)}
+/* The sheet is the backdrop behind the bar here; the bar's own floor would cover the chat box (30 Dec). */
+body:has(#trip-detail.trip-sheet-on:not([hidden])) .bb-floor{display:none}

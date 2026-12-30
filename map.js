@@ -13,6 +13,25 @@
   { const m = /^pilot-(\d{4})-(\d{2})-v(\d+)$/.exec(String(CFG.NOTICE_VERSION || ""));
     if (!m || !(m[1] + m[2] > "202612" || (m[1] + m[2] === "202612" && Number(m[3]) >= 11))) { say("The map starts with the next notice."); return; } }
   const tell = (m) => window.parent.postMessage(m, location.origin);
+  const noticeOk = (n) => { const v = /^pilot-(\d{4})-(\d{2})-v(\d+)$/.exec(String(CFG.NOTICE_VERSION || "")); return !!v && (v[1] + v[2] > "202612" || (v[1] + v[2] === "202612" && Number(v[3]) >= n)); };
+  // Home as a chip at the map's edge (30 Dec): a New York to Japan trip frames Japan, and home points off the map.
+  let edgeHome = null;
+  function edgeChip() {
+    let c = document.getElementById("edge-home");
+    if (!edgeHome || !map || !map.convertCoordinateToPointOnPage) { if (c) c.hidden = true; return; }
+    if (!c) { c = document.createElement("div"); c.id = "edge-home"; c.className = "edge-home"; document.body.appendChild(c); }
+    let p; try { p = map.convertCoordinateToPointOnPage(edgeHome.at); } catch (_) { c.hidden = true; return; }
+    const W = innerWidth, H = innerHeight, m = 14;
+    if (p.x >= 0 && p.x <= W && p.y >= 0 && p.y <= H) { c.hidden = true; return; }
+    const cx = W / 2, cy = H / 2, dx = p.x - cx, dy = p.y - cy, side = Math.abs(dx) / W > Math.abs(dy) / H ? (dx > 0 ? "r" : "l") : (dy > 0 ? "b" : "t");
+    c.textContent = side === "l" ? "‹ " + edgeHome.label : side === "t" ? "↑ " + edgeHome.label : side === "b" ? "↓ " + edgeHome.label : edgeHome.label + " ›";
+    c.hidden = false;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), bot = edgeHome.bottom || 0;
+    const top = side === "t" ? m + 40 : side === "b" ? H - bot - 40 : clamp(cy + dy * (W / 2 - m) / Math.max(1, Math.abs(dx)), m + 40, H - bot - 40);
+    const left = side === "l" ? m : side === "r" ? null : clamp(cx + dx * (H / 2 - m) / Math.max(1, Math.abs(dy)), m, W - 120);
+    c.style.top = top + "px";
+    if (left === null) { c.style.left = ""; c.style.right = m + "px"; } else { c.style.right = ""; c.style.left = left + "px"; }
+  }
   let mk = null, map = null, pending = null;
 
   window.initMapKit = function () {
@@ -94,6 +113,7 @@
     } catch (_) { return null; }
   }
   const byId = {};
+  let edgeWired = false;
   function inView(as) {
     try { const r = map.region.toBoundingRegion(), w = r.westLongitude, e = r.eastLongitude;
       return as.some((a) => { const c = a.coordinate; return c.latitude <= r.northLatitude && c.latitude >= r.southLatitude && (w <= e ? c.longitude >= w && c.longitude <= e : c.longitude >= w || c.longitude <= e); });
@@ -122,7 +142,7 @@
       const at = (s.at ? await findStation(s.at) : null) || await findCity(s.name);
       if (!at) { missing.push(s.id); continue; }
       const pill = s.kind === "train";
-      const el = pill ? pillEl(s.label, s.title || s.name) : stationEl(s.label || s.name, s.kind === "saved" ? "st-saved" : "");
+      const el = pill ? pillEl(s.label, s.title || s.name) : stationEl(s.label || s.name, s.kind === "saved" ? "st-saved" : s.kind === "explore" ? "st-explore" : "");
       const a = new mk.Annotation(at, () => el, { title: s.name, anchorOffset: new DOMPoint(0, pill ? 18 : 7),
         clusteringIdentifier: pill ? "places" : null, ...(CM ? { collisionMode: CM.Circle } : {}), displayPriority: 750 });
       a.data = { id: s.id, minutes: s.minutes || 0 }; a._el = el; byId[s.id] = a;
@@ -135,7 +155,12 @@
     // A change of way keeps the view when some of the new pins are already in it (his recording 30 Dec: it re-zoomed on
     // every swipe); otherwise it moves to them, smoothly.
     const keep = d.keep && inView(items.length ? items : shown);
-    if (shown.length && !keep) map.showItems(shown, { animate: !!d.keep, padding: { top: 60, right: 40, bottom: d.bottom || 220, left: d.left || 40 } });
+    // On a trip, the map frames the trip's places and home sits at the edge (30 Dec); on Explore, home is in the view.
+    const fit = d.homeEdge && items.length ? shown.filter((a) => !(a.data && a.data.home)) : shown;
+    if (shown.length && !keep) map.showItems(fit, { animate: !!d.keep, padding: { top: 60, right: 40, bottom: d.bottom || 220, left: d.left || 40 } });
+    edgeHome = d.homeEdge && home ? { at: home, label: d.home.split(",")[0], bottom: d.bottom || 0 } : null;
+    setTimeout(edgeChip, 60);
+    if (!edgeWired && map.addEventListener) { edgeWired = true; map.addEventListener("region-change-end", edgeChip); }
     say(shown.length ? "" : "Add a home city on You, or a trip, to see your map.");
     tell({ type: "explore-shown", shown: items.length, home: !!home, missing });
   }
@@ -167,6 +192,16 @@
       if (a.addEventListener) { a.addEventListener("select", () => el.classList.add("on")); a.addEventListener("deselect", () => el.classList.remove("on")); }
       shown.push(a);
     }
+    // Places the team suggests (notice v20): searched by name and shown hollow, as being explored.
+    if (Array.isArray(d.explore) && d.explore.length && noticeOk(20)) for (const x of d.explore) {
+      const at = await findCity(x.name); if (!at) continue;
+      const el = stationEl(x.label, "st-explore");
+      const a = new mk.Annotation(at, () => el, { title: x.name, anchorOffset: new DOMPoint(0, 7), displayPriority: 700 });
+      a.data = { id: x.id }; a._el = el; byId[x.id] = a;
+      if (a.addEventListener) { a.addEventListener("select", () => el.classList.add("on")); a.addEventListener("deselect", () => el.classList.remove("on")); }
+      shown.push(a);
+    }
+    edgeHome = null; edgeChip();
     if (shown.length) map.showItems(shown, { animate: false, padding: { top: 40, right: 90, bottom: d.bottom || 40, left: 40 } });
     say(""); tell({ type: "trip-shown", shown: shown.length });
   }
@@ -210,6 +245,8 @@
       if (a.memberAnnotations && a.memberAnnotations.length) { map.showItems(a.memberAnnotations, { animate: true, padding: { top: 160, right: 60, bottom: 240, left: 60 } }); return; }
       if (a.data && a.data.id) tell({ type: "pick", id: a.data.id }); });
   }
+  const exploreOf = (v) => (Array.isArray(v) ? v : []).slice(0, 8).filter((x) => x && typeof x.name === "string" && /^x\d+$/.test(String(x.id)))
+    .map((x) => ({ id: String(x.id), name: String(x.name).slice(0, 80), label: String(x.name).split(",")[0].slice(0, 40) }));
   window.addEventListener("message", (e) => {
     if (e.origin !== location.origin || e.source !== window.parent) return;
     const d = e.data;
@@ -221,7 +258,7 @@
     if (d && d.type === "trip" && Array.isArray(d.stops) && Array.isArray(d.lines)) {
       if (!tripOn()) { say("The map starts with the next notice."); return; }
       document.body.classList.add("explore"); pickable();
-      trip({ dark: d.dark === true, bottom: Number(d.bottom) > 0 ? Math.min(560, Number(d.bottom)) : 0,
+      trip({ dark: d.dark === true, bottom: Number(d.bottom) > 0 ? Math.min(560, Number(d.bottom)) : 0, explore: exploreOf(d.explore),
         stops: d.stops.slice(0, 40).map((x) => ({ id: String(x.id), name: String(x.name).slice(0, 60), at: pt(x.at), booked: x.booked === true, ends: x.ends === true })).filter((x) => x.at),
         lines: d.lines.slice(0, 40).map((x) => ({ path: (Array.isArray(x.path) ? x.path.slice(0, 30) : []).map(pt).filter(Boolean), by: String(x.by || "").toLowerCase().slice(0, 12), booked: x.booked === true })).filter((x) => x.path.length >= 2) });
     }
@@ -232,7 +269,9 @@
       if (!ok) { say("The map starts with the next notice."); return; }
       document.body.classList.add("explore"); pickable();
       explore({ here: null, home: d.home ? String(d.home).slice(0, 80) : "", dark: d.dark === true, bottom: Number(d.bottom) > 0 ? Math.min(560, Number(d.bottom)) : 0, left: 0, keep: false,
-        stops: d.places.slice(0, 12).map((n, i) => ({ id: "b" + i, name: String(n).slice(0, 80), kind: "trip", label: String(n).split(",")[0].slice(0, 40), title: String(n).slice(0, 60), at: "", minutes: 0 })) });
+        homeEdge: true,
+        stops: d.places.slice(0, 12).map((n, i) => ({ id: "b" + i, name: String(n).slice(0, 80), kind: "trip", label: String(n).split(",")[0].slice(0, 40), title: String(n).slice(0, 60), at: "", minutes: 0 }))
+          .concat(noticeOk(20) ? exploreOf(d.explore).map((x) => ({ id: x.id, name: x.name, kind: "explore", label: x.label, title: x.name, at: "", minutes: 0 })) : []) });
     }
     if (d && d.type === "dest" && typeof d.name === "string") {
       const m = /^pilot-(\d{4})-(\d{2})-v(\d+)$/.exec(String(CFG.NOTICE_VERSION || "")); const on = !!m && (m[1] + m[2] > "202612" || (m[1] + m[2] === "202612" && Number(m[3]) >= 18));

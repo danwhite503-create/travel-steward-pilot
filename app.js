@@ -330,7 +330,7 @@
       return false; };
     let g = null;
     // Not Explore's map page (30 Dec): its map and sheet are fixed to the screen, and sliding the panel would carry them.
-    const set = (pn, x, ms) => { if (pn.classList.contains("ex-sheet-on") || (pn.id === "panel-trip" && pn.closest(".trip-sheet-on"))) return; pn.style.transition = ms ? "transform " + ms + "ms cubic-bezier(.2,.8,.2,1), opacity " + ms + "ms ease-out" : "none";
+    const set = (pn, x, ms) => { if (pn.classList.contains("ex-sheet-on") || false) return; pn.style.transition = ms ? "transform " + ms + "ms cubic-bezier(.2,.8,.2,1), opacity " + ms + "ms ease-out" : "none";
       pn.style.transform = x ? "translate3d(" + x + "px,0,0)" : ""; pn.style.opacity = x ? String(Math.max(.35, 1 - Math.abs(x) / (pn.clientWidth * 1.4))) : ""; };
     for (const pn of panels) {
       pn.classList.add("swipe-page");
@@ -1155,7 +1155,7 @@
   // With no signal the app shows that copy instead of asking for sign-in. Nothing is sent anywhere.
   const OFFLINE_KEY = "sd-offline-v1", offlineOn = () => noticeAtLeast(14);
   function readOffline() { try { const o = JSON.parse(localStorage.getItem(OFFLINE_KEY) || "null"); return o && typeof o === "object" && o.trips ? o : null; } catch (_) { return null; } }
-  function clearOffline() { try { localStorage.removeItem(OFFLINE_KEY); localStorage.removeItem("sd-loc"); } catch (_) { /* storage off */ } }   // sign-out and delete also clear where you are (notice v18)
+  function clearOffline() { try { localStorage.removeItem(OFFLINE_KEY); localStorage.removeItem("sd-loc"); for (const k of Object.keys(localStorage)) if (k.startsWith("sd-drop-")) localStorage.removeItem(k); } catch (_) { /* storage off */ } }   // sign-out and delete also clear where you are (notice v18)
   let appShown = false, dropTimer = null, landed = false;
   const offlineNow = () => !navigator.onLine;
   const netFail = (e) => !!e && (e.name === "TypeError" || e.name === "AuthRetryableFetchError" || /fetch|network|load failed/i.test(String(e.message || e)));
@@ -3108,8 +3108,10 @@
       (() => { const i = el("span", { class: "share-icon", "aria-hidden": "true" }); i.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + SHARE_ICON[icon] + "</svg>"; return i; })(),
       el("span", { class: "share-text" }, el("strong", {}, title), el("span", { class: "muted small" }, body)),
       label ? el("button", { type: "button", class: "chip share-go", onclick }, label) : "");
+    const eyebrow = el("p", { class: "coll-eyebrow" }, "Give the team more to work with");
+    eyebrow.addEventListener("click", () => { const c = $("#share-card"); if (c && c.closest(".trip-sheet-on")) c.classList.toggle("open"); });
     return el("section", { class: "share-card", id: "share-card", "aria-label": "What you can give the team" },
-      el("p", { class: "coll-eyebrow" }, "Give the team more to work with"), el("h3", {}, "What you can share"),
+      eyebrow, el("h3", {}, "What you can share"),
       el("ul", { class: "share-list" },
         row("talk", "Type or speak", "Plans, questions and changes. The team keeps the trip's brief up to date as you go.", "", null),
         row("photo", "A photo of a board or sign", "With the camera button. Read for that message, not kept.", "", null),
@@ -3285,7 +3287,7 @@
       ol.append(el("li", { class: "pending small share-prompt" }, "Your choices are saved on the trip. The planning team sees them, and everything decided after, once the trip is sent. ", btn));
     }
     ol.scrollTop = ol.scrollHeight;
-    lastThread = rows; paintRail(rows, false); paintResearch(); paintAlts();
+    lastThread = rows; paintRail(rows, false); paintResearch(); paintAlts(); sendExplored(rows);
     // The explore path: while the trip has no places yet and Mercury's last word offers no choices of its own.
     const ex = $("#explore-tiles");
     if (ex) {
@@ -4339,7 +4341,7 @@
     const seen = new Map();
     for (const x of pts) { const k = x.p.name + "|" + x.p.lat.toFixed(3) + "|" + x.p.lng.toFixed(3); if (!seen.has(k)) seen.set(k, []); seen.get(k).push(x); }
     appleStops = [...seen.values()].map((xs, i, all) => ({ id: "s" + i, p: xs[0].p, xs, booked: xs.every((x) => x.booked), ends: i === 0 || i === all.length - 1 }));
-    const msg = { type: "trip", dark: darkNow(), bottom: tsPad(),
+    const msg = { type: "trip", dark: darkNow(), bottom: tsPad(), explore: exploredOf(lastThread).map(({ id, name }) => ({ id, name })),
       stops: appleStops.map((s) => ({ id: s.id, name: String(s.p.name).split(",")[0], at: [s.p.lat, s.p.lng], booked: s.booked, ends: s.ends })),
       lines: lines.map((l) => ({ path: l.path.slice(0, 30).map((q) => [q.lat, q.lng]), by: l.by, booked: l.booked })) };
     tripFrameOn(box);
@@ -4358,7 +4360,7 @@
     const box = $("#trip-map"); if (!box || !current) return;
     appleStops = [];
     tripFrameOn(box);
-    tripFrame._msg = { type: "trip-brief", home: homeCity || "", dark: darkNow(), bottom: tsPad(), places: briefCities(current).slice(0, 12) };
+    tripFrame._msg = { type: "trip-brief", home: homeCity || "", dark: darkNow(), bottom: tsPad(), places: briefCities(current).slice(0, 12), explore: exploredOf(lastThread).map(({ id, name }) => ({ id, name })) };
     if (tripFrame._ready && tripFrame.contentWindow) tripFrame.contentWindow.postMessage(tripFrame._msg, location.origin);
     $("#trip-map-note").textContent = "Your home and the places in the brief. The trip's line comes with the plan.";
   }
@@ -4366,7 +4368,7 @@
   // The map fills the screen behind; the Trip tab is a sheet over it: the trip's name and dates, where it stands, then the
   // days, the team and the folds. Moving the map shrinks the sheet to its title; a tap or a drag on the handle opens it.
   // The sheet still swipes sideways to the trip's next section, as the tab did; the map stays.
-  let tsOn = false, tsHead = null, tsSheet = null;
+  let tsOn = false, tsHead = null, tsSheet = null, tsTab = "";
   const tsMarks = {};
   const tsOk = () => matchMedia("(max-width:720px)").matches && appleTripOn() && tabsOn;
   const TS_SIZES = ["small", "open", "tall"];
@@ -4389,7 +4391,10 @@
     const edit = el("button", { type: "button", class: "ts-edit" }, "Edit trip");
     edit.addEventListener("click", () => { tsSet("tall"); const b = $("#trip-edit-btn"); if (b) b.click(); });
     const top = el("div", { class: "ts-top" }, el("div", { class: "ts-t" }, title, meta), edit);
-    tsHead = el("div", { id: "ts-head", class: "ts-head", "data-size": "open" }, grab, top, el("div", { class: "ts-status" }));
+    tsHead = el("div", { id: "ts-head", class: "ts-head", "data-size": "open" }, grab, top, el("div", { class: "ts-chips" }));
+    // The chips follow the to-do card, the station and who's working.
+    { const mo = new MutationObserver(() => { if (tsOn) tsPaintHead(); });
+      for (const id of ["trip-todo", "trip-stage", "rail-working"]) { const n = $("#" + id); if (n) mo.observe(n, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] }); } }
     tsSheet = el("section", { id: "trip-sheet", class: "trip-sheet", "aria-label": "The trip" }, tsHead, el("div", { class: "ts-body" }));
     grab.addEventListener("click", () => { if (grab._dragged) { grab._dragged = false; return; } const s = tsSize(); tsSet(s === "small" ? "open" : s === "open" ? "tall" : "open"); });
     top.addEventListener("click", (e) => { if (!e.target.closest(".ts-edit") && tsSize() === "small") tsSet("open"); });
@@ -4412,17 +4417,23 @@
   function tsGive() { for (const [id, mk] of Object.entries(tsMarks)) { const n = $("#" + id); if (n && mk.parentNode) mk.replaceWith(n); delete tsMarks[id]; } }
   function tripSheetSync() {
     const det = $("#trip-detail"), pt = $("#panel-trip"), wrap = $("#trip-map-wrap");
-    const want = !!(current && det && !det.hidden && det.dataset.tab === "trip" && tsOk() && wrap && !wrap.hidden && tripFrame);
+    // Every section of the trip (his recording 30 Dec 18:09): the map stays behind as he moves between them.
+    const want = !!(current && det && !det.hidden && tsOk() && wrap && !wrap.hidden && tripFrame);
     if (want && typeof exFit === "function") exFit();
+    // Chat opens taller, so the conversation has room; the other sections open at the usual height.
+    const tab = det ? det.dataset.tab : "";
+    if (want && tsOn && tab !== tsTab) { tsTab = tab; if (tsSize() !== "small") tsSet(tab === "chat" ? "tall" : "open"); }
     if (want === tsOn) { if (want) { tsPaintHead(); tsSet(tsSize()); } return; }
+    tsTab = tab;
     tsOn = want;
     if (want) {
-      // The map stays where it is (moving a frame reloads it); everything else on the tab goes into the sheet.
-      // Only the handle and the title stay put at the top; where it stands scrolls with the rest.
-      const h = tsBuild(), body = tsSheet.querySelector(".ts-body"), st = body;
-      tsTake("trip-stage", st); tsTake("trip-todo", st); tsTake("trip-edit", st);
-      for (const id of ["itinerary", "work", "plan-fold", "trip-more"]) tsTake(id, body);
-      pt.append(tsSheet); det.classList.add("trip-sheet-on"); tsPaintHead(); tsSet("open");
+      // The map goes behind the page, out of the Trip section, so it stays on every section (it reloads once, here); the
+      // sections themselves go into the sheet, under one slim header. Only the handle, the title and the chips stay put.
+      const h = tsBuild(), body = tsSheet.querySelector(".ts-body"), main = det.querySelector(".trip-main");
+      if (main && !main.id) main.id = "trip-main";
+      tsTake("trip-map-wrap", det); tsTake("trip-edit", body); tsTake("trip-main", body);
+      det.append(tsSheet); det.classList.add("trip-sheet-on"); tsPaintHead(); tsSet(tab === "chat" ? "tall" : "open");
+      void pt;
     } else {
       tsGive(); if (tsSheet) tsSheet.remove(); det.classList.remove("trip-sheet-on");
     }
@@ -4434,6 +4445,18 @@
     const bp = (briefs[current.id] || {}).payload || {};
     tsHead.querySelector(".ts-title").textContent = current.title;
     tsHead.querySelector(".ts-meta").textContent = [tripDates(current), tripSubMeta(current, bp)].filter(Boolean).join(" · ");
+    // The chips: where it stands, what's to do (it opens the to-do card), and only the agents working now.
+    const stName = $("#trip-stage .st-name"), cnt = $("#trip-todo .todo-count"), todo = $("#trip-todo");
+    const todoOn = !!(todo && !todo.classList.contains("all-clear") && todo.querySelector(":scope > section:not([hidden])"));
+    const chips = tsHead.querySelector(".ts-chips");
+    const stFull = stName ? stName.textContent : "", st = el("span", { class: "ts-chip ts-st", title: stFull }, stFull.split(" · ")[0]);
+    const td = todoOn ? el("button", { type: "button", class: "ts-chip ts-todo", "aria-expanded": String(!!todo.open) }, (cnt ? cnt.textContent : "To do") + " ›") : "";
+    if (td) td.addEventListener("click", () => { todo.open = !todo.open; todo.classList.toggle("ts-shown", todo.open); if (todo.open) { if (tsSize() === "small") tsSet("open"); todo.scrollIntoView({ block: "nearest", behavior: "smooth" }); } tsPaintHead(); });
+    const faces = el("button", { type: "button", class: "ts-faces", "aria-label": "Your team: who's working now" });
+    for (const m of $$("#rail-working .mate").slice(0, 4)) { const f = el("span", { class: "ts-face" }); const sv = m.querySelector("svg"); if (sv) f.append(sv.cloneNode(true)); faces.append(f); }
+    faces.append(el("span", { class: "ts-faces-t" }, "working"));
+    faces.addEventListener("click", () => { const b = $(".tabs [data-tab=team]"); if (b) b.click(); });
+    chips.replaceChildren(...[st, td, faces].filter(Boolean));
   }
   { const det = $("#trip-detail"); if (det) new MutationObserver(() => tripSheetSync()).observe(det, { attributes: true, attributeFilter: ["hidden", "data-tab"] }); }
   addEventListener("resize", () => tripSheetSync());
@@ -4445,7 +4468,55 @@
     if (d.type === "pick") tripPick(d.id);
     if (d.type === "map-move" && tsOn && tsSize() !== "small") tsSet("small");
   });
+  // ---- Places being explored (his pick A, 30 Dec 18:17; notice v20) ----
+  // The team marks the places it suggests (kept with its message); those not yet in the plan or the brief, and not dropped
+  // on this device, show on the trip's map hollow, as being explored. Dropping one only hides it here; the chat keeps it.
+  let tripExplored = [];
+  const dropKey = () => "sd-drop-" + (current ? current.id : "");
+  function droppedSet() { try { return new Set(JSON.parse(localStorage.getItem(dropKey()) || "[]")); } catch (_) { return new Set(); } }
+  const placeKey = (n) => foldName(String(n || "").split(",")[0]);
+  function exploredOf(rows) {
+    if (!noticeAtLeast(20) || !current) return [];
+    // A place already in the plan or the brief isn't "being explored": "Stockholm" matches the plan's "Stockholm Central".
+    const known = [...appleStops.map((x) => placeKey(x.p.name)), ...briefCities(current).map(placeKey)].filter(Boolean);
+    const skip = new Set(droppedSet());
+    const inPlan = (k) => known.some((n) => n === k || n.startsWith(k + " ") || k.startsWith(n + " "));
+    const out = [], seen = new Set();
+    for (const m of [...(rows || [])].reverse()) {
+      const ps = m && m.payload && m.kind !== "proposal" && m.kind !== "user" && Array.isArray(m.payload.places) ? m.payload.places : [];
+      for (const n of ps) { const k = placeKey(n); if (!k || seen.has(k) || skip.has(k) || inPlan(k)) continue; seen.add(k);
+        out.push({ id: "x" + out.length, name: String(n).slice(0, 80), key: k, msg: m.id, agent: m.agent, at: m.created_at }); }
+      if (out.length >= 8) break;
+    }
+    return out.slice(0, 8);
+  }
+  function sendExplored(rows) {
+    const next = exploredOf(rows), was = tripExplored.map((x) => x.key).join("|");
+    tripExplored = next;
+    if (!tripFrame || !tripFrame._msg || next.map((x) => x.key).join("|") === was) return;
+    tripFrame._msg.explore = next.map(({ id, name }) => ({ id, name }));
+    if (tripFrame._ready && tripFrame.contentWindow) tripFrame.contentWindow.postMessage(tripFrame._msg, location.origin);
+  }
+  function explorePick(x) {
+    const T = window.TravelTeam, tm = T && T.TEAM.find((m) => m.key === x.agent);
+    const day = x.at ? new Date(x.at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+    const toChat = () => { const b = $("#tab-chat"); if (b) b.click(); };
+    const show = el("button", { type: "button", class: "ts-pick-go" }, "Show in chat");
+    show.addEventListener("click", () => { toChat(); journeyOpen.add(current.id); loadThread().then(() => {
+      const li = $('#thread li[data-id="' + CSS.escape(x.msg) + '"]'); if (li) { li.scrollIntoView({ block: "center", behavior: "smooth" }); li.classList.add("flash"); setTimeout(() => li.classList.remove("flash"), 1600); } }); });
+    const plan = el("button", { type: "button", class: "ts-pick-alt" }, "Make it the plan");
+    plan.addEventListener("click", () => { toChat(); const t = $("#talk-text"); if (t) { t.value = "Let's make " + x.name + " part of the plan."; t.focus(); } });
+    const drop = el("button", { type: "button", class: "ts-pick-alt" }, "Drop it");
+    drop.addEventListener("click", () => { const d = droppedSet(); d.add(x.key); try { localStorage.setItem(dropKey(), JSON.stringify([...d])); } catch (_) { /* storage off */ } card.remove(); sendExplored(lastThread); });
+    const card = el("section", { class: "ts-pick", id: "ts-pick", "aria-label": "A place being explored" },
+      el("p", { class: "ts-pick-k" }, "Being explored"), el("strong", {}, x.name),
+      el("p", { class: "small" }, (tm ? tm.name : "The team") + " suggested it in the chat" + (day ? ", " + day : "") + ". Not decided."), el("div", { class: "ts-pick-row" }, show, plan, drop));
+    const old = $("#ts-pick"); if (old) old.remove();
+    const body = tsSheet && tsSheet.querySelector(".ts-body"); if (body) { body.prepend(card); tsSheet.scrollTop = 0; if (tsSize() === "small") tsSet("open"); }
+    else { const box = $("#trip-map-pick"); if (box) { box.replaceChildren(...card.childNodes); box.hidden = false; } }
+  }
   function tripPick(id) {
+    if (/^x\d+$/.test(id)) { const x = tripExplored.find((e) => e.id === id); if (x) explorePick(x); return; }
     const s = appleStops.find((x) => x.id === id), box = $("#trip-map-pick"); if (!s || !box) return;
     const p = s.p;
     box.replaceChildren(el("strong", {}, p.name), ...s.xs.map((x) => el("div", { class: "small" }, x.g.title + " · " + (x.booked ? "Booked" : "Tentative"))),
