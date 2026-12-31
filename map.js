@@ -98,10 +98,12 @@
     if (label) { const t = document.createElement("span"); t.className = "st-label"; t.textContent = label; d.appendChild(t); }
     return d;
   };
-  async function findCity(name) {
+  // With a country (the brief's, 30 Dec), only a result in that country counts ("Snow monkey park" had landed in America).
+  async function findCity(name, cc) {
     try {
       const r = await new mk.Search({ includePointsOfInterest: false }).search(String(name));
-      const h = r && r.places && r.places[0];
+      const ps = (r && r.places) || [];
+      const h = cc ? ps.find((x) => String(x.countryCode || "").toUpperCase() === cc) : ps[0];
       return h && h.coordinate ? h.coordinate : null;
     } catch (_) { return null; }
   }
@@ -139,7 +141,7 @@
     const home = d.home ? await findCity(d.home) : null;
     const missing = [], CM = mk.Annotation && mk.Annotation.CollisionMode;
     for (const s of d.stops) {
-      const at = (s.at ? await findStation(s.at) : null) || await findCity(s.name);
+      const at = (s.at ? await findStation(s.at) : null) || await findCity(s.q || s.name, s.cc || "");
       if (!at) { missing.push(s.id); continue; }
       const pill = s.kind === "train";
       const el = pill ? pillEl(s.label, s.title || s.name) : stationEl(s.label || s.name, s.kind === "saved" ? "st-saved" : s.kind === "explore" ? "st-explore" : "");
@@ -270,7 +272,9 @@
       document.body.classList.add("explore"); pickable();
       explore({ here: null, home: d.home ? String(d.home).slice(0, 80) : "", dark: d.dark === true, bottom: Number(d.bottom) > 0 ? Math.min(560, Number(d.bottom)) : 0, left: 0, keep: false,
         homeEdge: true,
-        stops: d.places.slice(0, 12).map((n, i) => ({ id: "b" + i, name: String(n).slice(0, 80), kind: "trip", label: String(n).split(",")[0].slice(0, 40), title: String(n).slice(0, 60), at: "", minutes: 0 }))
+        stops: d.places.slice(0, 12).map((p, i) => { const o = typeof p === "string" ? { name: p } : (p || {}), n = String(o.name || "").slice(0, 80);
+            const cc = /^[A-Z]{2}$/.test(String(o.cc || "")) ? String(o.cc) : "", region = o.region ? String(o.region).slice(0, 60) : "";
+            return { id: "b" + i, name: n, q: [n, region].filter(Boolean).join(", "), cc, kind: "trip", label: n.split(",")[0].slice(0, 40), title: n.slice(0, 60), at: "", minutes: 0 }; }).filter((x) => x.name)
           .concat(noticeOk(20) ? exploreOf(d.explore).map((x) => ({ id: x.id, name: x.name, kind: "explore", label: x.label, title: x.name, at: "", minutes: 0 })) : []) });
     }
     if (d && d.type === "dest" && typeof d.name === "string") {

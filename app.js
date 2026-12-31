@@ -3287,7 +3287,9 @@
       ol.append(el("li", { class: "pending small share-prompt" }, "Your choices are saved on the trip. The planning team sees them, and everything decided after, once the trip is sent. ", btn));
     }
     ol.scrollTop = ol.scrollHeight;
-    lastThread = rows; paintRail(rows, false); paintResearch(); paintAlts(); sendExplored(rows);
+    lastThread = rows; paintRail(rows, false); paintResearch(); paintAlts(); sendExplored(rows); paintStayCards();
+    if (tsPeek) { const r = rows.filter((m) => m.kind !== "user" && m.kind !== "proposal" && m.kind !== "handoff" && Date.parse(m.created_at) >= tsPeek.after).pop();
+      if (r) { const T = window.TravelTeam, tm = T && T.TEAM.find((x) => x.key === r.agent); paintPeek((tm ? tm.name + ": " : "") + String(r.body).replace(/\s+/g, " ").slice(0, 110) + (String(r.body).length > 110 ? "…" : "")); tsPeek = null; } }
     // The explore path: while the trip has no places yet and Mercury's last word offers no choices of its own.
     const ex = $("#explore-tiles");
     if (ex) {
@@ -4228,6 +4230,38 @@
     const names = LIVE_TEAM.map((k) => (T.TEAM.find((x) => x.key === k) || {}).name).filter(Boolean);
     t.value = m.name + ", " + t.value.replace(new RegExp("^(" + names.join("|") + "), ?"), ""); t.focus();
   }
+  // Vesta's picks on Lodging (boards 36, 38; his picks 30 Dec 19:35): her research cards from the chat, each in one of
+  // three states: being checked (greyed: the guides searched, no live price yet), checked (a live, dated price and a Book
+  // link) and your pick. Hotels she only names in the chat never show here (D-425 stands, his answer the same evening).
+  function paintStayCards() {
+    const host = $("#panel-stays"); if (!host) return;
+    const seen = new Set(), picks = [];
+    for (const m of [...(lastThread || [])].reverse()) {
+      const p = m.payload || {};
+      if (m.kind !== "proposal" || p.type !== "book" || p.from !== "team" || (p.by !== "stay" && m.agent !== "stay")) continue;
+      const k = String(p.leg || "").toLowerCase(); if (!k || seen.has(k)) continue; seen.add(k); picks.push(m);
+    }
+    let box = $("#stay-picks");
+    if (!picks.length) { if (box) box.remove(); return; }
+    if (!box || !host.contains(box)) { if (box) box.remove(); box = el("section", { id: "stay-picks", class: "stay-picks", "aria-label": "Vesta's picks" }); const ask = host.querySelector(".ask-corner"); if (ask) ask.before(box); else host.append(box); }
+    const day = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
+    box.replaceChildren(el("h3", {}, "Vesta's picks"), el("p", { class: "muted small" }, "From her searches of the hotel guides. Greyed means the price isn't confirmed yet."),
+      ...picks.slice(0, 8).map((m) => {
+        const p = m.payload, part = String(p.part || "").toLowerCase(), picked = !!part && (partChosen.get(part) || "").toLowerCase() === String(p.leg).toLowerCase();
+        const priced = /^Book:/.test(String(p.label || "")), state = picked ? "picked" : priced ? "checked" : "checking";
+        const kicker = { picked: "Your pick · tentative", checked: "Checked by Vesta · " + day(m.created_at), checking: "Guides searched · price not confirmed" }[state];
+        const btns = [];
+        if (state !== "checking" && p.url) btns.push(extLink(p.url, "Book", "stay-book"));
+        if (state === "checked") { const b = el("button", { type: "button", class: "stay-alt" }, "Pick this"); b.addEventListener("click", () => askAbout("stay", "Vesta, let's go with " + p.leg + ".")); btns.push(b); }
+        const a = el("button", { type: "button", class: "stay-alt" }, state === "checking" ? "Ask Vesta to price it" : "Ask Vesta");
+        a.addEventListener("click", () => askAbout("stay", state === "checking" ? "Vesta, can you price " + p.leg + " for our dates?" : "Vesta, about " + p.leg + ": ")); btns.push(a);
+        return el("article", { class: "stay-card st-" + state, "data-leg": p.leg },
+          el("p", { class: "stay-k" }, kicker), el("strong", {}, p.leg),
+          el("p", { class: "small stay-sub" }, String(m.body || "").split(/(?<=[.!?])\s/)[0].slice(0, 140)),
+          el("p", { class: "small stay-price" }, priced ? String(p.label).replace(/^Book: /, "") : (p.price_why ? "No live price: " + String(p.price_why).slice(0, 120) : "No live price yet")),
+          el("div", { class: "stay-row" }, ...btns));
+      }));
+  }
   let kindLegs = [];
   function paintKinds(legs) {
     kindLegs = legs || []; if (!tabsOn) return;
@@ -4279,6 +4313,8 @@
       P.replaceChildren(...kids, ...(placeSecs[k] && (k !== "culture" || seg.places) ? [placeSecs[k]] : []));
     }
     if (typeof paintAlts === "function" && lastThread) paintAlts();
+    if (typeof paintStayCards === "function") paintStayCards();
+    if (typeof tsAskPaint === "function") tsAskPaint();
   }
   // The storybook map (D-591), over the plain map: drawn from the same parts' places; a city circle flies the map below
   // to that city. Re-drawn only when the places or the trip's name change.
@@ -4360,7 +4396,10 @@
     const box = $("#trip-map"); if (!box || !current) return;
     appleStops = [];
     tripFrameOn(box);
-    tripFrame._msg = { type: "trip-brief", home: homeCity || "", dark: darkNow(), bottom: tsPad(), places: briefCities(current).slice(0, 12), explore: exploredOf(lastThread).map(({ id, name }) => ({ id, name })) };
+    // Each place with its region and country from the brief, so Apple's search finds the right one (30 Dec 19:28).
+    const bp = (briefs[current.id] || {}).payload || {};
+    const stops = (Array.isArray(bp.stops) && bp.stops.length || Array.isArray(bp.places) && bp.places.length) ? stopsOf(bp).filter((x) => x && x.name) : [];
+    tripFrame._msg = { type: "trip-brief", home: homeCity || "", dark: darkNow(), bottom: tsPad(), places: stops.slice(0, 12).map((x) => ({ name: String(x.name), region: x.region || "", cc: x.cc || "" })), explore: exploredOf(lastThread).map(({ id, name }) => ({ id, name })) };
     if (tripFrame._ready && tripFrame.contentWindow) tripFrame.contentWindow.postMessage(tripFrame._msg, location.origin);
     $("#trip-map-note").textContent = "Your home and the places in the brief. The trip's line comes with the plan.";
   }
@@ -4368,7 +4407,29 @@
   // The map fills the screen behind; the Trip tab is a sheet over it: the trip's name and dates, where it stands, then the
   // days, the team and the folds. Moving the map shrinks the sheet to its title; a tap or a drag on the handle opens it.
   // The sheet still swipes sideways to the trip's next section, as the tab did; the map stays.
-  let tsOn = false, tsHead = null, tsSheet = null, tsTab = "";
+  let tsOn = false, tsHead = null, tsSheet = null, tsTab = "", tsPeek = null;
+  function paintPeek(text) {
+    const p = $("#ts-peek"); if (!p) return;
+    if (!text) { p.hidden = true; p.replaceChildren(); return; }
+    const open = el("button", { type: "button", class: "linkish" }, "Open in Chat"); open.addEventListener("click", () => { const b = $("#tab-chat"); if (b) b.click(); paintPeek(""); });
+    const x = el("button", { type: "button", class: "linkish", "aria-label": "Close" }, "×"); x.addEventListener("click", () => paintPeek(""));
+    p.replaceChildren(el("span", { class: "ts-peek-t" }, text), open, x); p.hidden = false;
+  }
+  // Which teammate a section's box speaks to: the section's own Ask button names them.
+  function tsAskPaint() {
+    const f = $("#ts-ask"); if (!f) return;
+    const det = $("#trip-detail"), tab = det ? det.dataset.tab : "";
+    const b = tab && tab !== "chat" ? $("#panel-" + tab + " .ask-corner .ask-bubble") : null;
+    const T = window.TravelTeam, m = b && T && T.TEAM.find((x) => x.key === b.dataset.agent);
+    f.hidden = !m; if (!m) return;
+    f.dataset.agent = m.key; $("#ts-ask-text").placeholder = "Ask " + m.name + "…";
+  }
+  // Fill the box with a question about one card (his pick C): nothing is sent until he taps Send.
+  function askAbout(agent, text) {
+    const f = $("#ts-ask");
+    if (f && !f.hidden && tsOn) { const i = $("#ts-ask-text"); i.value = text; i.focus(); return; }
+    askMate(agent); const t = $("#talk-text"); if (t) t.value = text;
+  }
   const tsMarks = {};
   const tsOk = () => matchMedia("(max-width:720px)").matches && appleTripOn() && tabsOn;
   const TS_SIZES = ["small", "open", "tall"];
@@ -4395,7 +4456,15 @@
     // The chips follow the to-do card, the station and who's working.
     { const mo = new MutationObserver(() => { if (tsOn) tsPaintHead(); });
       for (const id of ["trip-todo", "trip-stage", "rail-working"]) { const n = $("#" + id); if (n) mo.observe(n, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] }); } }
-    tsSheet = el("section", { id: "trip-sheet", class: "trip-sheet", "aria-label": "The trip" }, tsHead, el("div", { class: "ts-body" }));
+    // The chat box on every section (his pick A, 30 Dec 19:35): addressed to the section's teammate; the reply goes in the
+    // one chat and shows here as a line with Open in Chat.
+    const askIn = el("input", { type: "text", id: "ts-ask-text", maxlength: "1000", autocomplete: "off", enterkeyhint: "send", "aria-label": "Ask the team" });
+    const askF = el("form", { class: "ts-ask", id: "ts-ask", hidden: "" }, el("div", { class: "ts-peek", id: "ts-peek", hidden: "" }), el("div", { class: "ts-ask-row" }, askIn, el("button", { type: "submit" }, "Send")));
+    askF.addEventListener("submit", (e) => { e.preventDefault(); const t = askIn.value.trim(); if (!t) return;
+      const T = window.TravelTeam, m = T && T.TEAM.find((x) => x.key === askF.dataset.agent), names = LIVE_TEAM.map((k) => (T && T.TEAM.find((x) => x.key === k) || {}).name).filter(Boolean);
+      const said = m && !new RegExp("^(" + names.join("|") + ")\\b", "i").test(t) ? m.name + ", " + t : t;
+      askIn.value = ""; tsPeek = { after: Date.now() - 2000, agent: askF.dataset.agent || "" }; paintPeek("Sent. " + (m ? m.name : "The team") + " is on it…"); sendTalk(said); });
+    tsSheet = el("section", { id: "trip-sheet", class: "trip-sheet", "aria-label": "The trip" }, tsHead, el("div", { class: "ts-body" }), askF);
     grab.addEventListener("click", () => { if (grab._dragged) { grab._dragged = false; return; } const s = tsSize(); tsSet(s === "small" ? "open" : s === "open" ? "tall" : "open"); });
     top.addEventListener("click", (e) => { if (!e.target.closest(".ts-edit") && tsSize() === "small") tsSet("open"); });
     // Up and down on the handle or the title resizes the sheet; it snaps to the nearest size.
@@ -4423,7 +4492,7 @@
     // Chat opens taller, so the conversation has room; the other sections open at the usual height.
     const tab = det ? det.dataset.tab : "";
     if (want && tsOn && tab !== tsTab) { tsTab = tab; if (tsSize() !== "small") tsSet(tab === "chat" ? "tall" : "open"); }
-    if (want === tsOn) { if (want) { tsPaintHead(); tsSet(tsSize()); } return; }
+    if (want === tsOn) { if (want) { tsPaintHead(); tsSet(tsSize()); tsAskPaint(); } return; }
     tsTab = tab;
     tsOn = want;
     if (want) {
@@ -4432,7 +4501,7 @@
       const h = tsBuild(), body = tsSheet.querySelector(".ts-body"), main = det.querySelector(".trip-main");
       if (main && !main.id) main.id = "trip-main";
       tsTake("trip-map-wrap", det); tsTake("trip-edit", body); tsTake("trip-main", body);
-      det.append(tsSheet); det.classList.add("trip-sheet-on"); tsPaintHead(); tsSet(tab === "chat" ? "tall" : "open");
+      det.append(tsSheet); det.classList.add("trip-sheet-on"); tsPaintHead(); tsSet(tab === "chat" ? "tall" : "open"); tsAskPaint();
       void pt;
     } else {
       tsGive(); if (tsSheet) tsSheet.remove(); det.classList.remove("trip-sheet-on");

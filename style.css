@@ -2564,3 +2564,29 @@ button.ts-chip{cursor:pointer}
 .ts-pick-alt{border:1.5px solid var(--rule);background:var(--surface);color:var(--ink)}
 /* The sheet is the backdrop behind the bar here; the bar's own floor would cover the chat box (30 Dec). */
 body:has(#trip-detail.trip-sheet-on:not([hidden])) .bb-floor{display:none}
+
+/* The box on every section (his pick A, 30 Dec 19:35): pinned above the bar in the sheet; the floating Ask pills step aside. */
+#trip-detail.trip-sheet-on .ask-corner{display:none}
+.ts-ask{display:none}
+#trip-detail.trip-sheet-on .ts-ask:not([hidden]){display:block;position:sticky;bottom:4px;z-index:3;margin:8px -16px 0;padding:8px 16px;background:var(--bg);border-top:1px solid var(--rule)}
+.ts-ask-row{display:flex;gap:8px}
+.ts-ask-row input{flex:1;min-width:0;min-height:44px;border-radius:22px;border:1.5px solid var(--ink);background:var(--surface);color:var(--ink);padding:0 16px;font:600 1rem var(--sans)}
+.ts-ask-row button{min-height:44px;padding:0 16px;border-radius:22px;border:0;background:var(--ink);color:var(--bg);font:800 .9rem var(--sans)}
+.ts-peek{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--purple) 12%,var(--surface));font-size:.82rem}
+.ts-peek[hidden]{display:none}
+.ts-peek-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Vesta's picks: three states (board 38, leads left out) */
+.stay-picks h3{margin:4px 0 2px}
+.stay-card{border:1px solid var(--rule);border-radius:14px;padding:10px 12px;margin:0 0 10px;background:var(--surface)}
+.stay-card.st-checking{border:1.5px dashed var(--rule);background:color-mix(in srgb,var(--ink) 4%,var(--bg))}
+.stay-card.st-checking strong,.stay-card.st-checking .stay-price{color:var(--muted)}
+.stay-card.st-picked{border:2px solid var(--red)}
+.stay-k{margin:0;font:800 .68rem var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--red)}
+.stay-card.st-checking .stay-k{color:var(--muted)}
+.stay-card strong{display:block;font-size:1rem;margin:2px 0}
+.stay-sub{margin:0 0 4px;color:var(--muted)}
+.stay-price{margin:0 0 8px;font-weight:700}
+.stay-row{display:flex;gap:8px;flex-wrap:wrap}
+.stay-row a.stay-book{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:18px;background:var(--ink);color:var(--bg);font:800 .8rem var(--sans);text-decoration:none}
+.stay-alt{min-height:36px;padding:0 12px;border-radius:18px;border:1.5px solid var(--rule);background:var(--surface);color:var(--ink);font:800 .8rem var(--sans);cursor:pointer}
+#trip-detail.trip-sheet-on .trip-sheet{scroll-padding-top:150px;scroll-padding-bottom:calc(var(--ex-bar,100px) + 76px)}
