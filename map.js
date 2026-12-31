@@ -90,13 +90,21 @@
   // per place with its time by train; tapped, it turns black and names the place. Places close together gather into
   // one "3 places" pill that opens them. Home is a capsule station. A place with a station of its own (Rhinecliff for
   // Rhinebeck) is put at the station. Only place names go to Apple's search; nothing comes back but an id on a tap.
+  // Each pill now names its place and points to it (his ask 30 Dec 23:50, "more clearly marked"; his pick: pin with name):
+  // the element is a dot on the exact spot, the pill sits above it on a short tail. Groups keep the range and the count.
   const pillEl = (time, name, cls, count) => {
+    const w = document.createElement("div"); w.className = "pin" + (cls ? " " + cls : "");
     const d = document.createElement("div"); d.className = "pill" + (cls ? " " + cls : "");
+    const tail = document.createElement("span"); tail.className = "pin-tail"; tail.setAttribute("aria-hidden", "true");
+    w.append(d, tail);
     const t = document.createElement("span"); t.className = "pill-t"; t.textContent = time; d.appendChild(t);
     if (count) { const c = document.createElement("span"); c.className = "pill-c"; c.textContent = String(count); d.appendChild(c); }
-    if (name) { const n = document.createElement("span"); n.className = "pill-n"; n.textContent = name; d.prepend(n); }
-    return d;
+    if (name) { const n = document.createElement("span"); n.className = "pill-n"; n.textContent = String(name).split(",")[0].slice(0, 40); d.prepend(n); }
+    return w;
   };
+  // Every marker's dot sits on its spot (30 Dec 23:50). Apple anchors an element at its bottom centre, and an offset of
+  // minus half the dot's height moves that anchor up to the dot's centre (Apple's ImageAnnotation example: (0, -16) for a
+  // 32-pixel image). The offsets had been positive, which lifted each dot a dot's height above its place.
   const stationEl = (label, cls) => {
     const d = document.createElement("div"); d.className = "st " + (cls || "");
     const dot = document.createElement("span"); dot.className = "st-dot"; d.appendChild(dot);
@@ -165,15 +173,15 @@
       if (!at) { missing.push(s.id); continue; }
       const pill = s.kind === "train";
       const el = pill ? pillEl(s.label, s.title || s.name) : stationEl(s.label || s.name, s.kind === "saved" ? "st-saved" : s.kind === "explore" ? "st-explore" : "");
-      const a = new mk.Annotation(at, () => el, { title: s.name, anchorOffset: new DOMPoint(0, pill ? 18 : 7),
+      const a = new mk.Annotation(at, () => el, { title: s.name, anchorOffset: new DOMPoint(0, pill ? -5 : -7),
         clusteringIdentifier: pill ? "places" : null, ...(CM ? { collisionMode: CM.Circle } : {}), displayPriority: 750 });
       a.data = { id: s.id, minutes: s.minutes || 0 }; a._el = el; byId[s.id] = a;
       if (a.addEventListener) { a.addEventListener("select", () => el.classList.add("on")); a.addEventListener("deselect", () => el.classList.remove("on")); }
       shown.push(a);
     }
     const items = shown.slice();
-    if (d.here) { const y = new mk.Annotation(new mk.Coordinate(d.here[0], d.here[1]), () => stationEl("You", "st-you"), { title: "You", anchorOffset: new DOMPoint(0, 10), enabled: false, displayPriority: 1000 }); y.data = { here: true }; shown.push(y); }
-    if (home) { const h = new mk.Annotation(home, () => stationEl("Home", "st-home"), { title: "Home", anchorOffset: new DOMPoint(0, 10), enabled: false, displayPriority: 1000 }); h.data = { home: true }; shown.push(h); }
+    if (d.here) { const y = new mk.Annotation(new mk.Coordinate(d.here[0], d.here[1]), () => stationEl("You", "st-you"), { title: "You", anchorOffset: new DOMPoint(0, -9), enabled: false, displayPriority: 1000 }); y.data = { here: true }; shown.push(y); }
+    if (home) { const h = new mk.Annotation(home, () => stationEl("Home", "st-home"), { title: "Home", anchorOffset: new DOMPoint(0, -10), enabled: false, displayPriority: 1000 }); h.data = { home: true }; shown.push(h); }
     // A change of way keeps the view when some of the new pins are already in it (his recording 30 Dec: it re-zoomed on
     // every swipe); otherwise it moves to them, smoothly.
     const keep = d.keep && inView(items.length ? items : shown);
@@ -210,7 +218,7 @@
     if (lines.length) map.addOverlays(lines);
     for (const s of d.stops) {
       const el = stationEl(s.name, "st-trip" + (s.booked ? " st-booked" : s.picked ? " st-picked" : "") + (s.ends ? " st-end" : ""));
-      const a = new mk.Annotation(C(s.at), () => el, { title: s.name, anchorOffset: new DOMPoint(0, 7), displayPriority: s.ends ? 1000 : 750 });
+      const a = new mk.Annotation(C(s.at), () => el, { title: s.name, anchorOffset: new DOMPoint(0, s.ends ? -8 : -7), displayPriority: s.ends ? 1000 : 750 });
       a.data = { id: s.id }; a._el = el; byId[s.id] = a;
       if (a.addEventListener) { a.addEventListener("select", () => el.classList.add("on")); a.addEventListener("deselect", () => el.classList.remove("on")); }
       shown.push(a);
@@ -219,7 +227,7 @@
     if (Array.isArray(d.explore) && d.explore.length && noticeOk(20)) for (const x of d.explore) {
       const at = await findCity(x.name, "", true); if (gen !== drawGen) return; if (!at) continue;
       const el = stationEl(x.label, "st-explore");
-      const a = new mk.Annotation(at, () => el, { title: x.name, anchorOffset: new DOMPoint(0, 7), displayPriority: 700 });
+      const a = new mk.Annotation(at, () => el, { title: x.name, anchorOffset: new DOMPoint(0, -7), displayPriority: 700 });
       a.data = { id: x.id }; a._el = el; byId[x.id] = a;
       if (a.addEventListener) { a.addEventListener("select", () => el.classList.add("on")); a.addEventListener("deselect", () => el.classList.remove("on")); }
       shown.push(a);
@@ -238,7 +246,7 @@
     map.annotationForCluster = (c) => {
       const ms = (c.memberAnnotations || []).map((x) => x.data && x.data.minutes).filter((x) => x > 0).sort((a, b) => a - b), n = (c.memberAnnotations || []).length;
       const range = ms.length ? (ms[0] === ms[ms.length - 1] ? hm(ms[0]) : hm(ms[0]) + "–" + hm(ms[ms.length - 1])) : n + " places";
-      const a = new mk.Annotation(c.coordinate, () => pillEl(range, "", "pill-cluster", n), { title: n + " places", anchorOffset: new DOMPoint(0, 18) });
+      const a = new mk.Annotation(c.coordinate, () => pillEl(range, "", "pill-cluster", n), { title: n + " places", anchorOffset: new DOMPoint(0, -5) });
       a.data = { cluster: true }; return a;
     };
   }
@@ -253,10 +261,10 @@
     const to = await findCity(d.name);
     if (gen !== drawGen) return;
     if (!to) { tell({ type: "dest-missing", name: d.name }); return; }
-    const a = new mk.Annotation(to, () => stationEl(d.name.split(",")[0], "st-trip st-end"), { title: d.name, anchorOffset: new DOMPoint(0, 7), displayPriority: 1000 });
+    const a = new mk.Annotation(to, () => stationEl(d.name.split(",")[0], "st-trip st-end"), { title: d.name, anchorOffset: new DOMPoint(0, -8), displayPriority: 1000 });
     shown.push(a);
     if (from) {
-      const f = new mk.Annotation(from, () => stationEl(d.here ? "You" : "Home", d.here ? "st-you" : "st-home"), { title: "From", anchorOffset: new DOMPoint(0, 10), enabled: false, displayPriority: 1000 });
+      const f = new mk.Annotation(from, () => stationEl(d.here ? "You" : "Home", d.here ? "st-you" : "st-home"), { title: "From", anchorOffset: new DOMPoint(0, d.here ? -9 : -10), enabled: false, displayPriority: 1000 });
       shown.push(f);
       if (mk.PolylineOverlay && mk.Style) map.addOverlays([new mk.PolylineOverlay([from, to], { style: new mk.Style({ strokeColor: "#d6452f", lineWidth: 6, lineCap: "round", strokeOpacity: 0.95 }) })]);
     }

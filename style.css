@@ -2336,6 +2336,15 @@ li.card.binder .leg-foot:not(:has(>:not([hidden]):not(.planned-mark))){border-to
   .bottom-bar.has-subs button[data-go]{padding-top:16px}
   .bottom-bar .bb-subs{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;position:relative;z-index:1;--sc:var(--ac, var(--yellow))}
   .bottom-bar .bb-subs[hidden]{display:none}
+  /* Sub-tabs above the line, titles below it (his ask 30 Dec 23:50): the open tab's own name ("Explore", "‹ All trips") sits
+     under the line with the other tabs' names, and its stations' names go above their stops. */
+  .bottom-bar .bb-cap{order:2}
+  .bottom-bar .bb-stations .bb-sl{order:-1;height:2.2em;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;max-width:100%}
+  /* two lines of names above the line: the line, the stops and the other tabs move down to match */
+  .bottom-bar.has-subs .bb-track{top:45px!important}
+  .bottom-bar.has-subs button[data-go]{padding-top:28px!important}
+  .bottom-bar .bb-subs::before{top:38px!important}
+  .bottom-bar .bb-step{top:auto!important;bottom:0;min-height:0!important;height:22px!important}
   .bottom-bar .bb-cap{display:block;flex:none;align-self:stretch;min-height:0;padding:3px 8px 0;border:0;background:none;color:var(--ink);font:800 .62rem/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
   .bottom-bar .bb-stations{display:flex;overflow-x:auto;scrollbar-width:none;position:relative;-webkit-overflow-scrolling:touch}
   .bottom-bar .bb-stations::-webkit-scrollbar{display:none}

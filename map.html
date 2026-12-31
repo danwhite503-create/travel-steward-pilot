@@ -16,15 +16,21 @@
   /* Explore, Airbnb-style (board 17): time pills, the tapped one black; home a capsule station; cities as dots. */
   body.explore #msg { color: #8e8e93; }
   body.explore.dark { background: #1c1c1e; }
+  /* The pin (30 Dec 23:50): a 10px dot on the spot, which is the element itself, and the pill above it on a tail. */
+  .pin { position: relative; width: 10px; height: 10px; box-sizing: border-box; border-radius: 5px; background: #d6452f; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); cursor: pointer; }
+  .pin .pill { position: absolute; left: 50%; bottom: calc(100% + 7px); }
+  .pin-tail { position: absolute; left: 50%; bottom: calc(100% + 1px); width: 0; height: 0; transform: translateX(-50%); border: 6px solid transparent; border-bottom: 0; border-top-color: #fff; }
+  .pin.on { background: #0b0b0c; z-index: 2; } .pin.on .pin-tail, .pin.pill-cluster .pin-tail { border-top-color: #0b0b0c; }
+  .pin.pill-cluster { background: #0b0b0c; }
+  body.dark .pin.on .pin-tail, body.dark .pin.pill-cluster .pin-tail { border-top-color: #fff; } body.dark .pin.on, body.dark .pin.pill-cluster { background: #fff; border-color: #0b0b0c; }
   .pill { position: relative; cursor: pointer; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 5px; font: 800 12px/1 -apple-system, system-ui, sans-serif; color: #0b0b0c; background: #fff; border-radius: 999px; padding: 6px 9px; box-shadow: 0 1px 2px rgba(0,0,0,.18), 0 4px 12px rgba(22,24,29,.22); white-space: nowrap; transition: transform .12s, background .12s; }
-  .pill-n { display: none; font-weight: 600; }
-  .pill.on { background: #0b0b0c; color: #fff; transform: translateX(-50%) scale(1.06); z-index: 2; }
-  .pill.on .pill-n { display: inline; }
+  .pill-n { font-weight: 600; }
+  .pin.on .pill { background: #0b0b0c; color: #fff; transform: translateX(-50%) scale(1.06); z-index: 2; }
   .pill-cluster { background: #0b0b0c; color: #fff; }
   .pill-c { display: inline-grid; place-items: center; min-width: 16px; height: 16px; border-radius: 8px; background: #fff; color: #0b0b0c; font-size: 10px; }
   body.dark .pill-cluster { background: #fff; color: #0b0b0c; } body.dark .pill-c { background: #0b0b0c; color: #fff; }
   body.dark .pill { box-shadow: 0 1px 2px rgba(0,0,0,.5), 0 4px 12px rgba(0,0,0,.45); }
-  body.dark .pill.on { background: #fff; color: #0b0b0c; }
+  body.dark .pin.on .pill { background: #fff; color: #0b0b0c; }
   .st { position: relative; cursor: pointer; }
   .st-dot { display: block; width: 14px; height: 14px; box-sizing: border-box; border-radius: 7px; border: 3px solid #0b0b0c; background: #fff; }
   .st-saved .st-dot { border-color: #d6452f; }
@@ -47,7 +53,7 @@
   @media (prefers-reduced-motion: reduce) { .pill { transition: none; } }
 </style>
 <script src="config.js"></script>
-<script src="map.js?v=20261230h" defer></script>
+<script src="map.js?v=20261231a" defer></script>
 </head>
 <body>
 <div id="map" aria-label="Map of your places"></div>
