@@ -2590,3 +2590,27 @@ body:has(#trip-detail.trip-sheet-on:not([hidden])) .bb-floor{display:none}
 .stay-row a.stay-book{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:18px;background:var(--ink);color:var(--bg);font:800 .8rem var(--sans);text-decoration:none}
 .stay-alt{min-height:36px;padding:0 12px;border-radius:18px;border:1.5px solid var(--rule);background:var(--surface);color:var(--ink);font:800 .8rem var(--sans);cursor:pointer}
 #trip-detail.trip-sheet-on .trip-sheet{scroll-padding-top:150px;scroll-padding-bottom:calc(var(--ex-bar,100px) + 76px)}
+
+/* Each height says less (his recording 30 Dec 21:47). Lowest: the title and one line from the latest message.
+   Middle, on Chat: the last three messages, two lines each; a tap opens one. Full: everything. */
+.ts-peekline{display:none}
+#trip-detail.trip-sheet-on #trip-sheet[data-size="small"] .ts-peekline:not([hidden]){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:2px 0 0;font-size:.86rem;line-height:1.3;color:var(--muted)}
+#trip-detail.trip-sheet-on #trip-sheet[data-size="small"] .ts-peekline strong{color:var(--ink)}
+#trip-detail.trip-sheet-on #trip-sheet[data-size="small"] .ts-meta,
+#trip-detail.trip-sheet-on #trip-sheet[data-size="small"] .ts-chips,
+#trip-detail.trip-sheet-on #trip-sheet[data-size="small"] .ts-body,
+#trip-detail.trip-sheet-on #trip-sheet[data-size="small"] .ts-ask{display:none!important}
+#trip-detail.trip-sheet-on #trip-sheet[data-size="small"]{overflow:hidden}
+#trip-detail.trip-sheet-on #trip-sheet[data-size="small"] .ts-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#trip-detail.trip-sheet-on #trip-sheet[data-size="open"] #panel-chat .coll-eyebrow,
+#trip-detail.trip-sheet-on #trip-sheet[data-size="open"] #panel-chat .j-toggle,
+#trip-detail.trip-sheet-on #trip-sheet[data-size="open"] #share-card,
+#trip-detail.trip-sheet-on #trip-sheet[data-size="open"] #thread > li:not(.ts-recent){display:none!important}
+#trip-detail.trip-sheet-on #trip-sheet[data-size="open"] #thread > li.msg:not(.ts-x) .msg-body{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-height:none}
+#trip-detail.trip-sheet-on #trip-sheet[data-size="open"] #thread > li.msg:not(.ts-x) .more-btn,
+#trip-detail.trip-sheet-on #trip-sheet[data-size="open"] #thread > li.msg.proposal:not(.ts-x) > :not(.msg-who):not(.msg-body):not(.msg-face){display:none!important}
+#trip-detail.trip-sheet-on #trip-sheet[data-size="open"] #thread > li.msg.ts-long{cursor:pointer}
+#trip-detail.trip-sheet-on #trip-sheet[data-size="open"] #thread > li.msg.ts-long:not(.ts-x)::after{content:"⌄ more";display:block;margin-top:2px;font:700 .78rem var(--sans);color:var(--muted)}
+#trip-detail.trip-sheet-on #trip-sheet[data-size="open"] #thread > li.msg.ts-long.ts-x::after{content:"⌃ less";display:block;margin-top:2px;font:700 .78rem var(--sans);color:var(--muted)}
+/* Nothing shows under the bar: the floor comes back behind the sheet, up to the bar's top edge only, so the chat box stays clear. */
+@media (max-width:720px){ body:has(#trip-detail.trip-sheet-on:not([hidden])) .bb-floor{display:block!important;bottom:0!important;height:calc(var(--ex-bar,100px) - 8px + var(--vv-lift,0px))!important} }

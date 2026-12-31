@@ -3288,6 +3288,7 @@
     }
     ol.scrollTop = ol.scrollHeight;
     lastThread = rows; paintRail(rows, false); paintResearch(); paintAlts(); sendExplored(rows); paintStayCards();
+    if (tsOn) { tsPeekLine(); if (tsSize() === "open") tsMarkLong(); }
     if (tsPeek) { const r = rows.filter((m) => m.kind !== "user" && m.kind !== "proposal" && m.kind !== "handoff" && Date.parse(m.created_at) >= tsPeek.after).pop();
       if (r) { const T = window.TravelTeam, tm = T && T.TEAM.find((x) => x.key === r.agent); paintPeek((tm ? tm.name + ": " : "") + String(r.body).replace(/\s+/g, " ").slice(0, 110) + (String(r.body).length > 110 ? "…" : "")); tsPeek = null; } }
     // The explore path: while the trip has no places yet and Mercury's last word offers no choices of its own.
@@ -4435,13 +4436,16 @@
   const TS_SIZES = ["small", "open", "tall"];
   function tsPx(s) {
     const avail = innerHeight - cssPx("--ex-top", 118) - cssPx("--ex-bar", 100);
-    return s === "small" ? 78 : s === "tall" ? Math.max(320, avail - 40) : Math.round(Math.max(280, avail * .58));
+    return s === "small" ? 112 : s === "tall" ? Math.max(320, avail - 40) : Math.round(Math.max(280, avail * .58));
   }
   const tsSize = () => (tsHead && tsHead.dataset.size) || "open";
   function tsPad() { return tsOn ? Math.min(560, cssPx("--ex-bar", 100) + tsPx(tsSize() === "small" ? "small" : "open") + 16) : 0; }
   function tsSet(s) {
     const pt = tsSheet; if (!pt || !tsHead) return;
     tsHead.dataset.size = s; pt.dataset.size = s; pt.style.setProperty("--tsh", tsPx(s) + "px");
+    if (s === "open") tsMarkLong();
+    // On Chat, a change of height lands on the newest message, clear of the box (his recording 30 Dec 21:47).
+    if (s !== "small" && tsTab === "chat") requestAnimationFrame(() => requestAnimationFrame(() => { pt.scrollTop = pt.scrollHeight; }));
     const g = tsHead.querySelector(".ex-grab"); if (g) { g.setAttribute("aria-expanded", String(s !== "small")); g.setAttribute("aria-label", s === "small" ? "Open the trip" : s === "tall" ? "Show less" : "Show more"); }
     if (s !== "small") pt.scrollTop = Math.min(pt.scrollTop, pt.scrollTop);
   }
@@ -4452,7 +4456,7 @@
     const edit = el("button", { type: "button", class: "ts-edit" }, "Edit trip");
     edit.addEventListener("click", () => { tsSet("tall"); const b = $("#trip-edit-btn"); if (b) b.click(); });
     const top = el("div", { class: "ts-top" }, el("div", { class: "ts-t" }, title, meta), edit);
-    tsHead = el("div", { id: "ts-head", class: "ts-head", "data-size": "open" }, grab, top, el("div", { class: "ts-chips" }));
+    tsHead = el("div", { id: "ts-head", class: "ts-head", "data-size": "open" }, grab, top, el("p", { class: "ts-peekline", hidden: "" }), el("div", { class: "ts-chips" }));
     // The chips follow the to-do card, the station and who's working.
     { const mo = new MutationObserver(() => { if (tsOn) tsPaintHead(); });
       for (const id of ["trip-todo", "trip-stage", "rail-working"]) { const n = $("#" + id); if (n) mo.observe(n, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] }); } }
@@ -4465,6 +4469,7 @@
       const said = m && !new RegExp("^(" + names.join("|") + ")\\b", "i").test(t) ? m.name + ", " + t : t;
       askIn.value = ""; tsPeek = { after: Date.now() - 2000, agent: askF.dataset.agent || "" }; paintPeek("Sent. " + (m ? m.name : "The team") + " is on it…"); sendTalk(said); });
     tsSheet = el("section", { id: "trip-sheet", class: "trip-sheet", "aria-label": "The trip" }, tsHead, el("div", { class: "ts-body" }), askF);
+    tsSheet.addEventListener("click", (e) => { if (tsSize() !== "open") return; const li = e.target.closest("#thread > li.msg.ts-long"); if (!li || e.target.closest("a, button, input, select, textarea")) return; li.classList.toggle("ts-x"); });
     grab.addEventListener("click", () => { if (grab._dragged) { grab._dragged = false; return; } const s = tsSize(); tsSet(s === "small" ? "open" : s === "open" ? "tall" : "open"); });
     top.addEventListener("click", (e) => { if (!e.target.closest(".ts-edit") && tsSize() === "small") tsSet("open"); });
     // Up and down on the handle or the title resizes the sheet; it snaps to the nearest size.
@@ -4509,10 +4514,31 @@
     // the map's pins clear of the sheet
     if (tripFrame && tripFrame._msg) { tripFrame._msg.bottom = tsPad(); if (tripFrame._ready && tripFrame.contentWindow) tripFrame.contentWindow.postMessage(tripFrame._msg, location.origin); }
   }
+  // Each height says less (his recording 30 Dec 21:47): the lowest shows the title and one line from the latest team
+  // message; the middle shows the last few messages cut to two lines; only full height shows everything.
+  // A message's summary is its first sentence, up to 140 characters (*Claude's choice*).
+  const tsSummary = (t) => { const x = String(t || "").replace(/\s+/g, " ").trim(); const m = /^(.{20,140}?[.!?])(\s|$)/.exec(x); const f = m ? m[1] : x; return f.length > 140 ? f.slice(0, 139).trimEnd() + "…" : f; };
+  function tsPeekLine() {
+    const p = tsHead && tsHead.querySelector(".ts-peekline"); if (!p) return;
+    const ms = (lastThread || []).filter((m) => m && m.body && (m.kind === "agent" || m.kind === "suggestion" || m.kind === "proposal" || m.kind === "user"));
+    const m = ms[ms.length - 1];
+    if (!m) { p.textContent = ""; p.hidden = true; return; }
+    const tm = window.TravelTeam && window.TravelTeam.TEAM && window.TravelTeam.TEAM.find((x) => x.key === m.agent);
+    const who = m.kind === "user" ? "You" : (tm && tm.name) || "The team";
+    p.replaceChildren(el("strong", {}, who + ": "), tsSummary(m.body)); p.hidden = false;
+  }
+  // At the middle height, a message cut short says so; a tap opens it in full, and another closes it.
+  function tsMarkLong() {
+    if (!tsSheet) return;
+    requestAnimationFrame(() => { const all = [...tsSheet.querySelectorAll("#thread > li.msg")]; all.forEach((li, i) => li.classList.toggle("ts-recent", i >= all.length - 3));
+      for (const li of all) {
+      const b = li.querySelector(".msg-body"); li.classList.toggle("ts-long", !!(b && b.scrollHeight > b.clientHeight + 2) || (li.classList.contains("proposal") && li.children.length > 3)); } });
+  }
   function tsPaintHead() {
     if (!tsHead || !current) return;
     const bp = (briefs[current.id] || {}).payload || {};
     tsHead.querySelector(".ts-title").textContent = current.title;
+    tsPeekLine();
     tsHead.querySelector(".ts-meta").textContent = [tripDates(current), tripSubMeta(current, bp)].filter(Boolean).join(" · ");
     // The chips: where it stands, what's to do (it opens the to-do card), and only the agents working now.
     const stName = $("#trip-stage .st-name"), cnt = $("#trip-todo .todo-count"), todo = $("#trip-todo");

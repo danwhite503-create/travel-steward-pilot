@@ -104,11 +104,22 @@
     return d;
   };
   // With a country (the brief's, 30 Dec), only a result in that country counts ("Snow monkey park" had landed in America).
-  async function findCity(name, cc) {
+  // With `strict` (a brief's or the team's place, his ask 30 Dec 21:48), a result counts only when its name is among the
+  // words given, or they are its name, and a whole country only when the country itself was named: "Ski areas in Japan"
+  // had pinned a street in Tokyo.
+  const fold = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  function named(h, q) {
+    const n = fold(h.name), w = " " + fold(q) + " ", first = fold(String(q).split(",")[0]);
+    if (!n) return false;
+    const isCountry = h.country && fold(h.country) === n;
+    if (isCountry) return first === n;
+    return w.includes(" " + n + " ") || n.includes(first);
+  }
+  async function findCity(name, cc, strict) {
     try {
       const r = await new mk.Search({ includePointsOfInterest: false }).search(String(name));
-      const ps = (r && r.places) || [];
-      const h = cc ? ps.find((x) => String(x.countryCode || "").toUpperCase() === cc) : ps[0];
+      const ps = ((r && r.places) || []).filter((x) => !cc || String(x.countryCode || "").toUpperCase() === cc);
+      const h = strict ? ps.find((x) => named(x, name)) : ps[0];
       return h && h.coordinate ? h.coordinate : null;
     } catch (_) { return null; }
   }
@@ -149,7 +160,7 @@
     if (stale()) return;
     const missing = [], CM = mk.Annotation && mk.Annotation.CollisionMode;
     for (const s of d.stops) {
-      const at = (s.at ? await findStation(s.at) : null) || await findCity(s.q || s.name, s.cc || "");
+      const at = (s.at ? await findStation(s.at) : null) || await findCity(s.q || s.name, s.cc || "", s.kind === "trip" || s.kind === "explore");
       if (stale()) return;
       if (!at) { missing.push(s.id); continue; }
       const pill = s.kind === "train";
@@ -206,7 +217,7 @@
     }
     // Places the team suggests (notice v20): searched by name and shown hollow, as being explored.
     if (Array.isArray(d.explore) && d.explore.length && noticeOk(20)) for (const x of d.explore) {
-      const at = await findCity(x.name); if (gen !== drawGen) return; if (!at) continue;
+      const at = await findCity(x.name, "", true); if (gen !== drawGen) return; if (!at) continue;
       const el = stationEl(x.label, "st-explore");
       const a = new mk.Annotation(at, () => el, { title: x.name, anchorOffset: new DOMPoint(0, 7), displayPriority: 700 });
       a.data = { id: x.id }; a._el = el; byId[x.id] = a;
