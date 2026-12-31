@@ -3309,10 +3309,10 @@
       ol.append(el("li", { class: "pending small share-prompt" }, "Your choices are saved on the trip. The planning team sees them, and everything decided after, once the trip is sent. ", btn));
     }
     ol.scrollTop = ol.scrollHeight;
-    lastThread = rows; paintRail(rows, false); paintResearch(); paintAlts(); sendExplored(rows); paintStayCards();
+    lastThread = rows; paintRail(rows, false); paintResearch(); paintAlts(); sendExplored(rows); paintStayCards(); if (tabsOn) paintPlaceCards();
     if (tsOn) { tsPeekLine(); if (tsSize() === "open") { tsMarkLong(); paintDigest(); } }
     if (tsPeek) { const r = rows.filter((m) => m.kind !== "user" && m.kind !== "proposal" && m.kind !== "handoff" && Date.parse(m.created_at) >= tsPeek.after).pop();
-      if (r) { const T = window.TravelTeam, tm = T && T.TEAM.find((x) => x.key === r.agent); paintPeek((tm ? tm.name + ": " : "") + String(r.body).replace(/\s+/g, " ").slice(0, 110) + (String(r.body).length > 110 ? "…" : "")); tsPeek = null; } }
+      if (r) { const T = window.TravelTeam, tm = T && T.TEAM.find((x) => x.key === r.agent); paintPeek((tm ? tm.name + ": " : "") + tsSummary(r.body)); tsPeek = null; } }
     // The explore path: while the trip has no places yet and Mercury's last word offers no choices of its own.
     const ex = $("#explore-tiles");
     if (ex) {
@@ -4328,6 +4328,7 @@
         ul.append(li);
       }
       if (shownParts.length) kids.push(ul);
+      { const pc = placeCards(k, si); if (pc) { const i = kids.findIndex((n) => n.classList && n.classList.contains("kind-none")); if (i >= 0) kids.splice(i, 1); kids.push(pc); } }
       const team = seg.team.map((t) => T && T.TEAM.find((x) => x.key === t)).filter(Boolean);
       if (team.length) kids.push(el("div", { class: "ask-corner" }, ...team.map((m) => {
         const f = el("span", { class: "face" }); f.innerHTML = T.svg(m.key);
@@ -4338,6 +4339,7 @@
     if (typeof paintAlts === "function" && lastThread) paintAlts();
     if (typeof paintStayCards === "function") paintStayCards();
     if (typeof tsAskPaint === "function") tsAskPaint();
+    if (typeof paintExec === "function") paintExec();
   }
   // The storybook map (D-591), over the plain map: drawn from the same parts' places; a city circle flies the map below
   // to that city. Re-drawn only when the places or the trip's name change.
@@ -4436,7 +4438,7 @@
   function paintPeek(text) {
     const p = $("#ts-peek"); if (!p) return;
     if (!text) { p.hidden = true; p.replaceChildren(); return; }
-    const open = el("button", { type: "button", class: "linkish" }, "Open in Chat"); open.addEventListener("click", () => { const b = $("#tab-chat"); if (b) b.click(); paintPeek(""); });
+    const open = el("button", { type: "button", class: "linkish", "aria-label": "Open in Chat" }, "Chat ›"); open.addEventListener("click", () => { const b = $("#tab-chat"); if (b) b.click(); paintPeek(""); });
     const x = el("button", { type: "button", class: "linkish", "aria-label": "Close" }, "×"); x.addEventListener("click", () => paintPeek(""));
     p.replaceChildren(el("span", { class: "ts-peek-t" }, text), open, x); p.hidden = false;
   }
@@ -4444,10 +4446,18 @@
   function tsAskPaint() {
     const f = $("#ts-ask"); if (!f) return;
     const det = $("#trip-detail"), tab = det ? det.dataset.tab : "";
+    // Every section has the box (his ask 31 Dec 00:22): the Trip tab and Wallet speak to Mercury, the Suitcase to Atlas, the
+    // rest to their section's teammate; Chat has its own. Above it, that teammate's latest word, cut to one short line.
     const b = tab && tab !== "chat" ? $("#panel-" + tab + " .ask-corner .ask-bubble") : null;
-    const T = window.TravelTeam, m = b && T && T.TEAM.find((x) => x.key === b.dataset.agent);
+    const key = b ? b.dataset.agent : { trip: "steward", wallet: "steward", suitcase: "suitcase" }[tab] || "";
+    const T = window.TravelTeam, m = key && T && T.TEAM.find((x) => x.key === key);
     f.hidden = !m; if (!m) return;
-    f.dataset.agent = m.key; $("#ts-ask-text").placeholder = "Ask " + m.name + "…";
+    if (f.dataset.agent && f.dataset.agent !== m.key && !tsPeek) $("#ts-ask-text").value = "";   // a draft to one teammate doesn't follow him to the next section
+    f.dataset.agent = m.key; $("#ts-ask-text").placeholder = tab === "trip" ? "Ask the team…" : "Ask " + m.name + "…";
+    if (tsPeek) return;   // a question just sent: its "on it" line stays until the reply
+    const team = tab === "trip" ? null : [m.key, ...[...((b && b.closest(".ask-corner")) || { querySelectorAll: () => [] }).querySelectorAll(".ask-bubble")].map((x) => x.dataset.agent)];
+    const said = (lastThread || []).filter((x) => x.agent && x.body && ["agent", "suggestion", "proposal"].includes(x.kind) && (!team || team.includes(x.agent))).pop();
+    paintPeek(said ? mateName(said.agent) + ": " + sayOf(said) : "");
   }
   // Fill the box with a question about one card (his pick C): nothing is sent until he taps Send.
   function askAbout(agent, text) {
@@ -4577,6 +4587,140 @@
     full.addEventListener("click", () => tsSet("tall"));
     d.replaceChildren(el("ul", { class: "dg-list" }, ...(rows.length ? rows : [el("li", { class: "muted" }, "Nothing in the chat yet.")])), full);
     if (tsSheet && tsSize() === "open" && tsTab === "chat") { const go = () => { tsSheet.scrollTop = tsSheet.scrollHeight; }; requestAnimationFrame(go); setTimeout(go, 340); }
+  }
+  // ---- The trip at a glance, and a card for every place (his asks 31 Dec 00:22-00:27) ----
+  // The brief's places, each marked vague when it names a kind of place rather than one ("Ski areas in Japan", "Big cities
+  // in Japan"): Mercury suggests specific places for those first (his pick), and no other card waits on them.
+  const VAGUE = /\b(areas|cities|towns|villages|regions|spots|places|resorts|islands|beaches|somewhere|anywhere)\b/i;
+  function tripPlaces() {
+    if (!current) return [];
+    return tripCities(current).slice(0, 10).map((name) => ({ name: String(name), vague: VAGUE.test(String(name)) }));
+  }
+  const fz = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const pkey = (name) => fz(String(name).split(",")[0]).trim();
+  // What the team has posted about a place: its cards and replies by these teammates that name it.
+  function coverOf(agents, name) {
+    const k = pkey(name); if (!k) return [];
+    return (lastThread || []).filter((m) => {
+      const p = m.payload || {}, by = p.by || m.agent;
+      if (!agents.includes(by) && !(m.kind === "proposal" && agents.includes(m.agent))) return false;
+      if (m.kind !== "proposal" || p.type !== "book") return false;
+      return fz([p.leg, p.part, String(m.body || "").split("\n")[0]].join(" ")).includes(k);
+    });
+  }
+  function legsAbout(bys, name) { const k = pkey(name); return (kindLegs || []).filter((g) => bys.includes(String(g.by || "").toLowerCase()) && fz([g.title, g.part].join(" ")).includes(k)); }
+  // A teammate's word in one short line: a card reads as its pick, anything else as its first sentence.
+  const sayOf = (m) => m.kind === "proposal" && m.payload && m.payload.leg ? "Pick: " + String(m.payload.leg).slice(0, 90) : tsSummary(m.body);
+  const mateName = (key) => { const T = window.TravelTeam, m = T && T.TEAM.find((x) => x.key === key); return m ? m.name : "the team"; };
+  // One card: the place, where it stands, and a way to move it on. Nothing is sent until he taps Send.
+  function placeCard(title, state, line, agent, ask, label) {
+    const b = el("button", { type: "button", class: "stay-alt pc-ask" }, label || "Ask " + mateName(agent));
+    b.addEventListener("click", () => askAbout(agent, ask));
+    return el("article", { class: "place-card pc-" + state, "data-place": title }, el("p", { class: "pc-k" }, title),
+      el("p", { class: "pc-s" }, line), el("div", { class: "stay-btns" }, b));
+  }
+  // The cards a section shows for its places (his pick: one per place until the team has looked; lodging and transport
+  // first, the other sections the same way). A vague place gets Mercury's card instead.
+  function placeCards(k, si) {
+    const ps = tripPlaces(); if (!ps.length || !current) return null;
+    const when = current.date_from ? fmtDate(current.date_from) + (current.date_to ? "–" + fmtDate(current.date_to) : "") : "our dates";
+    const cards = [], specific = ps.filter((x) => !x.vague);
+    const vagueCard = (x) => placeCard(x.name, "vague", "A kind of place, not one yet. Mercury can suggest two or three to choose from.", "steward",
+      "Mercury, for \"" + x.name + "\", which two or three specific places would you suggest? I'll confirm before the team starts.", "Ask Mercury for places");
+    const each = (agents, bys, ask, line) => { for (const x of ps) {
+      if (x.vague) { cards.push(vagueCard(x)); continue; }
+      const got = coverOf(agents, x.name).length + legsAbout(bys, x.name).length;
+      if (!got) cards.push(placeCard(x.name, "open", line, agents[0], ask(x.name)));
+    } };
+    if (k === "stays") each(["stay"], ["stay"], (n) => "Vesta, can you search the hotel guides for stays in " + n + " for " + when + "?", "Not looked at yet.");
+    else if (k === "food") each(["dining"], ["dining"], (n) => "Ceres, what should we try in " + n + "? Local guides first.", "Not looked at yet.");
+    else if (k === "culture" && si === 1) each(["events"], ["events"], (n) => "Apollo, what's on and what to see in " + n + " during " + when + "?", "Not looked at yet.");
+    else if (k === "transport" && si === 1) {
+      for (const x of ps) {
+        if (x.vague) { cards.push(vagueCard(x)); continue; }
+        const got = coverOf(["around"], x.name).length + legsAbout(["around"], x.name).length;
+        cards.push(got ? el("article", { class: "place-card pc-done", "data-place": x.name }, el("p", { class: "pc-k" }, x.name), el("p", { class: "pc-s" }, "Settled · " + got + (got === 1 ? " card" : " cards") + " from Abeona below."))
+          : placeCard(x.name, "open", "Not looked at yet: local transit, passes and bike share.", "around", "Abeona, how do we get around " + x.name + "? Local transit, passes, the airport or station link, and bike share, from the operators' own pages."));
+      }
+    } else if (k === "transport") {
+      const bp = (briefs[current.id] || {}).payload || {}, home = (homeCity || "").split(",")[0];
+      const stops = [home, ...specific.map((x) => x.name.split(",")[0]), ...(bp.one_way ? [] : [home])].filter(Boolean);
+      for (let i = 0; i + 1 < stops.length; i++) {
+        const a = stops[i], b = stops[i + 1]; if (pkey(a) === pkey(b)) continue;
+        const done = (kindLegs || []).some((g) => ["rail", "air", "coach", "ferry", "bus", "train"].includes(String(g.by || "").toLowerCase()) && fz(g.title).includes(pkey(a)) && fz(g.title).includes(pkey(b)));
+        if (!done) cards.push(placeCard(a + " → " + b, "open", "Not looked at yet. Rail first; a flight only where rail can't do it.", "rail", "Janus, how do we get from " + a + " to " + b + "? Rail first; Iris if it has to fly."));
+      }
+      if (specific.length < ps.length) for (const x of ps.filter((y) => y.vague)) cards.push(vagueCard(x));
+    } else return null;
+    if (!cards.length) return null;
+    return el("section", { class: "place-cards", "aria-label": "Each place" }, el("p", { class: "muted small pc-note" }, "One card per place until the team has looked. A tap fills the box below; nothing is sent until you press Send."), ...cards);
+  }
+  // After the chat loads, only the place cards and the summary are redrawn, so open cards and their state stay put.
+  function paintPlaceCards() {
+    for (const k of Object.keys(KIND_TABS)) {
+      const P = $("#panel-" + k); if (!P) continue;
+      const si = Math.min(kindSeg[k] || 0, KIND_TABS[k].segs.length - 1), old = P.querySelector(":scope > .place-cards"), pc = placeCards(k, si);
+      if (old && pc) old.replaceWith(pc); else if (old) old.remove();
+      else if (pc) { const none = P.querySelector(":scope > .kind-none"); if (none) none.replaceWith(pc); else { const at = P.querySelector(":scope > .ask-corner") || P.querySelector(":scope > .places-sec"); if (at) at.before(pc); else P.append(pc); } }
+    }
+    paintExec(); tsAskPaint();
+  }
+  // The Trip tab as an executive summary (his ask 31 Dec 00:22; his picks: all four, each one line that opens): the route
+  // and stays, what waits on him, the cost so far, the team's latest. Each row opens to the detail, and a tap goes on to
+  // its section.
+  function paintExec() {
+    const P = $("#panel-trip"); if (!P || !current) return;
+    let box = $("#trip-sum"); if (!box) { box = el("section", { id: "trip-sum", class: "exec-sum", "aria-label": "The trip at a glance" }); P.prepend(box); }
+    const T = window.TravelTeam, ps = tripPlaces(), home = (homeCity || "").split(",")[0];
+    const go = (tab) => () => showTab(tab);
+    const row = (id, title, line, items, tab) => { const d = el("details", { class: "sum-row", id }, el("summary", {}, el("span", { class: "sum-t" }, title), el("span", { class: "sum-l" }, line)));
+      d.append(el("ul", { class: "sum-list" }, ...(items.length ? items : [el("li", { class: "muted" }, "Nothing here yet.")])));
+      if (tab) d.append(el("button", { type: "button", class: "linkish sum-go", onclick: go(tab) }, "Open " + TAB_LABEL[tab] + " ›"));
+      if (box._open && box._open.has(id)) d.open = true; d.addEventListener("toggle", () => { box._open = box._open || new Set(); d.open ? box._open.add(id) : box._open.delete(id); }); return d; };
+    // Route and stays.
+    const route = [home, ...ps.map((x) => x.name.split(",")[0]), home].filter(Boolean).join(" → ");
+    const stayOf = (x) => {
+      if (x.vague) return ["vague", "Name the place first"];
+      const legs = legsAbout(["stay"], x.name), bk = legs.find((g) => bookedTitles.has(String(g.title || "").toLowerCase()) || (g.hotelTitle && bookedTitles.has(String(g.hotelTitle).toLowerCase())));
+      if (bk) return ["booked", "Booked" + (bk.hotel ? ": " + bk.hotel : "")];
+      const pk = legs.find((g) => g.hotel) || [...partChosen.values()].find((v) => fz(v).includes(pkey(x.name)));
+      if (pk) return ["picked", "Picked: " + (pk.hotel || pk) + " · to book"];
+      const n = coverOf(["stay"], x.name).length; if (n) return ["checked", n + (n === 1 ? " pick" : " picks") + " from Vesta to choose from"];
+      return ["open", "Not looked at yet"];
+    };
+    const st = ps.map((x) => [x, stayOf(x)]), nPicked = st.filter(([, s]) => s[0] === "picked" || s[0] === "booked").length;
+    const r1 = row("sum-route", "Route and stays", (route || "No places yet") + (ps.length ? " · " + nPicked + " of " + ps.length + " stays picked" : ""),
+      st.map(([x, s]) => el("li", { class: "sum-" + s[0] }, el("strong", {}, x.name.split(",")[0] + ": "), s[1])), "stays");
+    // Waiting on him.
+    const wait = [];
+    if ($("#work-send")) { const b = el("button", { type: "button", class: "linkish" }, "Send the trip to the planner ›"); b.addEventListener("click", () => { const w = $("#work-send"); if (w) w.click(); }); wait.push(el("li", {}, b)); }
+    for (const x of ps.filter((y) => y.vague)) wait.push(el("li", {}, "Choose places for \"" + x.name + "\" (Mercury can suggest some)"));
+    const open = (lastThread || []).filter((m) => m.kind === "proposal" && m.payload && m.payload.type === "book" && m.payload.part && !partChosen.has(String(m.payload.part).toLowerCase()));
+    const byPart = new Map(); for (const m of open) byPart.set(String(m.payload.part).toLowerCase(), m);
+    for (const m of [...byPart.values()].slice(0, 5)) { const b = el("button", { type: "button", class: "linkish" }, "Choose for " + String(m.payload.part) + " ›"); b.addEventListener("click", go(m.payload.by === "stay" || m.agent === "stay" ? "stays" : "chat")); wait.push(el("li", {}, b)); }
+    const cnt = $("#trip-todo .todo-count"), todo = $("#trip-todo");
+    if (todo && !todo.classList.contains("all-clear") && cnt) wait.push(el("li", {}, "To-do list: " + cnt.textContent));
+    const r2 = row("sum-wait", "Waiting on you", wait.length ? wait.length + (wait.length === 1 ? " thing" : " things") : "Nothing right now", wait, "");
+    // Cost so far: picked and booked stays with a live price; the rest counted as not priced yet.
+    const tot = { picked: {}, booked: {} }; let unpriced = 0;
+    const chosen = new Set([...partChosen.values()].map((v) => String(v).toLowerCase()));
+    for (const m of (lastThread || [])) { const p = m.payload || {}; if (m.kind !== "proposal" || p.type !== "book" || !chosen.has(String(p.leg || "").toLowerCase())) continue;
+      const r = p.rate, bk = bookedTitles.has(String(p.leg || "").toLowerCase());
+      if (r && Number.isFinite(r.stay)) { const t = bk ? tot.booked : tot.picked; t[r.cur || ""] = (t[r.cur || ""] || 0) + r.stay; } else unpriced++; }
+    unpriced += st.filter(([, s]) => s[0] === "open" || s[0] === "checked").length;
+    const money = (o) => Object.entries(o).map(([c, n]) => roundMoney(n, c)).join(" + ");
+    const cl = [money(tot.picked) && money(tot.picked) + " picked", money(tot.booked) && money(tot.booked) + " booked", unpriced && unpriced + " not priced yet"].filter(Boolean);
+    const r3 = row("sum-cost", "Cost so far", cl.join(" · ") || "Nothing priced yet",
+      [el("li", {}, "Picked: " + (money(tot.picked) || "none yet")), el("li", {}, "Booked: " + (money(tot.booked) || "none yet")), el("li", { class: "muted" }, unpriced ? unpriced + " not priced yet: stays still open, or picks without a live price. Figures are the sellers' all-in totals as read; nothing here is a quote." : "Figures are the sellers' all-in totals as read; nothing here is a quote.")], "stays");
+    // The team's latest: one line each, newest first.
+    const last = new Map();
+    for (const m of (lastThread || [])) if (m.agent && m.body && ["agent", "suggestion", "proposal"].includes(m.kind)) last.set(m.agent, m);
+    const day = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
+    const lm = [...last.values()].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    const r4 = row("sum-team", "The team's latest", lm.length ? lm.slice(0, 3).map((m) => mateName(m.agent)).join(", ") + (lm.length > 3 ? " and " + (lm.length - 3) + " more" : "") + " · " + day(lm[0].created_at) : "No one has posted yet",
+      lm.map((m) => el("li", {}, el("strong", {}, mateName(m.agent) + ": "), sayOf(m), el("span", { class: "muted" }, " · " + day(m.created_at)))), "chat");
+    box.replaceChildren(r1, r2, r3, r4);
+    void T;
   }
   // At the middle height, a message cut short says so; a tap opens it in full, and another closes it.
   function tsMarkLong() {

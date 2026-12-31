@@ -2638,3 +2638,32 @@ body:has(#trip-detail.trip-sheet-on:not([hidden])) .bb-floor{display:none}
 .dg-list li.dg-booked strong{color:var(--green,#2f6f4e)}
 .dg-list li.dg-open strong{color:var(--red,#d6452f)}
 .dg-full{display:inline-block;margin-top:6px;font-weight:800}
+
+/* A card for every place (his asks 31 Dec 00:23-00:27): dashed until the team has looked; a vague place in yellow. */
+.place-cards{margin:6px 0 12px}
+.place-cards .pc-note{margin:0 0 8px}
+.place-card{border:1.5px dashed var(--rule);border-radius:14px;padding:10px 12px;margin:0 0 10px;background:color-mix(in srgb,var(--ink) 4%,var(--bg))}
+.place-card .pc-k{margin:0;font:800 .78rem/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase}
+.place-card .pc-s{margin:4px 0 8px;color:var(--muted);font-size:.9rem}
+.place-card.pc-vague{border-color:var(--yellow)}
+.place-card.pc-done{border-style:solid;background:var(--surface)}
+.place-card.pc-done .pc-s{margin-bottom:0}
+/* The trip at a glance (his ask 31 Dec 00:22): four rows, each one line that opens. */
+.exec-sum{display:block;margin:4px 0 14px;border-top:1px solid var(--rule)}
+.sum-row{border-bottom:1px solid var(--rule)}
+.sum-row>summary{list-style:none;cursor:pointer;padding:10px 22px 10px 0;position:relative;display:block}
+.sum-row>summary::-webkit-details-marker{display:none}
+.sum-row>summary::after{content:"⌄";position:absolute;right:2px;top:10px;color:var(--muted);font-weight:800}
+.sum-row[open]>summary::after{content:"⌃"}
+.sum-t{display:block;font:800 .74rem/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.sum-l{display:block;margin-top:3px;font-weight:700;font-size:.95rem;line-height:1.3}
+.sum-list{list-style:none;margin:0 0 8px;padding:0}
+.sum-list li{padding:5px 0;font-size:.9rem;line-height:1.35}
+.sum-list li.sum-booked strong{color:var(--green, #2f6f4e)}
+.sum-list li.sum-open,.sum-list li.sum-vague{color:var(--muted)}
+.sum-go{display:inline-block;margin:0 0 10px;font-weight:800}
+#panel-trip:has(#trip-sum) .idle-send{display:none}
+.ts-peek-t{white-space:normal!important;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.3}
+.exec-sum .sum-row>summary{display:block!important}
+.exec-sum .sum-t,.exec-sum .sum-l{display:block!important}
+.exec-sum .sum-l{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
