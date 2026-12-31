@@ -63,14 +63,19 @@
     } catch (_) { return null; }
   }
   let shown = [];
+  // Each draw takes a number; a newer one makes an older one stop after its next search (30 Dec 20:03: switching trips
+  // left the last trip's slow searches drawing its pins over the new trip).
+  let drawGen = 0;
   async function show(pins) {
     if (!map) { pending = pins; return; }
+    const gen = ++drawGen;
     map.removeAnnotations(shown); shown = [];
     const missing = [];
     for (const p of pins) {
       // A pin that brings its own coordinates (an event from the plan) is put there; nothing is searched for it.
       const own = Array.isArray(p.at) && p.at.length === 2 && p.at.every(Number.isFinite) && Math.abs(p.at[0]) <= 90 && Math.abs(p.at[1]) <= 180;
       const at = own ? new mk.Coordinate(p.at[0], p.at[1]) : await find(p);
+      if (gen !== drawGen) return;
       if (!at) { missing.push(p.id); continue; }
       const a = new mk.MarkerAnnotation(at, { title: p.name, subtitle: p.hotel ? "Your stay" : [p.when, p.area, p.kindLabel].filter(Boolean).join(" · "),
         glyphText: p.hotel ? "★" : "", color: p.hotel ? "#1d1d1f" : (p.kind === "eat" ? "#c9341c" : p.kind === "drink" || p.kind === "event" ? "#7a3fb0" : "#0071e3") });
@@ -116,6 +121,7 @@
   }
   const byId = {};
   let edgeWired = false;
+
   function inView(as) {
     try { const r = map.region.toBoundingRegion(), w = r.westLongitude, e = r.eastLongitude;
       return as.some((a) => { const c = a.coordinate; return c.latitude <= r.northLatitude && c.latitude >= r.southLatitude && (w <= e ? c.longitude >= w && c.longitude <= e : c.longitude >= w || c.longitude <= e); });
@@ -132,6 +138,7 @@
     } }
   async function explore(d) {
     if (!map) { pending = d; return; }
+    const gen = ++drawGen, stale = () => gen !== drawGen;
     const MT = mk.Map && mk.Map.MapTypes; if (MT && MT.MutedStandard) map.mapType = MT.MutedStandard;
     const CS = mk.Map && mk.Map.ColorSchemes; if (CS) map.colorScheme = d.dark ? CS.Dark : CS.Light;
     document.body.classList.toggle("dark", !!d.dark);
@@ -139,9 +146,11 @@
     map.removeAnnotations(shown); shown = [];
     for (const k of Object.keys(byId)) delete byId[k];
     const home = d.home ? await findCity(d.home) : null;
+    if (stale()) return;
     const missing = [], CM = mk.Annotation && mk.Annotation.CollisionMode;
     for (const s of d.stops) {
       const at = (s.at ? await findStation(s.at) : null) || await findCity(s.q || s.name, s.cc || "");
+      if (stale()) return;
       if (!at) { missing.push(s.id); continue; }
       const pill = s.kind === "train";
       const el = pill ? pillEl(s.label, s.title || s.name) : stationEl(s.label || s.name, s.kind === "saved" ? "st-saved" : s.kind === "explore" ? "st-explore" : "");
@@ -173,6 +182,7 @@
   const LINE = { rail: "#2f6f4e", air: "#8e8e93", other: "#0071e3" };
   async function trip(d) {
     if (!map) { pending = d; return; }
+    const gen = ++drawGen;
     const MT = mk.Map && mk.Map.MapTypes; if (MT && MT.MutedStandard) map.mapType = MT.MutedStandard;
     const CS = mk.Map && mk.Map.ColorSchemes; if (CS) map.colorScheme = d.dark ? CS.Dark : CS.Light;
     document.body.classList.toggle("dark", !!d.dark);
@@ -196,7 +206,7 @@
     }
     // Places the team suggests (notice v20): searched by name and shown hollow, as being explored.
     if (Array.isArray(d.explore) && d.explore.length && noticeOk(20)) for (const x of d.explore) {
-      const at = await findCity(x.name); if (!at) continue;
+      const at = await findCity(x.name); if (gen !== drawGen) return; if (!at) continue;
       const el = stationEl(x.label, "st-explore");
       const a = new mk.Annotation(at, () => el, { title: x.name, anchorOffset: new DOMPoint(0, 7), displayPriority: 700 });
       a.data = { id: x.id }; a._el = el; byId[x.id] = a;
@@ -225,10 +235,12 @@
   // there from where he is (or home) and tells the page the two points, to measure the distance. Nothing is kept.
   async function dest(d) {
     if (!map) { pending = d; return; }
+    const gen = ++drawGen;
     if (overlaysOn()) map.removeOverlays(map.overlays);
     map.removeAnnotations(shown); shown = [];
     const from = d.here ? new mk.Coordinate(d.here[0], d.here[1]) : (d.home ? await findCity(d.home) : null);
     const to = await findCity(d.name);
+    if (gen !== drawGen) return;
     if (!to) { tell({ type: "dest-missing", name: d.name }); return; }
     const a = new mk.Annotation(to, () => stationEl(d.name.split(",")[0], "st-trip st-end"), { title: d.name, anchorOffset: new DOMPoint(0, 7), displayPriority: 1000 });
     shown.push(a);
