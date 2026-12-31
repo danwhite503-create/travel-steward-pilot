@@ -2667,3 +2667,7 @@ body:has(#trip-detail.trip-sheet-on:not([hidden])) .bb-floor{display:none}
 .exec-sum .sum-row>summary{display:block!important}
 .exec-sum .sum-t,.exec-sum .sum-l{display:block!important}
 .exec-sum .sum-l{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.place-card.pc-busy{border-style:solid;border-color:var(--purple)}
+.place-card.pc-busy .pc-s{color:var(--ink)}
+@media (prefers-reduced-motion: no-preference){ .place-card.pc-busy .pc-s{animation:pcPulse 1.4s ease-in-out infinite} }
+@keyframes pcPulse{50%{opacity:.45}}

@@ -3309,7 +3309,7 @@
       ol.append(el("li", { class: "pending small share-prompt" }, "Your choices are saved on the trip. The planning team sees them, and everything decided after, once the trip is sent. ", btn));
     }
     ol.scrollTop = ol.scrollHeight;
-    lastThread = rows; paintRail(rows, false); paintResearch(); paintAlts(); sendExplored(rows); paintStayCards(); if (tabsOn) paintPlaceCards();
+    lastThread = rows; paintRail(rows, false); paintResearch(); paintAlts(); sendExplored(rows); paintStayCards(); if (tabsOn) paintPlaceCards(); setTimeout(firstPass, 800);
     if (tsOn) { tsPeekLine(); if (tsSize() === "open") { tsMarkLong(); paintDigest(); } }
     if (tsPeek) { const r = rows.filter((m) => m.kind !== "user" && m.kind !== "proposal" && m.kind !== "handoff" && Date.parse(m.created_at) >= tsPeek.after).pop();
       if (r) { const T = window.TravelTeam, tm = T && T.TEAM.find((x) => x.key === r.agent); paintPeek((tm ? tm.name + ": " : "") + tsSummary(r.body)); tsPeek = null; } }
@@ -4614,6 +4614,9 @@
   const mateName = (key) => { const T = window.TravelTeam, m = T && T.TEAM.find((x) => x.key === key); return m ? m.name : "the team"; };
   // One card: the place, where it stands, and a way to move it on. Nothing is sent until he taps Send.
   function placeCard(title, state, line, agent, ask, label) {
+    const fs = state === "open" || state === "vague" ? fpState(agent, title) || (agent === "rail" ? fpState("air", title) : "") : "";
+    if (fs === "busy") { state = "busy"; line = mateName(agent) + " is looking…"; }
+    else if (fs === "tried") line = mateName(agent) + " looked: nothing to show yet. Ask again with more to go on.";
     const b = el("button", { type: "button", class: "stay-alt pc-ask" }, label || "Ask " + mateName(agent));
     b.addEventListener("click", () => askAbout(agent, ask));
     return el("article", { class: "place-card pc-" + state, "data-place": title }, el("p", { class: "pc-k" }, title),
@@ -4664,6 +4667,61 @@
       else if (pc) { const none = P.querySelector(":scope > .kind-none"); if (none) none.replaceWith(pc); else { const at = P.querySelector(":scope > .ask-corner") || P.querySelector(":scope > .places-sec"); if (at) at.before(pc); else P.append(pc); } }
     }
     paintExec(); tsAskPaint();
+  }
+  // ---- The team's first pass (his asks 31 Dec 00:26-00:27; his picks: when a place is added, 20 runs a trip a day,
+  // Mercury's places first for a vague phrase; notice v21) ----
+  // While the owner has the trip open, the page asks each teammate once per place, one at a time: Mercury for a phrase
+  // that names a kind of place, then Vesta, Abeona, Ceres and Apollo for each named place, then Janus or Iris for each leg.
+  // The server keeps 5 of the day's runs for his own questions, never runs the same look-up twice, and shows each in the
+  // chat as asked for him.
+  let fpBusy = null; const fpTried = new Set(), fpStopped = new Set();
+  const fpOn = () => noticeAtLeast(21) && CFG.STEWARD_LIVE === true && !!current && !!user && current.owner === user.id && !/^Exploring ideas$/.test(current.title || "");
+  function fpJobs() {
+    if (!fpOn()) return [];
+    const ps = tripPlaces(), bp = (briefs[current.id] || {}).payload || {}, st = stopsOf(bp);
+    const when = current.date_from ? fmtDate(current.date_from) + (current.date_to ? "–" + fmtDate(current.date_to) : "") : "our dates";
+    const jobs = [];
+    for (const x of ps.filter((y) => y.vague)) jobs.push({ kind: "mercury", key: "steward|" + pkey(x.name), place: x.name, agent: "steward",
+      text: "Mercury, for \"" + x.name + "\", suggest two or three specific places to choose from, as a choice card. I'll confirm before the team starts on them." });
+    const named = ps.filter((y) => !y.vague);
+    const Q = {
+      stay: (n) => "Vesta, first pass for " + n + ": two or three stays across price bands for " + when + ", from the hotel guides.",
+      around: (n) => "Abeona, first pass for " + n + ": local transit, passes, the airport or station link, and bike share, from the operators' own pages.",
+      dining: (n) => "Ceres, first pass for " + n + ": three places to eat and drink, local guides first.",
+      events: (n) => "Apollo, first pass for " + n + ": what's on during " + when + ", and two or three sights." };
+    for (const x of named) for (const a of ["stay", "around", "dining", "events"]) {
+      if (coverOf([a], x.name).length || legsAbout([a], x.name).length) continue;
+      jobs.push({ kind: "research", agent: a, place: x.name, key: a + "|" + pkey(x.name), question: Q[a](x.name.split(",")[0]) });
+    }
+    const home = (homeCity || "").split(","), homeCC = parseStop(homeCity || "").cc || "US";
+    const ccOfName = (n) => { const h = st.find((y) => pkey(y.name) === pkey(n)); return (h && h.cc) || bp.country || ""; };
+    const stops = [{ n: home[0], cc: homeCC }, ...named.map((x) => ({ n: x.name.split(",")[0], cc: ccOfName(x.name) })), ...(bp.one_way ? [] : [{ n: home[0], cc: homeCC }])].filter((x) => x.n);
+    for (let i = 0; i + 1 < stops.length; i++) {
+      const a = stops[i], b = stops[i + 1]; if (pkey(a.n) === pkey(b.n)) continue;
+      if ((kindLegs || []).some((g) => ["rail", "air", "coach", "ferry", "bus", "train"].includes(String(g.by || "").toLowerCase()) && fz(g.title).includes(pkey(a.n)) && fz(g.title).includes(pkey(b.n)))) continue;
+      const air = a.cc && b.cc && a.cc !== b.cc && (a.cc === homeCC || b.cc === homeCC);
+      jobs.push({ kind: "research", agent: air ? "air" : "rail", place: a.n + " → " + b.n, key: (air ? "air" : "rail") + "|" + pkey(a.n) + ">" + pkey(b.n),
+        question: air ? "Iris, first pass: flights from " + a.n + " to " + b.n + " for " + when + ", nonstop first; rail if it can be done by train." : "Janus, first pass: how do we get from " + a.n + " to " + b.n + " for " + when + "? Rail first; Iris if it has to fly." });
+    }
+    return jobs.filter((j) => !fpTried.has(current.id + "|" + j.key));
+  }
+  // A card's state while the first pass runs: looking now, or looked and nothing to show yet.
+  function fpState(agent, place) { if (!current) return ""; const ends = String(place).split(" → "), k = agent + "|" + (ends.length === 2 ? pkey(ends[0]) + ">" + pkey(ends[1]) : pkey(place));
+    if (fpBusy && fpBusy.trip === current.id && fpBusy.key === k) return "busy"; return fpTried.has(current.id + "|" + k) ? "tried" : ""; }
+  async function firstPass() {
+    if (fpBusy || !current || fpStopped.has(current.id) || researching) return;
+    const job = fpJobs()[0]; if (!job) return;
+    const tripId = current.id; fpBusy = Object.assign({ trip: tripId }, job); fpTried.add(tripId + "|" + job.key);
+    if (tabsOn) paintPlaceCards();
+    let st = 0;
+    try {
+      const body = job.kind === "mercury" ? { trip_id: tripId, text: job.text, first_pass: true } : { trip_id: tripId, research: { agent: job.agent, question: job.question, first_pass: true, place: job.place } };
+      const { error } = await sb.functions.invoke("steward-chat", { body }); st = error ? (error.context && error.context.status) || 1 : 0;
+    } catch (e) { st = 1; }
+    fpBusy = null;
+    if (st === 429 || st === 403) fpStopped.add(tripId);
+    if (current && current.id === tripId) { try { await loadThread(); } catch (e) { /* the next load tries again */ } }
+    if (!fpStopped.has(tripId) && st !== 1) setTimeout(firstPass, 1500);
   }
   // The Trip tab as an executive summary (his ask 31 Dec 00:22; his picks: all four, each one line that opens): the route
   // and stays, what waits on him, the cost so far, the team's latest. Each row opens to the detail, and a tap goes on to
