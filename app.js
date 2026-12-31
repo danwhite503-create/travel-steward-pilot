@@ -1231,6 +1231,28 @@
     if (!appShown) return location.reload();   // it opened offline: load it properly now
     box.hidden = true; $("#view-app").hidden = false;
   });
+  // A new release reaches an open app (his recording 30 Dec 22:27: the Home Screen app resumed the old page, and Pages
+  // lets a phone keep the page for ten minutes). When the app comes to the front, and every ten minutes while it's in
+  // front, it asks for the live page with no cache and compares its script's tag with the one running. On a new one it
+  // reloads at once if nothing is being typed; otherwise it offers Reload. Nothing about the person is sent.
+  const runningTag = (() => { const sc = document.querySelector('script[src*="app.js"]'); const m = sc && /[?&]v=([0-9a-z]+)/.exec(sc.getAttribute("src")); return m ? m[1] : ""; })();
+  let updChecked = 0;
+  async function checkUpdate() {
+    if (!runningTag || !navigator.onLine || Date.now() - updChecked < 60000) return; updChecked = Date.now();
+    try {
+      const r = await fetch("index.html?nc=" + Date.now(), { cache: "no-store", credentials: "same-origin" }); if (!r.ok) return;
+      const m = /app\.js\?v=([0-9a-z]+)/.exec(await r.text()); if (!m || m[1] === runningTag) return;
+      const typing = [...document.querySelectorAll("input[type=text], input:not([type]), textarea")].some((x) => x.value && x.value.trim()) || (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+      let tried = ""; try { tried = sessionStorage.getItem("sd-upd") || ""; } catch (_) { /* storage off */ }
+      if (!typing && tried !== m[1]) { try { sessionStorage.setItem("sd-upd", m[1]); } catch (_) { /* storage off */ } location.reload(); return; }
+      if ($("#update-ready")) return;
+      const b = el("button", { type: "button", id: "update-ready", class: "update-ready" }, "A new version is ready · Reload");
+      b.addEventListener("click", () => location.reload()); document.body.append(b);
+    } catch (_) { /* offline or refused: try again later */ }
+  }
+  window.__checkUpdate = checkUpdate;
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkUpdate(); });
+  setInterval(() => { if (document.visibilityState === "visible") checkUpdate(); }, 10 * 60 * 1000);
   if ("serviceWorker" in navigator) {
     if (offlineOn()) navigator.serviceWorker.register("sw.js").catch(() => { /* not on this browser */ });
     else navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => { const w = r.active || r.waiting || r.installing; if (w && /\/sw\.js$/.test(new URL(w.scriptURL).pathname)) r.unregister(); })).catch(() => { /* none */ });   // offline switched off: no worker left behind
@@ -3288,7 +3310,7 @@
     }
     ol.scrollTop = ol.scrollHeight;
     lastThread = rows; paintRail(rows, false); paintResearch(); paintAlts(); sendExplored(rows); paintStayCards();
-    if (tsOn) { tsPeekLine(); if (tsSize() === "open") tsMarkLong(); }
+    if (tsOn) { tsPeekLine(); if (tsSize() === "open") { tsMarkLong(); paintDigest(); } }
     if (tsPeek) { const r = rows.filter((m) => m.kind !== "user" && m.kind !== "proposal" && m.kind !== "handoff" && Date.parse(m.created_at) >= tsPeek.after).pop();
       if (r) { const T = window.TravelTeam, tm = T && T.TEAM.find((x) => x.key === r.agent); paintPeek((tm ? tm.name + ": " : "") + String(r.body).replace(/\s+/g, " ").slice(0, 110) + (String(r.body).length > 110 ? "…" : "")); tsPeek = null; } }
     // The explore path: while the trip has no places yet and Mercury's last word offers no choices of its own.
@@ -4342,8 +4364,10 @@
     const pts = []; const lines = [];
     for (const g of mapLegs || []) {
       const ps = (Array.isArray(g.places) ? g.places : []).filter(okPlace); if (!ps.length) continue;
-      const booked = bookedTitles.has(String(g.title || "").trim().toLowerCase());
-      for (const p of ps) pts.push({ p, g, booked });
+      const booked = bookedTitles.has(String(g.title || "").trim().toLowerCase()) || (!!g.hotelTitle && bookedTitles.has(String(g.hotelTitle).trim().toLowerCase()));
+      // A stay whose hotel he added is picked: it shows by name on the map (his recording 30 Dec 22:30: decisions changed nothing there).
+      const picked = !booked && !!g.hotel;
+      for (const p of ps) pts.push({ p, g, booked, picked });
       if (ps.length >= 2) lines.push({ a: ps[0], b: ps[ps.length - 1], path: ps, booked, by: g.by });
     }
     // Before there's a plan, the brief's cities on the map (notice v19).
@@ -4377,9 +4401,9 @@
     const box = $("#trip-map"); if (!box) return;
     const seen = new Map();
     for (const x of pts) { const k = x.p.name + "|" + x.p.lat.toFixed(3) + "|" + x.p.lng.toFixed(3); if (!seen.has(k)) seen.set(k, []); seen.get(k).push(x); }
-    appleStops = [...seen.values()].map((xs, i, all) => ({ id: "s" + i, p: xs[0].p, xs, booked: xs.every((x) => x.booked), ends: i === 0 || i === all.length - 1 }));
+    appleStops = [...seen.values()].map((xs, i, all) => ({ id: "s" + i, p: xs[0].p, xs, booked: xs.every((x) => x.booked), picked: !xs.every((x) => x.booked) && xs.some((x) => x.picked || x.booked), hotel: (xs.find((x) => x.g.hotel) || {}).g ? xs.find((x) => x.g.hotel).g.hotel : "", ends: i === 0 || i === all.length - 1 }));
     const msg = { type: "trip", dark: darkNow(), bottom: tsPad(), explore: exploredOf(lastThread).map(({ id, name }) => ({ id, name })),
-      stops: appleStops.map((s) => ({ id: s.id, name: String(s.p.name).split(",")[0], at: [s.p.lat, s.p.lng], booked: s.booked, ends: s.ends })),
+      stops: appleStops.map((s) => ({ id: s.id, name: String(s.p.name).split(",")[0] + (s.hotel ? " · " + String(s.hotel).slice(0, 40) : ""), at: [s.p.lat, s.p.lng], booked: s.booked, picked: s.picked, ends: s.ends })),
       lines: lines.map((l) => ({ path: l.path.slice(0, 30).map((q) => [q.lat, q.lng]), by: l.by, booked: l.booked })) };
     tripFrameOn(box);
     tripFrame._msg = msg;
@@ -4436,16 +4460,18 @@
   const TS_SIZES = ["small", "open", "tall"];
   function tsPx(s) {
     const avail = innerHeight - cssPx("--ex-top", 118) - cssPx("--ex-bar", 100);
-    return s === "small" ? 112 : s === "tall" ? Math.max(320, avail - 40) : Math.round(Math.max(280, avail * .58));
+    // Chat's middle height holds its digest whole (30 Dec 22:30); the other sections keep theirs.
+    return s === "small" ? 112 : s === "tall" ? Math.max(320, avail - 40) : Math.round(Math.max(280, avail * (tsTab === "chat" ? .66 : .58)));
   }
   const tsSize = () => (tsHead && tsHead.dataset.size) || "open";
   function tsPad() { return tsOn ? Math.min(560, cssPx("--ex-bar", 100) + tsPx(tsSize() === "small" ? "small" : "open") + 16) : 0; }
   function tsSet(s) {
     const pt = tsSheet; if (!pt || !tsHead) return;
     tsHead.dataset.size = s; pt.dataset.size = s; pt.style.setProperty("--tsh", tsPx(s) + "px");
-    if (s === "open") tsMarkLong();
+    if (s === "open") { tsMarkLong(); paintDigest(); }
     // On Chat, a change of height lands on the newest message, clear of the box (his recording 30 Dec 21:47).
-    if (s !== "small" && tsTab === "chat") requestAnimationFrame(() => requestAnimationFrame(() => { pt.scrollTop = pt.scrollHeight; }));
+    // Again once the height has finished changing (0.28 s), since a scroll during it is capped at the old height.
+    if (s !== "small" && tsTab === "chat") { const go = () => { pt.scrollTop = pt.scrollHeight; }; requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, 340); }
     const g = tsHead.querySelector(".ex-grab"); if (g) { g.setAttribute("aria-expanded", String(s !== "small")); g.setAttribute("aria-label", s === "small" ? "Open the trip" : s === "tall" ? "Show less" : "Show more"); }
     if (s !== "small") pt.scrollTop = Math.min(pt.scrollTop, pt.scrollTop);
   }
@@ -4526,6 +4552,31 @@
     const tm = window.TravelTeam && window.TravelTeam.TEAM && window.TravelTeam.TEAM.find((x) => x.key === m.agent);
     const who = m.kind === "user" ? "You" : (tm && tm.name) || "The team";
     p.replaceChildren(el("strong", {}, who + ": "), tsSummary(m.body)); p.hidden = false;
+  }
+  // Chat's middle height is a digest of what matters (his recording 30 Dec 22:30: "When condensed, the chat disappears and
+  // the most pertinent information isn't included"): what he's picked and booked, the cards still waiting on him, the
+  // team's last word and his own, each one line, and a way to the full chat.
+  function paintDigest() {
+    const panel = $("#panel-chat"); if (!panel) return;
+    let d = $("#ts-digest"); if (!d) { d = el("section", { id: "ts-digest", class: "ts-digest", "aria-label": "Where the chat stands" }); panel.prepend(d); }
+    const rows = [];
+    const legs = binderLegs && binderLegs.trip === current ? binderLegs : [];
+    const done = legs.filter((g) => g.hotel || bookedTitles.has(String(g.title || "").toLowerCase()) || (g.hotelTitle && bookedTitles.has(String(g.hotelTitle).toLowerCase())));
+    for (const g of done.slice(0, 3)) {
+      const bk = bookedTitles.has(String(g.title || "").toLowerCase()) || (g.hotelTitle && bookedTitles.has(String(g.hotelTitle).toLowerCase()));
+      rows.push(el("li", { class: "dg-pick" + (bk ? " dg-booked" : "") }, el("strong", {}, bk ? "Booked: " : "Picked: "), (g.hotel ? g.hotel + " · " : "") + String(g.title || "") + (bk ? "" : " · to book")));
+    }
+    const open = (lastThread || []).filter((m) => m.kind === "proposal" && m.payload && m.payload.type === "book" && !(m.payload.part && partChosen.has(String(m.payload.part).toLowerCase())));
+    if (open.length) rows.push(el("li", { class: "dg-open" }, el("strong", {}, open.length + (open.length === 1 ? " card waits on you: " : " cards wait on you: ")), open.slice(-3).map((m) => String(m.payload.leg || "").replace(/, [^,]+$/, "")).filter(Boolean).join(", ")));
+    const said = (lastThread || []).filter((m) => m.body && (m.kind === "agent" || m.kind === "suggestion"));
+    const last = said[said.length - 1];
+    if (last) { const tm = window.TravelTeam && window.TravelTeam.TEAM && window.TravelTeam.TEAM.find((x) => x.key === last.agent); rows.push(el("li", { class: "dg-said" }, el("strong", {}, ((tm && tm.name) || "The team") + ": "), tsSummary(last.body))); }
+    const mine = (lastThread || []).filter((m) => m.kind === "user" && m.body).pop();
+    if (mine) rows.push(el("li", { class: "dg-mine" }, el("strong", {}, "You: "), tsSummary(mine.body)));
+    const full = el("button", { type: "button", class: "linkish dg-full" }, "Show the full chat ›");
+    full.addEventListener("click", () => tsSet("tall"));
+    d.replaceChildren(el("ul", { class: "dg-list" }, ...(rows.length ? rows : [el("li", { class: "muted" }, "Nothing in the chat yet.")])), full);
+    if (tsSheet && tsSize() === "open" && tsTab === "chat") { const go = () => { tsSheet.scrollTop = tsSheet.scrollHeight; }; requestAnimationFrame(go); setTimeout(go, 340); }
   }
   // At the middle height, a message cut short says so; a tap opens it in full, and another closes it.
   function tsMarkLong() {
@@ -4705,7 +4756,11 @@
     partChosen = new Map([...latest].map(([k, g]) => [k, String(g.title)]));
     pickStays = (pick && Array.isArray(pick.legs) ? pick.legs : []).filter((b) => b.by === "stay").slice().sort((a, b) => (a.day || 0) - (b.day || 0));
     foldParts();
-    const base = (pick && Array.isArray(pick.legs) ? pick.legs : []).map((b) => { const h = latest.get(String(b.title).toLowerCase()); return h ? { ...b, hotel: String(h.title).replace(/, [^,]+$/, ""), hotelTitle: String(h.title), book: h.book || b.book, alts: h.alts || null, price: h.price || "", status: h.status || null, site: h.site || "", social: h.social || null, rooms: h.rooms || null, hotelIds: partIds.get(String(b.title).toLowerCase()) || [] } : b; });
+    // A pick saved without places (his London trip, picked 17 Nov) borrows them from the plan's part of the same title, so
+    // the map draws the trip's line (his recording 30 Dec 22:30: "the map is missing the route").
+    const planParts = new Map(); for (const o of (currentPlan && Array.isArray(currentPlan.options) ? currentPlan.options : []).slice().sort((a, b) => (pick && b.name === pick.chosen) - (pick && a.name === pick.chosen))) for (const l of (Array.isArray(o.legs) ? o.legs : [])) { const k = String(l.title || "").toLowerCase(); if (k && Array.isArray(l.places) && l.places.some(okPlace) && !planParts.has(k)) planParts.set(k, l.places); }
+    const withPlaces = (b) => (Array.isArray(b.places) && b.places.some(okPlace)) || !planParts.has(String(b.title || "").toLowerCase()) ? b : { ...b, places: planParts.get(String(b.title || "").toLowerCase()) };
+    const base = (pick && Array.isArray(pick.legs) ? pick.legs : []).map(withPlaces).map((b) => { const h = latest.get(String(b.title).toLowerCase()); return h ? { ...b, hotel: String(h.title).replace(/, [^,]+$/, ""), hotelTitle: String(h.title), book: h.book || b.book, alts: h.alts || null, price: h.price || "", status: h.status || null, site: h.site || "", social: h.social || null, rooms: h.rooms || null, hotelIds: partIds.get(String(b.title).toLowerCase()) || [] } : b; });
     const extra = (items || []).filter((g) => !(g.part && base.some((b) => String(b.title).toLowerCase() === String(g.part).toLowerCase())) && !base.some((b) => String(b.title).toLowerCase() === String(g.title).toLowerCase()))
       .filter((g, i, all) => !g.part || latest.get(String(g.part).toLowerCase()) === g)
       // The hotel already on a stay, added again from a card with no stay (his test 12 Dec 00:47: Villa Copenhagen twice).
@@ -4717,6 +4772,7 @@
     mapLegs = legs.length ? legs : planMapLegs();
     box.hidden = !pick && !extra.length;
     paintMap(); paintSummary(); paintKinds(legs);
+    if (tsOn && tsSize() === "open") paintDigest();
     if (box.hidden) return;
     box.append(el("h3", {}, "Itinerary"), el("p", { class: "muted small" }, (pick ? pick.chosen + (pick.decided_at ? ", picked " + fmtDate(String(pick.decided_at).slice(0, 10)) : "") + ". " : "") + "Each part is Tentative until its booking is on the trip; nothing is booked for you."));
     if (!legs.length) { box.append(el("p", { class: "muted small" }, "This option has no parts listed yet.")); return; }

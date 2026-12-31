@@ -209,7 +209,7 @@
     }
     if (lines.length) map.addOverlays(lines);
     for (const s of d.stops) {
-      const el = stationEl(s.name, "st-trip" + (s.booked ? " st-booked" : "") + (s.ends ? " st-end" : ""));
+      const el = stationEl(s.name, "st-trip" + (s.booked ? " st-booked" : s.picked ? " st-picked" : "") + (s.ends ? " st-end" : ""));
       const a = new mk.Annotation(C(s.at), () => el, { title: s.name, anchorOffset: new DOMPoint(0, 7), displayPriority: s.ends ? 1000 : 750 });
       a.data = { id: s.id }; a._el = el; byId[s.id] = a;
       if (a.addEventListener) { a.addEventListener("select", () => el.classList.add("on")); a.addEventListener("deselect", () => el.classList.remove("on")); }
@@ -284,7 +284,7 @@
       if (!tripOn()) { say("The map starts with the next notice."); return; }
       document.body.classList.add("explore"); pickable();
       trip({ dark: d.dark === true, bottom: Number(d.bottom) > 0 ? Math.min(560, Number(d.bottom)) : 0, explore: exploreOf(d.explore),
-        stops: d.stops.slice(0, 40).map((x) => ({ id: String(x.id), name: String(x.name).slice(0, 60), at: pt(x.at), booked: x.booked === true, ends: x.ends === true })).filter((x) => x.at),
+        stops: d.stops.slice(0, 40).map((x) => ({ id: String(x.id), name: String(x.name).slice(0, 90), at: pt(x.at), booked: x.booked === true, picked: x.picked === true, ends: x.ends === true })).filter((x) => x.at),
         lines: d.lines.slice(0, 40).map((x) => ({ path: (Array.isArray(x.path) ? x.path.slice(0, 30) : []).map(pt).filter(Boolean), by: String(x.by || "").toLowerCase().slice(0, 12), booked: x.booked === true })).filter((x) => x.path.length >= 2) });
     }
     // The Trip tab before there's a plan (his pick 30 Dec 16:48; notice v19): the trip's home city and the cities its brief

@@ -4,7 +4,7 @@
 // a new release still arrives; the saved copy is used only when the network fails.
 // Review fixes (26 Dec): the core files are stored at install, so a first visit then no signal still opens; a page load
 // is stored once, as index.html, never under its address (a sign-in return carries a one-time code in it).
-const CACHE = "sd-shell-v2";
+const CACHE = "sd-shell-v3";
 const scoped = (p) => new URL(p, self.registration.scope).href;
 const SHELL = () => scoped("index.html");
 const own = (ref) => !/^(?:[a-z]+:|\/\/|#|data:)/i.test(ref) && /\.(?:js|css|woff2|png|svg|webmanifest|html)(?:\?|$)/i.test(ref);
@@ -29,7 +29,8 @@ self.addEventListener("fetch", (e) => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== "GET" || u.origin !== self.location.origin) return;   // other sites: not touched, not kept
   const nav = r.mode === "navigate", key = nav ? SHELL() : r;
-  e.respondWith(fetch(r).then((res) => {
+  // A page load always asks the network, past the browser's own cache, so a reload gets the new release (30 Dec 22:27).
+  e.respondWith(fetch(nav ? new Request(r.url, { cache: "no-cache", credentials: "same-origin" }) : r).then((res) => {
     if (res && res.ok && res.type === "basic" && (!nav || u.pathname === new URL(SHELL()).pathname || u.pathname === new URL(self.registration.scope).pathname)) {
       const copy = res.clone(); caches.open(CACHE).then((c) => c.put(key, copy));
     }
