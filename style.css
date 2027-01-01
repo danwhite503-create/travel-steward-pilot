@@ -2745,3 +2745,21 @@ button.place-card .pc-s{margin:4px 0 0}
 #thread > li.f-hide{display:none!important}
 .ts-whole{display:block;margin:0 auto 6px;border:0;background:none;font:inherit;font-size:.78rem;color:var(--muted);cursor:pointer;min-height:28px}
 .ts-ask:has(#ts-peek:not([hidden])) .ts-whole{display:none}
+/* Bookings that load by themselves, above the binder (1 Jan; notice v22), and the cards a shared confirmation fills in. */
+.finds{margin:10px 0 16px;padding:14px;border-radius:16px;background:color-mix(in srgb,var(--yellow) 16%,var(--bg))}
+.finds h4{margin:0 0 2px;font:800 1rem/1.25 var(--sans)}
+.finds>p{margin:0 0 4px}
+.find-card{margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--rule)}
+.find-card .who{font-weight:700;margin-top:4px}
+.find-card .bk-vendor,.find-card .bk-when,.find-card .bk-money{font-size:.9rem;line-height:1.4}
+.find-card .state-chip{margin-left:auto;font-size:.72rem;font-weight:700;white-space:nowrap}
+.find-card .field{margin-top:8px}
+.find-card select,.find-card input{width:100%;min-width:0;box-sizing:border-box}
+.find-card .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.find-card .chips .chip{min-height:44px}
+.find-dup{margin:8px 0 0;font-weight:600}
+details.add-more>.confirm-read{margin:0;padding:0 16px 16px}
+.confirm-read textarea{width:100%;box-sizing:border-box}
+.confirm-read .row{flex-wrap:wrap}
+.confirm-read .row .field{flex:1 1 140px;min-width:0}
+.confirm-read input[type=date]{-webkit-appearance:none;appearance:none;min-height:44px}

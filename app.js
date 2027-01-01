@@ -1161,7 +1161,7 @@
       ...parts.map((g) => ({ date: partDate(g), rank: DAY_RANK(LEG_BOOK_KIND[g.by]), group: BINDER_GROUP[LEG_BOOK_KIND[g.by]] || "other", li: () => partCard(g) }))]
       .map((x, i) => [x, i]).sort((a, b) => (!a[0].date - !b[0].date) || a[0].date.localeCompare(b[0].date) || (a[0].rank - b[0].rank) || (a[1] - b[1])).map((x) => x[0]);
     const wrap = el("div", { class: "binder-list" });
-    if (!items.length) { wrap.append(el("ul", { class: "list bookings book-list" }, el("li", { class: "empty" }, "Nothing booked yet. Add what you've booked so the whole trip is in one place."))); return wrap; }
+    if (!items.length) { wrap.append(el("ul", { class: "list bookings book-list" }, el("li", { class: "empty" }, "Nothing booked yet. What you book shows here, so the whole trip is in one place."))); return wrap; }
     const count = (k) => k === "all" ? items.length : items.filter((x) => x.group === k).length;
     if (!count(binderFilter)) binderFilter = "all";
     const bar = el("div", { class: "seg-bar binder-filters", role: "tablist", "aria-label": "Show in the binder" });
@@ -1309,7 +1309,18 @@
     out.push(el("p", { class: "muted small binder-intro" }, "The binder: every booking, and every part of the plan still to book, in time order. Each booking is what you added; references and ticket numbers stay in the seller's email."));
     out.push(binderList(rows));
     if (!tripCanWrite) return draw();
-    const f = el("form", { class: "stack book-add", autocomplete: "off" },
+    // What loads by itself comes first, the form second (his ask 1 Jan 16:59): bookings found in his email, then the binder,
+    // then a confirmation to share, then the form, folded.
+    const next = noticeAtLeast(22), found = next ? await findsBox(trip, rows) : null;
+    if (mine !== bookPaint) return;
+    if (found) out.splice(1, 0, found);
+    if (next) out.push(addMore("Add from a confirmation", shareConfirm(trip), "confirm", !rows.length));
+    out.push(addMore(next ? "Add one yourself" : "Add a booking", bookForm(trip), "book", !rows.length && !next));
+    draw();
+  }
+  // The booking form: blank, or filled from a confirmation for him to check. Adds to the trip it was drawn for.
+  function bookForm(trip, b, done) {
+    const f = el("form", { class: "stack " + (b ? "book-read" : "book-add"), autocomplete: "off" },
       el("div", { class: "row" },
         el("label", { class: "field" }, "What", el("select", { name: "kind" }, ...Object.entries(BOOK_KIND).map(([k, v]) => el("option", { value: k }, v)))),
         el("label", { class: "field" }, "Seller", el("input", { name: "vendor", maxlength: "80", required: "", placeholder: "e.g. the hotel or railway" }))),
@@ -1318,6 +1329,7 @@
       el("div", { class: "row" }, el("label", { class: "field" }, "Amount", el("input", { type: "number", name: "amount", min: "0", step: "0.01", inputmode: "decimal" })),
         el("label", { class: "field" }, "Currency", el("input", { name: "currency", maxlength: "3", placeholder: "USD", autocapitalize: "characters" })),
         el("label", { class: "field" }, "Payment", el("select", { name: "pay" }, el("option", { value: "" }, "—"), ...Object.entries(PAY_WORD).map(([k, v]) => el("option", { value: k }, v))))),
+      b ? partPick(b) : "",
       el("p", { class: "muted small" }, "Leave out booking references, ticket and seat numbers: they stay in the seller's email."),
       el("button", { type: "submit" }, "Add booking"));
     f.addEventListener("submit", async (e) => {
@@ -1327,12 +1339,83 @@
       if ((amount === null) !== (currency === null)) return flash("Add both the amount and its currency, or neither.", "bad");
       if (currency && !/^[A-Z]{3}$/.test(currency)) return flash("Currency is a three-letter code, like USD or JPY.", "bad");
       for (const n of ["vendor", "title"]) { const nk = neverKept(v(n)); if (nk) return flash("Not added: this looks like " + nk + ", which the pilot never keeps.", "bad"); }
-      const r = await sb.from("bookings").insert({ trip_id: current.id, kind: v("kind"), vendor: v("vendor"), title: v("title"), date_from: v("date_from") || null, date_to: v("date_to") || null, amount, currency, pay: v("pay") || null });
-      if (r.error) return flash(explain(r.error), "bad");
-      flash("Booking added.", "ok"); paintBookings();
+      const go = f.querySelector("button[type=submit]"); go.disabled = true;   // a second tap doesn't add it twice
+      const r = await sb.from("bookings").insert({ trip_id: trip.id, kind: v("kind"), vendor: v("vendor"), title: (f.elements.namedItem("part") && v("part")) || v("title"), date_from: v("date_from") || null, date_to: v("date_to") || null, amount, currency, pay: v("pay") || null });
+      if (r.error) { go.disabled = false; return flash(explain(r.error), "bad"); }
+      flash("Booking added.", "ok"); if (done) done(); else paintBookings();
     });
-    out.push(addMore("Add a booking", f, "book", !rows.length));
-    draw();
+    if (b) for (const n of ["kind", "vendor", "title", "date_from", "date_to", "amount", "currency", "pay"]) if (b[n] != null) f.elements.namedItem(n).value = b[n];
+    return f;
+  }
+  // Which part of the plan a booking is: naming it marks that part booked. Suggested only when one part fits on kind and
+  // day; he can change it. Nothing to show when the plan has no part of that kind left to book.
+  function partPick(b) {
+    const live = new Set(((bookRows && bookRows.rows) || []).filter((x) => x.status !== "cancelled").flatMap((x) => String(x.title || "").split(" + ").map((t) => t.trim().toLowerCase())));
+    const parts = (binderLegs.trip === current ? binderLegs : []).filter((g) => LEG_BOOK_KIND[g.by] === b.kind && !live.has(String(g.title).trim().toLowerCase()));
+    if (!parts.length) return "";
+    const fits = parts.filter((g) => b.date_from && legDate(g) === b.date_from);
+    const sel = el("select", { name: "part" }, el("option", { value: "" }, "None of these"), ...parts.map((g) => el("option", { value: String(g.title).slice(0, 120) }, String(g.title))));
+    sel.value = fits.length === 1 ? String(fits[0].title).slice(0, 120) : "";
+    return el("label", { class: "field" }, "Part of the plan", sel);
+  }
+  const sameBooking = (b, rows) => rows.find((x) => x.status !== "cancelled" && x.kind === b.kind && b.date_from && x.date_from === b.date_from && foldName(x.vendor) === foldName(b.vendor));
+  const bookWhen = (b) => [b.date_from && fmtDate(b.date_from), b.date_to && b.date_to !== b.date_from && fmtDate(b.date_to)].filter(Boolean).join(" \u2013 ");
+  // Found in his email (his ask 1 Jan 17:07; store v0.2.6, notice v22): the daily check's finds for this trip, seen only by
+  // him. Nothing counts as booked until he adds it. With no check set up there's no box at all.
+  async function findsBox(trip, rows) {
+    const [fd, ck] = await Promise.all([sb.from("booking_finds").select("id, change, booking_id, kind, vendor, title, date_from, date_to, amount, currency, pay, found_at").eq("trip_id", trip.id).eq("state", "open").order("date_from"), sb.from("booking_checks").select("checked_at").maybeSingle()]);
+    if (fd.error) { if (!missingTable(fd.error)) return el("p", { class: "muted small" }, "The bookings found in your email couldn't be loaded just now."); return null; }
+    const finds = fd.data || [], at = ck && !ck.error && ck.data ? ck.data.checked_at : "";
+    if (!finds.length && !at) return null;
+    const when = at ? "Your email was last checked " + new Date(at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + "." : "";
+    const box = el("section", { class: "finds", "aria-label": "Found in your email" }, el("h4", {}, "Found in your email" + (finds.length ? " \u00b7 " + finds.length : "")),
+      el("p", { class: "muted small" }, (finds.length ? "Only you see these until you add them. " : "Nothing new for this trip. ") + when));
+    for (const b of finds) {
+      const old = b.change !== "new" ? rows.find((x) => x.id === b.booking_id) : null, kind = old ? b.change : "new", dup = kind === "new" ? sameBooking(b, rows) : null, pick = kind === "new" ? partPick(b) : "";
+      const cost = money(b.amount, b.currency).trim(), was = (now, then) => now && then && now !== then ? " (was " + then + ")" : "";
+      const yes = el("button", { type: "button", class: "chip yes" }, kind === "changed" ? "Update it" : kind === "cancelled" ? "Mark it cancelled" : "Add"), no = el("button", { type: "button", class: "chip" }, kind === "new" ? "Not this trip" : "Ignore");
+      const run = async (act, said) => { yes.disabled = no.disabled = true; const r = await act(); if (r.error) { yes.disabled = no.disabled = false; return flash(explain(r.error), "bad"); } flash(said, "ok"); paintBookings(); };
+      yes.addEventListener("click", () => run(() => sb.rpc("pilot_take_find", { f: b.id, part: (pick && pick.querySelector("select").value) || null }), kind === "changed" ? "Booking updated." : kind === "cancelled" ? "Marked as cancelled." : "Booking added."));
+      no.addEventListener("click", () => run(() => sb.from("booking_finds").update({ state: "dismissed" }).eq("id", b.id), "Left out. It won't be offered again."));
+      box.append(el("article", { class: "find-card bk-" + b.kind, "data-find": b.id },
+        el("div", { class: "bk-top" }, el("span", { class: "tag" }, BOOK_KIND[b.kind] || "Other"), el("span", { class: "state-chip", "data-state": "tentative" }, kind === "changed" ? "Changed by the seller" : kind === "cancelled" ? "Cancelled by the seller" : "Not added yet")),
+        el("div", { class: "who" }, String(old ? old.title : b.title)), el("div", { class: "bk-vendor" }, String(b.vendor)),
+        bookWhen(b) ? el("div", { class: "bk-when" }, bookWhen(b) + (old ? was(bookWhen(b), bookWhen(old)) : "")) : "",
+        cost ? el("div", { class: "bk-money" }, el("strong", {}, cost), old ? was(cost, money(old.amount, old.currency).trim()) : "", b.pay ? el("span", { class: "muted small" }, " \u00b7 " + PAY_WORD[b.pay]) : "") : "",
+        dup ? el("p", { class: "small find-dup" }, "This may already be on the trip: " + dup.title + ".") : "", pick, el("div", { class: "chips" }, yes, no)));
+    }
+    return box;
+  }
+  // A confirmation he shares (his ask 1 Jan 17:07, notice v22): a screenshot, photo or PDF, or the email's text pasted in.
+  // The team reads it once; each booking in it comes back as a filled form to check, and only Add booking saves it.
+  // Kept while he's on the trip, so a redraw (a reply arriving, a booking added) doesn't take the cards he's checking.
+  let confirmKept = null;
+  function shareConfirm(trip) { if (!confirmKept || confirmKept.id !== trip.id) confirmKept = { id: trip.id, box: confirmReader(trip) }; return confirmKept.box; }
+  function confirmReader(trip) {
+    const file = el("input", { type: "file", accept: "image/*,application/pdf", "aria-label": "Choose a screenshot, photo or PDF of the confirmation" });
+    const text = el("textarea", { rows: "3", maxlength: "12000", "aria-label": "Or paste the confirmation's text", placeholder: "Or paste the email's text" }), read = el("button", { type: "button", class: "secondary" }, "Read the text");
+    const note = el("p", { class: "muted small", "aria-live": "polite" }, "A screenshot, photo or PDF of the confirmation. The team reads it once to fill in the booking; it isn't kept. Crop out card and passport numbers first."), out = el("div", { class: "read-out" });
+    const busy = (on) => { file.disabled = read.disabled = text.disabled = on; };
+    const send = async (body) => {
+      busy(true); out.replaceChildren(); note.textContent = "Reading it\u2026";
+      const { data, error } = await sb.functions.invoke("steward-chat", { body: { trip_id: trip.id, read_booking: body } });
+      busy(false); file.value = "";
+      if (error || !data || !Array.isArray(data.bookings)) { note.textContent = error && error.context && error.context.status === 429 ? "That's today's limit for the team. Add it yourself below, or try again tomorrow." : "It couldn't be read just now. Try again in a minute, or add it yourself below."; return; }
+      if (!data.bookings.length) { note.textContent = data.cancelled ? "That says the booking is cancelled, so there's nothing to add." : "No booking found in that. Is it the confirmation itself? You can also add it yourself below."; return; }
+      text.value = ""; const n = data.bookings.length;
+      note.textContent = n + (n === 1 ? " booking" : " bookings") + " found. Check each against the confirmation, then add it.";
+      out.replaceChildren(...data.bookings.map((b) => {
+        const card = el("article", { class: "find-card read-card bk-" + b.kind }), dup = sameBooking(b, (bookRows && bookRows.trip === trip && bookRows.rows) || []), end = () => { card.remove(); const n = out.querySelectorAll(".read-card").length; note.textContent = n ? n + " left to check." : "Done. Share another any time."; if (current && current.id === trip.id) paintBookings(); };
+        const form = bookForm(trip, b, end); form.append(el("button", { type: "button", class: "link", onclick: end }, "Leave it out"));
+        card.append(...(dup ? [el("p", { class: "small find-dup" }, "This may already be on the trip: " + dup.title + ".")] : []), form); return card; }));
+    };
+    file.addEventListener("change", async () => {
+      const f = file.files && file.files[0]; if (!f) return;
+      let body; try { body = await fileAsData(f); } catch (e) { file.value = ""; note.textContent = e && e.message === "big" ? "That file is too large: photos up to about 1.5 MB after shrinking, PDFs up to 3 MB." : "That isn't a photo, screenshot or PDF this page can read."; return; }
+      send(body);
+    });
+    read.addEventListener("click", () => { const t = text.value.trim(); if (t.length < 20) { note.textContent = "Paste a bit more of the confirmation: the seller, dates and what was booked."; text.focus(); return; } send({ text: t }); });
+    return el("div", { class: "stack confirm-read" }, file, text, read, note, out);
   }
   // From a plan leg to the booking form (steps 4-5): the leg's kind, seller, title and date, nothing typed for him.
   const LEG_KIND = { rail: "rail", air: "air", stay: "stay", events: "event", dining: "dining" };
