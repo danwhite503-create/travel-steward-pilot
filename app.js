@@ -4570,9 +4570,8 @@
   function paintPeek(text) {
     const p = $("#ts-peek"); if (!p) return;
     if (!text) { p.hidden = true; p.replaceChildren(); return; }
-    const open = el("button", { type: "button", class: "linkish", "aria-label": "Open in Chat" }, "Chat ›"); open.addEventListener("click", () => { const b = $("#tab-chat"); if (b) b.click(); paintPeek(""); });
     const x = el("button", { type: "button", class: "linkish", "aria-label": "Close" }, "×"); x.addEventListener("click", () => paintPeek(""));
-    p.replaceChildren(el("span", { class: "ts-peek-t" }, text), open, x); p.hidden = false;
+    p.replaceChildren(el("span", { class: "ts-peek-t" }, text), x); p.hidden = false;
   }
   // Which teammate a section's box speaks to: the section's own Ask button names them.
   function tsAskPaint() {
@@ -4631,9 +4630,12 @@
     // The chat box on every section (his pick A, 30 Dec 19:35): addressed to the section's teammate; the reply goes in the
     // one chat and shows here as a line with Open in Chat.
     const askIn = el("input", { type: "text", id: "ts-ask-text", maxlength: "1000", autocomplete: "off", enterkeyhint: "send", "aria-label": "Ask the team" });
-    const whole = el("button", { type: "button", class: "ts-whole", id: "ts-whole" }, "⌃ The whole chat");
+    // One way to the whole conversation, always in the same place (his asks 1 Jan 17:48 and 17:51: "Aren't these duplicative?";
+    // "Give the option to review full conversation history as a button but default to the smaller chat box").
+    const whole = el("button", { type: "button", class: "ts-whole", id: "ts-whole", "aria-label": "Full conversation", title: "Full conversation" });
+    whole.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.4"/><path d="M3.5 3.8v4.6h4.6"/><path d="M12 7.5V12l3.2 1.9"/></svg>';
     whole.addEventListener("click", () => showTab("chat"));
-    const askF = el("form", { class: "ts-ask", id: "ts-ask", hidden: "" }, whole, el("div", { class: "ts-peek", id: "ts-peek", hidden: "" }), el("div", { class: "ts-ask-row" }, askIn, el("button", { type: "submit" }, "Send")));
+    const askF = el("form", { class: "ts-ask", id: "ts-ask", hidden: "" }, el("div", { class: "ts-peek", id: "ts-peek", hidden: "" }), el("div", { class: "ts-ask-row" }, whole, askIn, el("button", { type: "submit" }, "Send")));
     askF.addEventListener("submit", (e) => { e.preventDefault(); const t = askIn.value.trim(); if (!t) return;
       const T = window.TravelTeam, m = T && T.TEAM.find((x) => x.key === askF.dataset.agent), names = LIVE_TEAM.map((k) => (T && T.TEAM.find((x) => x.key === k) || {}).name).filter(Boolean);
       const said = m && !new RegExp("^(" + names.join("|") + ")\\b", "i").test(t) ? m.name + ", " + t : t;
