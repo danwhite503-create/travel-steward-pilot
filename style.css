@@ -2687,3 +2687,43 @@ button.place-card .pc-k,button.place-card .pc-s{display:block}
 button.place-card .pc-s{margin:4px 0 0}
 /* Eat or Drink is chosen once, by the list's own toggle; the adder follows it. */
 .places-sec .place-kinds{display:none}
+
+/* The Itinerary tab (his pick 1 Jan 14:40): two chips, then each stop on the line, one line per section. */
+.itin{margin:4px 0 14px}
+.itin-chips{display:flex;gap:8px}
+.itin-chip{flex:1;min-height:48px;border:0;border-radius:12px;background:var(--surface);text-align:left;padding:6px 12px;cursor:pointer;color:var(--ink)}
+.itin-chip#itin-wait{background:color-mix(in srgb,var(--yellow) 22%,var(--bg))}
+.itin-chip.on{box-shadow:inset 0 0 0 2px var(--ink)}
+.ic-k{display:block;font:800 .66rem/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ic-v{display:block;margin-top:2px;font-weight:700;font-size:.9rem;line-height:1.25}
+.itin-drop{list-style:none;margin:8px 0 0;padding:8px 12px;border-radius:12px;background:var(--surface)}
+.itin-drop li{padding:5px 0;font-size:.9rem;line-height:1.35}
+.itin-line{position:relative;margin-top:14px;padding-left:26px}
+.itin-line::before{content:"";position:absolute;left:9px;top:6px;bottom:6px;width:4px;border-radius:2px;background:var(--yellow)}
+.itin-stop{position:relative;padding:0 0 12px}
+.itin-stop::before{content:"";position:absolute;left:-23px;top:2px;width:10px;height:10px;border-radius:5px;background:var(--yellow)}
+.itin-place::before{left:-27px;top:0;width:18px;height:18px;border-radius:9px;background:var(--bg);border:4px solid var(--ink);box-sizing:border-box}
+.itin-vaguewrap::before{background:var(--bg);border:2px dashed var(--muted);box-sizing:border-box}
+.is-t{margin:0;font-weight:800;font-size:.95rem}
+.itin-place .is-t{font:800 .8rem/1.2 var(--sans);letter-spacing:.07em;text-transform:uppercase}
+.is-s{margin:1px 0 2px;font-size:.8rem;color:var(--muted)}
+.itin-row{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;min-height:40px;border:0;border-bottom:1px solid var(--rule);background:none;padding:6px 0;text-align:left;font:inherit;font-size:.88rem;color:var(--ink);cursor:pointer}
+.itin-row .it-go{color:var(--muted);font-weight:800}
+.itin-row.it-open .it-v,.itin-row.it-tried .it-v{color:var(--muted)}
+.itin-row.it-busy .it-v{color:var(--purple)}
+.itin-row.it-booked .it-v{color:var(--green,#2f6f4e)}
+/* On a phone the itinerary takes the day-by-day list's place and the old summary's; brief, notes and sharing show with Edit trip. */
+.trip-sheet-on #panel-trip:has(#trip-sum) #itinerary{display:none}
+#trip-detail.trip-sheet-on:not(.editing) #trip-more{display:none}
+/* The whole chat (1 Jan): its top with Done and the filters, only in the sheet. */
+.chat-top{display:none}
+.trip-sheet-on #panel-chat .chat-top{display:block;position:sticky;top:0;z-index:3;background:var(--bg);padding:2px 0 8px;margin-bottom:6px;border-bottom:1px solid var(--rule)}
+.chat-top-row{display:flex;align-items:center;justify-content:space-between}
+.chat-top h3{margin:0;font:700 1.5rem/1.1 var(--display, var(--sans))}
+.chat-done{min-height:44px;border:0;background:none;font:inherit;font-weight:800;color:var(--ink);cursor:pointer;padding:0 4px}
+.chat-filters{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.chat-f{min-height:36px;padding:0 12px;border-radius:18px;border:0;background:var(--surface);color:var(--ink);font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
+.chat-f.on{background:var(--ink);color:var(--bg)}
+#thread > li.f-hide{display:none!important}
+.ts-whole{display:block;margin:0 auto 6px;border:0;background:none;font:inherit;font-size:.78rem;color:var(--muted);cursor:pointer;min-height:28px}
+.ts-ask:has(#ts-peek:not([hidden])) .ts-whole{display:none}
