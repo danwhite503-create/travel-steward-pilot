@@ -2699,6 +2699,24 @@ button.place-card .pc-s{margin:4px 0 0}
 .itin-drop{list-style:none;margin:8px 0 0;padding:8px 12px;border-radius:12px;background:var(--surface)}
 .itin-drop li{padding:5px 0;font-size:.9rem;line-height:1.35}
 .itin-line{position:relative;margin-top:14px;padding-left:26px}
+/* The trip's days on every section, folding to one line (his ask 1 Jan 16:17). A filled stop has something on it. */
+.days-row{margin:0 0 10px}
+.itin>.days-row{margin:8px 0 0}
+#trip-detail .days-head{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;border:0;border-radius:12px;background:var(--surface);box-shadow:none;padding:6px 12px;text-align:left;font:700 .9rem/1.25 var(--sans);color:var(--ink);cursor:pointer}
+.dh-k{font:800 .66rem/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.dh-c{margin:0 4px 0 auto;width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.days-row.open .dh-c{transform:translateY(2px) rotate(-135deg)}
+.days-row .day-line{margin:8px 0 0}
+.days-row .day-line[hidden]{display:none}
+/* The line is drawn by each day, so it reaches the last one however far the row scrolls. */
+.days-row .day-line::before{display:none}
+.days-row .day-line button::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:12px;height:6px;background:var(--purple)}
+.days-row .day-line button:first-child::before{left:50%}
+.days-row .day-line button:last-child::before{right:50%}
+.day-line button.has:not(.on) .dl-stop{background:var(--purple)}
+.itin-day{margin-top:10px}
+.day-none{margin:10px 0}
+.day-undated{margin:8px 0}
 .itin-line::before{content:"";position:absolute;left:9px;top:6px;bottom:6px;width:4px;border-radius:2px;background:var(--yellow)}
 .itin-stop{position:relative;padding:0 0 12px}
 .itin-stop::before{content:"";position:absolute;left:-23px;top:2px;width:10px;height:10px;border-radius:5px;background:var(--yellow)}

@@ -852,11 +852,41 @@
     culture: { segs: [{ label: "What's on", bys: ["events"], team: ["events"], whatsOn: true, keep: (g) => !!cleanEvent(g.event) }, { label: "Sights", bys: ["events"], team: ["events"], places: true, keep: (g) => !cleanEvent(g.event) }], none: "Nothing on the itinerary here yet." }
   };
   const kindSeg = {};
-  let cultureDay = "";
+  // The trip's days, one row on every section (his ask 1 Jan 16:17: "Make it collapsible and then add to each one"). The day
+  // chosen follows him from section to section; whether the row is open is kept for the trip in this browser only, and until
+  // he sets it, it's open once a part has a date.
+  let dayPick = { trip: "", day: "" };
+  const dayOn = () => current && dayPick.trip === current.id && tripDays(current).includes(dayPick.day) ? dayPick.day : "";
+  const daysKey = () => "ts-days-" + (current && current.id);
+  function daysOpen() { try { const v = localStorage.getItem(daysKey()); if (v) return v === "1"; } catch { /* storage off */ } return daysOpen.now != null && daysOpen.trip === current.id ? daysOpen.now : (kindLegs || []).some((g) => partDates(g)); }
+  // The first and last day of a part: an event's own dates; a stay's nights (not the morning he leaves); else its day.
+  function partDates(g) {
+    const e = cleanEvent(g.event); if (e) return [String(e.start).slice(0, 10), String(e.end || e.start).slice(0, 10)];
+    const n = Number(g.day); if (!(n >= 1) || !current || !current.date_from) return null;
+    const at = (i) => new Date(Date.parse(current.date_from + "T12:00:00Z") + i * 864e5).toISOString().slice(0, 10);
+    return [at(n - 1), at(n - 1 + (g.by === "stay" ? Math.max(nightsOf(g), 1) - 1 : 0))];
+  }
+  const partOn = (g, d) => { const r = partDates(g); return !!r && r[0] <= d && d <= r[1]; };
+  function dayRow(k, parts) {
+    if (!current || !current.date_from) return null;
+    const days = tripDays(current); if (days.length < 2) return null;
+    const on = dayOn(), open = daysOpen(), long = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+    const redraw = (sel) => { paintKinds(kindLegs); const P = $("#panel-" + k), t = P && P.querySelector(sel); if (t) t.focus({ preventScroll: true }); };
+    const head = el("button", { type: "button", class: "days-head", "aria-expanded": String(open), "aria-controls": "days-" + k }, el("span", { class: "dh-k" }, "Days"), el("span", { class: "dh-v" }, on ? long(on) : "All days"), el("span", { class: "dh-c", "aria-hidden": "true" }));
+    head.addEventListener("click", () => { daysOpen.trip = current.id; daysOpen.now = !open; try { localStorage.setItem(daysKey(), open ? "0" : "1"); } catch { /* storage off */ } redraw(".days-head"); });
+    const line = el("div", { class: "day-line", id: "days-" + k, role: "tablist", "aria-label": "Days of the trip" }, ...["", ...days].map((d) => {
+      const has = !!d && parts.some((g) => partOn(g, d));
+      const b = el("button", { type: "button", role: "tab", "aria-selected": String(d === on), class: (d === on ? "on" : "") + (has ? " has" : ""), ...(d ? { "aria-label": long(d) + (has ? ", something planned" : "") } : {}) }, el("span", { class: "dl-stop", "aria-hidden": "true" }), el("span", { class: "dl-l" }, d ? dayLabel(d) : "All days"));
+      b.addEventListener("click", () => { dayPick = { trip: current.id, day: d }; redraw(".day-line button.on"); }); return b; }));
+    line.hidden = !open;
+    return el("div", { class: "days-row" + (open ? " open" : "") }, head, line);
+  }
+  // The chosen day in view: a redraw, or a section just opened, would otherwise start the row at the first day again.
+  function dayInView() { for (const l of document.querySelectorAll(".days-row .day-line")) { const b = l.querySelector("button.on"); if (b && l.clientWidth) l.scrollLeft = b.offsetLeft - (l.clientWidth - b.offsetWidth) / 2; } }
   const sightsMapOn = () => !!CFG.MAPKIT_TOKEN && noticeAtLeast(17);
   function tripDays(t) {
     const a = Date.parse(t.date_from + "T12:00:00Z"), b = Date.parse((t.date_to || t.date_from) + "T12:00:00Z"); if (isNaN(a) || isNaN(b) || b < a) return [];
-    const out = []; for (let x = a; x <= b && out.length < 31; x += 864e5) out.push(new Date(x).toISOString().slice(0, 10)); return out;
+    const out = []; for (let x = a; x <= b && out.length < 120; x += 864e5) out.push(new Date(x).toISOString().slice(0, 10)); return out;
   }
   const dayLabel = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", day: "numeric", timeZone: "UTC" });
   // The events' map: an event with a place in the plan is put at its coordinates (nothing searched); one without goes to
@@ -1026,6 +1056,7 @@
     }
     tripRoute(); requestAnimationFrame(() => tripRoute());
     if (k === "chat") toLatest();
+    dayInView();
     if (k === "trip" && tripMap) setTimeout(() => { try { tripMap.invalidateSize(); fitMap(); } catch (_) { /* map not ready */ } }, 50);
   }
   function dotTab(k) { if (tabsOn && !$("#tab-" + k).classList.contains("on")) $("#tab-" + k + " .tab-dot").hidden = false; }
@@ -4319,18 +4350,14 @@
       const kids = [el("h3", {}, TAB_LABEL[k])];
       if (def.segs.length > 1) kids.push(el("div", { class: "kind-segs", role: "group", "aria-label": TAB_LABEL[k] }, ...def.segs.map((sg, j) =>
         el("button", { type: "button", class: "kind-seg" + (j === si ? " on" : ""), "aria-pressed": j === si ? "true" : "false", onclick: () => { kindSeg[k] = j; paintKinds(legs); } }, sg.label + (counts[j] ? " · " + counts[j] : "")))));
-      // What's on, day by day, on a map (his ask 29 Dec 06:21, mockup 26; notice v17): a line of the trip's days, then
-      // the map with the day's events; the list below follows the day.
-      let shownParts = parts;
-      if (seg.whatsOn && current && current.date_from) {
-        const days = tripDays(current), on = cultureDay && days.includes(cultureDay) ? cultureDay : "";
-        if (days.length > 1 && days.length <= 21) kids.push(el("div", { class: "day-line", role: "tablist", "aria-label": "Days of the trip" }, ...[""].concat(days).map((d) => {
-          const b = el("button", { type: "button", role: "tab", "aria-selected": String(d === on), class: d === on ? "on" : "" }, el("span", { class: "dl-stop", "aria-hidden": "true" }), el("span", { class: "dl-l" }, d ? dayLabel(d) : "All days"));
-          b.addEventListener("click", () => { cultureDay = d; paintKinds(legs); }); return b; })));
-        if (on) shownParts = parts.filter((g) => { const e = cleanEvent(g.event); const a0 = String(e.start).slice(0, 10), b0 = String(e.end || e.start).slice(0, 10); return a0 <= on && on <= b0; });
-        if (sightsMapOn() && shownParts.length) kids.push(eventsMap(shownParts));
-        if (on && !shownParts.length && parts.length) kids.push(el("p", { class: "muted kind-none" }, "Nothing on that day yet."));
-      }
+      // The trip's days on every section (1 Jan); What's on keeps its map of the day's events (his ask 29 Dec 06:21, mockup
+      // 26; notice v17). A day shows the parts on it; what has no date (the places to ask about, his saved lists) stays below.
+      const on = dayOn(), shownParts = on ? parts.filter((g) => partOn(g, on)) : parts, row = dayRow(k, parts);
+      if (row) kids.push(row);
+      if (seg.whatsOn && sightsMapOn() && shownParts.length) kids.push(eventsMap(shownParts));
+      if (on && parts.length && !shownParts.length) kids.push(el("p", { class: "muted day-none" }, "Nothing on that day yet."));
+      const undated = on ? parts.filter((g) => !partDates(g)).length : 0;
+      if (undated) kids.push(el("p", { class: "muted small day-undated" }, undated + (undated === 1 ? " part has" : " parts have") + " no date yet: see All days."));
       if (!parts.length && seg.whatsOn) {
         const cities = tripCities(current).join(", "), when = current.date_from ? fmtDate(current.date_from) + (current.date_to ? "–" + fmtDate(current.date_to) : "") : "the trip";
         kids.push(el("p", { class: "muted kind-none" }, "Nothing on yet. Festivals, concerts, shows and games during your days land here, with when tickets go on sale."),
@@ -4361,6 +4388,7 @@
     if (typeof paintStayCards === "function") paintStayCards();
     if (typeof tsAskPaint === "function") tsAskPaint();
     if (typeof paintExec === "function") paintExec();
+    dayInView();
   }
   // The storybook map (D-591), over the plain map: drawn from the same parts' places; a city circle flies the map below
   // to that city. Re-drawn only when the places or the trip's name change.
@@ -4594,6 +4622,7 @@
     } else {
       tsGive(); if (tsSheet) tsSheet.remove(); det.classList.remove("trip-sheet-on");
     }
+    paintExec();   // the days row depends on which layout shows
     // the map's pins clear of the sheet
     if (tripFrame && tripFrame._msg) { tripFrame._msg.bottom = tsPad(); if (tripFrame._ready && tripFrame.contentWindow) tripFrame.contentWindow.postMessage(tripFrame._msg, location.origin); }
   }
@@ -4878,7 +4907,21 @@
       stops.push(el("div", { class: "itin-stop itin-vaguewrap" }, b));
     }
     if (!stops.length) stops.push(el("p", { class: "muted small" }, "No places yet. Tell the team where you'd like to go, or use Edit trip."));
-    box.replaceChildren(chips, ...(drop ? [drop] : []), el("div", { class: "itin-line" }, ...stops));
+    // A day chosen: what's on it, in place of the stops, each line opening its section. Where the day-by-day list shows (a
+    // wide screen, once an option is picked), its own strip of days does this, so there's no second row.
+    const it = $("#itinerary"), strip = !tsOn && it && !it.hidden && it.querySelector(".day-strip"), day = strip ? "" : dayOn();
+    const row = strip ? null : dayRow("trip", kindLegs || []);
+    const secOf = (g) => { const by = String(g.by || "").toLowerCase(); for (const [t, def] of Object.entries(KIND_TABS)) { const i = def.segs.findIndex((sg) => sg.bys.includes(by) && (!sg.keep || sg.keep(g))); if (i >= 0) return [t, i]; } return null; };
+    const dayRows = () => {
+      const on = (kindLegs || []).filter((g) => partOn(g, day)), none = (kindLegs || []).filter((g) => !partDates(g)).length;
+      const isBooked = (g) => bookedTitles.has(String(g.title || "").trim().toLowerCase()) || (!!g.hotelTitle && bookedTitles.has(String(g.hotelTitle).trim().toLowerCase()));
+      return el("div", { class: "itin-day", id: "itin-day" }, ...(on.length ? on.map((g) => { const sec = secOf(g), bk = isBooked(g), e = cleanEvent(g.event), t = e && String(e.start).slice(0, 10) === day && String(e.start).length > 10 ? String(e.start).slice(11, 16) + " " : "";
+        return rowB(LEG_TAG[g.by] || TAB_LABEL[(sec || [])[0]] || "Other", t + (g.hotel || g.title) + (bk ? " · booked" : " · tentative"), bk ? "booked" : "picked", sec ? go(sec[0], sec[1]) : () => showTab("trip")); })
+        : [el("p", { class: "muted day-none" }, "Nothing planned on this day yet.")]),
+        ...(none ? [el("p", { class: "muted small day-undated" }, none + (none === 1 ? " part has" : " parts have") + " no date yet.")] : []));
+    };
+    box.replaceChildren(chips, ...(drop ? [drop] : []), ...(row ? [row] : []), day ? dayRows() : el("div", { class: "itin-line" }, ...stops));
+    dayInView();
   }
 
   // At the middle height, a message cut short says so; a tap opens it in full, and another closes it.
