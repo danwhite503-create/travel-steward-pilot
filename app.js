@@ -415,7 +415,9 @@
       bar.style.setProperty("--t0", a + "px"); bar.style.setProperty("--tw", (z - a) + "px");
       const pn = $$("[data-panel]").find((p) => !p.hidden && p.offsetParent !== null), det = $("#trip-detail");
       const inTrip = pn && pn.dataset.panel === "trips" && det && !det.hidden && det.classList.contains("tabbed");
-      const c = inTrip ? getComputedStyle(det).getPropertyValue("--tc").trim() : pn ? getComputedStyle(pn).getPropertyValue("--pl").trim() : "";
+      // One colour per line (his question 31 Dec 10:40): inside a trip the line keeps the Trips colour on every section,
+      // instead of taking each section's own.
+      const c = pn ? getComputedStyle(pn).getPropertyValue("--pl").trim() : "";
       bar.style.setProperty("--ac", c || "var(--gray)"); rail2.style.setProperty("--ac", c || "var(--gray)");
       // where the line starts on screen: the page's first station, or inside a trip the top of the tab's cards
       const from = inTrip ? det.querySelector(".tab-panel:not([hidden])") : pn;
@@ -1465,7 +1467,9 @@
     const H = PLACE_HOSTS[hk], box = placeSecs[hk] || $("#" + H.id); if (!box || !current) return;   // painted even while its segment is off-screen
     let placesKind = placesKindBy[hk]; if (!H.kinds.includes(placesKind)) placesKind = H.kinds[0];
     const cities = tripCities(current), trip = current;
-    const head = el("div", { class: "places-head" }, el("p", { class: "coll-eyebrow" }, (cities.join(" · ") || "This trip") + " · saved to the city"), el("h3", {}, hk === "culture" ? "Sights to see" : "Want to try"));
+    // One list per place (his pick 31 Dec 10:38, "these sections seem duplicative"): the eyebrow of city names gave way to a
+    // heading per place, with the team's line and what he's saved there.
+    const head = el("div", { class: "places-head" }, el("h3", {}, hk === "culture" ? "Sights to see" : "Want to try"));
     const cols = "id, city, name, kind, status, area, address, url, note, source, trip_id, created_at";
     let { data, error } = await sb.from("places").select(cols + ", exhibit, next_check").order("name");
     if (error && error.code === "42703") ({ data, error } = await sb.from("places").select(cols).order("name"));   // the store before v0.2.3
@@ -1481,10 +1485,10 @@
     const list = el("ul", { class: "place-list" });
     const mine = shown.filter((p) => p.kind === placesKind).sort((a, b) => (a.status === "been") - (b.status === "been") || String(a.city).localeCompare(String(b.city)) || String(a.name).localeCompare(String(b.name)));
     const set = async (p, status) => { const r = await sb.from("places").update({ status }).eq("id", p.id); r.error ? flash(explain(r.error), "bad") : paintPlaces(); };
-    for (const p of mine) {
+    const placeLi = (p) => {
       const url = safeLink(p.url);
       const maps = "https://maps.apple.com/?q=" + encodeURIComponent([p.name, p.address || p.area, p.city].filter(Boolean).join(", "));
-      list.append(el("li", { class: "place-card pk-" + p.kind + (p.status === "been" ? " been" : "") },
+      return el("li", { class: "place-card pk-" + p.kind + (p.status === "been" ? " been" : "") },
         el("div", { class: "place-kicker" }, el("span", { class: "binder-kind" }, PLACE_KIND[p.kind] || "Place"), el("span", { class: "state-chip", "data-state": p.status === "been" ? "booked" : "tentative" }, p.status === "been" ? "Been" : "Want to try")),
         el("div", { class: "place-top" }, el("span", { class: "place-name" }, String(p.name)),
           el("span", { class: "place-meta" }, [p.area, cities.length > 1 ? p.city : "", p.address ? "" : "address not matched yet"].filter(Boolean).join(" · "))),
@@ -1496,9 +1500,23 @@
           el("button", { type: "button", class: "chip " + (p.status === "been" ? "" : "yes"), onclick: () => set(p, p.status === "been" ? "want" : "been") }, p.status === "been" ? "Want to try again" : "Mark been"),
           url ? extLink(url, "Website", "linkish") : "",
           extLink(maps, "Directions", "linkish"),
-          el("button", { type: "button", class: "link small", "aria-label": "Not for me: " + p.name, onclick: () => set(p, "skip") }, "Not for me"))));
-    }
-    if (!mine.length) list.append(el("li", { class: "empty" }, placesKind === "see" ? "No museums or sights saved yet. Add one below, or tap Want to try on a pick in the chat." : "Nothing saved yet. Add a place below, or tap Want to try on a pick in the chat."));
+          el("button", { type: "button", class: "link small", "aria-label": "Not for me: " + p.name, onclick: () => set(p, "skip") }, "Not for me")));
+    };
+    const tp = tripPlaces(), named = tp.filter((x) => !x.vague), agent = hk === "culture" ? "events" : "dining";
+    if (named.length) {
+      // A heading per named place: the teammate's line (looking, picks in the chat, looked, or not yet), then his saves.
+      const seen = new Set();
+      for (const x of named) {
+        const k = pkey(x.name), here = mine.filter((p) => pkey(p.city) === k); here.forEach((p) => seen.add(p.id));
+        list.append(el("li", { class: "pg-head", "data-place": x.name }, el("p", { class: "pg-name" }, x.name), teamLine(agent, x.name, hk)));
+        if (here.length) here.forEach((p) => list.append(placeLi(p)));
+        else list.append(el("li", { class: "pg-empty muted small" }, "Saved: nothing yet"));
+      }
+      const rest = mine.filter((p) => !seen.has(p.id));
+      if (rest.length) { list.append(el("li", { class: "pg-head" }, el("p", { class: "pg-name" }, "Elsewhere on the trip"))); rest.forEach((p) => list.append(placeLi(p))); }
+      const vl = vagueLine(tp); if (vl) list.append(el("li", { class: "pg-vague" }, vl));
+    } else for (const p of mine) list.append(placeLi(p));
+    if (!named.length && !mine.length) list.append(el("li", { class: "empty" }, placesKind === "see" ? "No museums or sights saved yet. Add one below, or tap Want to try on a pick in the chat." : "Nothing saved yet. Add a place below, or tap Want to try on a pick in the chat."));
     const parts = [head, seg];
     if (mapOn()) {
       parts.push(el("div", { class: "seg-row places-view", role: "tablist", "aria-label": "Show as" }, ...[["list", "List"], ["map", "Map"]].map(([k, v]) =>
@@ -4328,7 +4346,8 @@
         ul.append(li);
       }
       if (shownParts.length) kids.push(ul);
-      { const pc = placeCards(k, si); if (pc) { const i = kids.findIndex((n) => n.classList && n.classList.contains("kind-none")); if (i >= 0) kids.splice(i, 1); kids.push(pc); } }
+      { const pc = placeCards(k, si), listed = (k === "food" || k === "culture" && si === 1) && tripPlaces().some((x) => !x.vague);   // the list below has a line per place
+        if (pc || listed) { const i = kids.findIndex((n) => n.classList && n.classList.contains("kind-none")); if (i >= 0) kids.splice(i, 1); if (pc) kids.push(pc); } }
       const team = seg.team.map((t) => T && T.TEAM.find((x) => x.key === t)).filter(Boolean);
       if (team.length) kids.push(el("div", { class: "ask-corner" }, ...team.map((m) => {
         const f = el("span", { class: "face" }); f.innerHTML = T.svg(m.key);
@@ -4612,15 +4631,35 @@
   // A teammate's word in one short line: a card reads as its pick, anything else as its first sentence.
   const sayOf = (m) => m.kind === "proposal" && m.payload && m.payload.leg ? "Pick: " + String(m.payload.leg).slice(0, 90) : tsSummary(m.body);
   const mateName = (key) => { const T = window.TravelTeam, m = T && T.TEAM.find((x) => x.key === key); return m ? m.name : "the team"; };
-  // One card: the place, where it stands, and a way to move it on. Nothing is sent until he taps Send.
+  // A teammate's line for a place (his pick 31 Dec 10:38): looking, picks in the chat, looked with nothing, or not yet.
+  // Picks open the chat; otherwise a tap fills the box below. The box is the one way to ask.
+  function teamLine(agent, name, hk) {
+    const who = mateName(agent), n = coverOf([agent], name).length, fs = fpState(agent, name);
+    const when = current && current.date_from ? fmtDate(current.date_from) + (current.date_to ? "–" + fmtDate(current.date_to) : "") : "our dates";
+    const ask = agent === "events" ? "Apollo, what's on and what to see in " + name.split(",")[0] + " during " + when + "?" : "Ceres, what should we try in " + name.split(",")[0] + "? Local guides first.";
+    const [cls, text, act] = fs === "busy" ? ["busy", who + " is looking…", null]
+      : n ? ["done", who + ": " + n + (n === 1 ? " pick" : " picks") + " in the chat ›", () => showTab("chat")]
+      : fs === "tried" ? ["tried", who + " looked: nothing to show yet. Ask again ›", () => askAbout(agent, ask)]
+      : ["open", "Not looked at yet. Ask " + who + " ›", () => askAbout(agent, ask)];
+    return act ? el("button", { type: "button", class: "linkish pg-team pg-" + cls, onclick: act }, text) : el("p", { class: "pg-team pg-" + cls }, text);
+  }
+  // The brief's vague phrases, once, as one line to Mercury (his pick 31 Dec 10:38; they had been a card on every section).
+  function vagueLine(ps) {
+    const v = (ps || tripPlaces()).filter((x) => x.vague); if (!v.length) return null;
+    const busy = v.some((x) => fpState("steward", x.name) === "busy");
+    const b = el("button", { type: "button", class: "linkish" }, busy ? "Mercury is looking…" : "Ask Mercury ›");
+    b.addEventListener("click", () => askAbout("steward", "Mercury, for " + v.map((x) => "\"" + x.name + "\"").join(" and ") + ", suggest two or three specific places each to choose from. I'll confirm before the team starts on them."));
+    return el("p", { class: "vague-line muted small" }, v.length + (v.length === 1 ? " place" : " places") + " to name first (" + v.map((x) => x.name).join(", ") + ") · ", b);
+  }
+  // One card: the place and where it stands. A tap on it fills the box below; nothing is sent until he taps Send.
   function placeCard(title, state, line, agent, ask, label) {
     const fs = state === "open" || state === "vague" ? fpState(agent, title) || (agent === "rail" ? fpState("air", title) : "") : "";
     if (fs === "busy") { state = "busy"; line = mateName(agent) + " is looking…"; }
     else if (fs === "tried") line = mateName(agent) + " looked: nothing to show yet. Ask again with more to go on.";
-    const b = el("button", { type: "button", class: "stay-alt pc-ask" }, label || "Ask " + mateName(agent));
-    b.addEventListener("click", () => askAbout(agent, ask));
-    return el("article", { class: "place-card pc-" + state, "data-place": title }, el("p", { class: "pc-k" }, title),
-      el("p", { class: "pc-s" }, line), el("div", { class: "stay-btns" }, b));
+    const card = el("button", { type: "button", class: "place-card pc-" + state, "data-place": title, "aria-label": title + ": " + line + " Ask " + mateName(agent) }, el("span", { class: "pc-k" }, title),
+      el("span", { class: "pc-s" }, line + (state === "busy" ? "" : " Ask " + mateName(agent) + " ›")));
+    card.addEventListener("click", () => askAbout(agent, ask));
+    return card;
   }
   // The cards a section shows for its places (his pick: one per place until the team has looked; lodging and transport
   // first, the other sections the same way). A vague place gets Mercury's card instead.
@@ -4631,16 +4670,15 @@
     const vagueCard = (x) => placeCard(x.name, "vague", "A kind of place, not one yet. Mercury can suggest two or three to choose from.", "steward",
       "Mercury, for \"" + x.name + "\", which two or three specific places would you suggest? I'll confirm before the team starts.", "Ask Mercury for places");
     const each = (agents, bys, ask, line) => { for (const x of ps) {
-      if (x.vague) { cards.push(vagueCard(x)); continue; }
+      if (x.vague) continue;
       const got = coverOf(agents, x.name).length + legsAbout(bys, x.name).length;
       if (!got) cards.push(placeCard(x.name, "open", line, agents[0], ask(x.name)));
     } };
     if (k === "stays") each(["stay"], ["stay"], (n) => "Vesta, can you search the hotel guides for stays in " + n + " for " + when + "?", "Not looked at yet.");
-    else if (k === "food") each(["dining"], ["dining"], (n) => "Ceres, what should we try in " + n + "? Local guides first.", "Not looked at yet.");
-    else if (k === "culture" && si === 1) each(["events"], ["events"], (n) => "Apollo, what's on and what to see in " + n + " during " + when + "?", "Not looked at yet.");
+    else if (k === "food" || k === "culture") return null;   // their lists carry a heading per place (31 Dec 10:38)
     else if (k === "transport" && si === 1) {
       for (const x of ps) {
-        if (x.vague) { cards.push(vagueCard(x)); continue; }
+        if (x.vague) continue;
         const got = coverOf(["around"], x.name).length + legsAbout(["around"], x.name).length;
         cards.push(got ? el("article", { class: "place-card pc-done", "data-place": x.name }, el("p", { class: "pc-k" }, x.name), el("p", { class: "pc-s" }, "Settled · " + got + (got === 1 ? " card" : " cards") + " from Abeona below."))
           : placeCard(x.name, "open", "Not looked at yet: local transit, passes and bike share.", "around", "Abeona, how do we get around " + x.name + "? Local transit, passes, the airport or station link, and bike share, from the operators' own pages."));
@@ -4653,10 +4691,10 @@
         const done = (kindLegs || []).some((g) => ["rail", "air", "coach", "ferry", "bus", "train"].includes(String(g.by || "").toLowerCase()) && fz(g.title).includes(pkey(a)) && fz(g.title).includes(pkey(b)));
         if (!done) cards.push(placeCard(a + " → " + b, "open", "Not looked at yet. Rail first; a flight only where rail can't do it.", "rail", "Janus, how do we get from " + a + " to " + b + "? Rail first; Iris if it has to fly."));
       }
-      if (specific.length < ps.length) for (const x of ps.filter((y) => y.vague)) cards.push(vagueCard(x));
     } else return null;
-    if (!cards.length) return null;
-    return el("section", { class: "place-cards", "aria-label": "Each place" }, el("p", { class: "muted small pc-note" }, "One card per place until the team has looked. A tap fills the box below; nothing is sent until you press Send."), ...cards);
+    const vl = vagueLine(ps);
+    if (!cards.length && !vl) return null;
+    return el("section", { class: "place-cards", "aria-label": "Each place" }, ...cards, ...(vl ? [vl] : []));
   }
   // After the chat loads, only the place cards and the summary are redrawn, so open cards and their state stay put.
   function paintPlaceCards() {

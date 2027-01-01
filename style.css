@@ -2671,3 +2671,19 @@ body:has(#trip-detail.trip-sheet-on:not([hidden])) .bb-floor{display:none}
 .place-card.pc-busy .pc-s{color:var(--ink)}
 @media (prefers-reduced-motion: no-preference){ .place-card.pc-busy .pc-s{animation:pcPulse 1.4s ease-in-out infinite} }
 @keyframes pcPulse{50%{opacity:.45}}
+/* One list per place (his pick 31 Dec 10:38): a heading per place with the team's line, then his saves. */
+.place-list>.pg-head{list-style:none;margin:14px 0 4px;padding:0}
+.place-list>.pg-head:first-child{margin-top:4px}
+.pg-name{margin:0;font:800 .78rem/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase}
+.pg-team{display:block;margin:3px 0 0;padding:0;font-size:.9rem;text-align:left}
+.pg-team.pg-busy{color:var(--purple)}
+.pg-team.pg-open,.pg-team.pg-tried{color:var(--muted)}
+.place-list>.pg-empty{list-style:none;margin:2px 0 6px}
+.place-list>.pg-vague{list-style:none;margin:12px 0 0}
+.vague-line{margin:8px 0 0}
+/* The place cards are one tap each now: the whole card fills the box. */
+button.place-card{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+button.place-card .pc-k,button.place-card .pc-s{display:block}
+button.place-card .pc-s{margin:4px 0 0}
+/* Eat or Drink is chosen once, by the list's own toggle; the adder follows it. */
+.places-sec .place-kinds{display:none}
